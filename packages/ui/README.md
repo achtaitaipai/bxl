@@ -1,7 +1,9 @@
 # `@repo/ui`
 
 Shared React components, built on [Ark UI](https://ark-ui.com) primitives and styled with
-[tailwind-variants](https://www.tailwind-variants.org).
+[tailwind-variants](https://www.tailwind-variants.org). Icons come from
+[lucide-react](https://lucide.dev) — import the one you need rather than drawing an SVG by
+hand; the package is tree-shaken, so an unused icon costs nothing.
 
 The package ships TypeScript source — there is no build step. Consumers import from
 `@repo/ui` and add the stylesheet once, after Tailwind:

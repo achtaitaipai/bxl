@@ -36,6 +36,7 @@ catalog:
   dotenv: ^17.2.2
   drizzle-orm: ^0.45.2
   eslint: ^9.39.1
+  lucide-react: ^1.31.0
   # `pg`, `better-auth` and `dotenv` are also declared by `apps/server`, which
   # bundles the `@repo/*` packages with tsdown (`noExternal`) and so needs their
   # runtime dependencies at its own root. The catalog is what keeps that second
