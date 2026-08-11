@@ -20,10 +20,11 @@ export function caller(session: Session | null = null) {
 /**
  * The session shape `createTRPCContext` takes.
  *
- * `typeof auth.$Infer.Session` is inferred off the running Better Auth config;
- * this one declares no plugins, so it collapses to the two base models and
- * every field can be spelled out rather than cast away. Only `user.id` is ever
- * read downstream — the rest is what makes the object the type it claims to be.
+ * `typeof auth.$Infer.Session` is inferred off the running Better Auth config —
+ * plugins included, which is how the anonymous plugin's `isAnonymous` shows up
+ * below — so every field can be spelled out rather than cast away. Only
+ * `user.id` is ever read downstream — the rest is what makes the object the
+ * type it claims to be.
  */
 export function sessionFor(row: typeof user.$inferSelect): Session {
   const now = new Date();
@@ -47,6 +48,7 @@ export function sessionFor(row: typeof user.$inferSelect): Session {
       image: row.image,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      isAnonymous: row.isAnonymous,
     },
   };
 }

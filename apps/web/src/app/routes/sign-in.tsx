@@ -19,8 +19,11 @@ const searchInput = z.object({
 export const Route = createFileRoute('/sign-in')({
   validateSearch: searchInput,
   beforeLoad: async ({ context, search }) => {
-    // Already signed in: nothing to do here.
-    if (await getSession(context.queryClient)) {
+    const session = await getSession(context.queryClient);
+    // Already signed in: nothing to do here. A guest is the exception — this
+    // page is how a guest becomes someone: Better Auth links the accounts and
+    // retires the anonymous user when their session signs in for real.
+    if (session && !session.user.isAnonymous) {
       throw redirect({ to: search.redirect ?? '/' });
     }
   },

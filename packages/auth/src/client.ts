@@ -1,4 +1,5 @@
 import { env } from '@repo/env/web';
+import { anonymousClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
 // Browser entry. It must never import `#auth` — that would drag the server
@@ -11,6 +12,7 @@ export const authClient = createAuthClient({
   // The web app is on another origin in dev, so the session cookie only travels
   // if credentials are sent explicitly.
   fetchOptions: { credentials: 'include' },
+  plugins: [anonymousClient()],
 });
 
 export const { signIn, signUp, signOut, useSession, getSession } = authClient;

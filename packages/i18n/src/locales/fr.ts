@@ -48,6 +48,8 @@ export const fr = {
   'auth.signIn.failed': 'Connexion impossible.',
   'auth.signIn.noAccount': 'Pas encore de compte ?',
   'auth.signIn.createAccount': 'En créer un',
+  'auth.signIn.guest': 'Continuer en invité',
+  'auth.signIn.guestFailed': 'Connexion en invité impossible.',
 
   // Sign up
   'auth.signUp.title': 'Créer un compte',

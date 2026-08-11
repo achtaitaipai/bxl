@@ -7,7 +7,10 @@ import { pageTitle } from '#/utils/document-title';
 
 export const Route = createFileRoute('/sign-up')({
   beforeLoad: async ({ context }) => {
-    if (await getSession(context.queryClient)) {
+    const session = await getSession(context.queryClient);
+    // A guest may pass: signing up from their session is what upgrades it to
+    // a real account — see the same carve-out on /sign-in.
+    if (session && !session.user.isAnonymous) {
       throw redirect({ to: '/' });
     }
   },

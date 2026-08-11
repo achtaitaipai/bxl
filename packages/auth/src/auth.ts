@@ -3,6 +3,7 @@ import { env } from '@repo/env/server';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@repo/contract/auth';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { anonymous } from 'better-auth/plugins/anonymous';
 import { authLogger } from '#auth-logger';
 import { sendEmail } from '#email';
 
@@ -39,6 +40,16 @@ export const auth = betterAuth({
   // The web app runs on another origin in dev; without this Better Auth
   // rejects its requests as cross-origin.
   trustedOrigins: [env.CORS_ORIGIN],
+  plugins: [
+    anonymous({
+      // The default is "Anonymous", and `name` is user-visible — the joke
+      // byline would print English into a French UI.
+      generateName: () => 'Invité',
+      // No `onLinkAccount` on purpose: when a guest later signs up (or in),
+      // the plugin deletes the anonymous user, and jokes/likes cascade away
+      // with it. Accepted — a guest's content is not meant to survive them.
+    }),
+  ],
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,
@@ -118,6 +129,9 @@ export const auth = betterAuth({
     customRules: {
       '/sign-in/email': { window: 60, max: 10 },
       '/sign-up/email': { window: 60, max: 5 },
+      // Each call inserts a user row, so it is a sign-up in disguise — same
+      // budget as one.
+      '/sign-in/anonymous': { window: 60, max: 5 },
     },
   },
   advanced: {

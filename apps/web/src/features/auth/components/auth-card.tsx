@@ -10,6 +10,8 @@ type AuthCardProps = {
   /** Server-side failure for the whole form (bad credentials, taken email...). */
   error: string | null;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /** Rendered under the submit button — an alternative way in, not a submit. */
+  secondary?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
 };
@@ -21,6 +23,7 @@ export function AuthCard({
   pending,
   error,
   onSubmit,
+  secondary,
   children,
   footer,
 }: AuthCardProps) {
@@ -51,6 +54,7 @@ export function AuthCard({
           <Button type="submit" disabled={pending}>
             {pending ? t('common.pending') : submitLabel}
           </Button>
+          {secondary}
         </form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
