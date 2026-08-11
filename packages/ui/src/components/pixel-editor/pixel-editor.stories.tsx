@@ -40,6 +40,25 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { decorators: [constrained] };
 
+/**
+ * The header's first control drops the rules off the artboard, for the strokes
+ * they get in the way of. It is a preference rather than part of the drawing:
+ * kept in `localStorage`, so it survives a reload and is shared by every editor
+ * on the page — the two below toggle together.
+ */
+export const Rules: Story = {
+  render: (args) => (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="w-72">
+        <PixelEditor {...args} defaultValue={TORII} />
+      </div>
+      <div className="w-72">
+        <PixelEditor {...args} defaultValue={TORII} />
+      </div>
+    </div>
+  ),
+};
+
 /** The sprite is 64 characters, `-` for a transparent pixel and one digit per colour. */
 export const WithValue: Story = {
   decorators: [constrained],

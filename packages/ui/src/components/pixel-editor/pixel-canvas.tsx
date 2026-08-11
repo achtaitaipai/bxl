@@ -75,6 +75,8 @@ export type PixelCanvasProps = {
    */
   onCursorChange?: (position: number | null) => void;
   disabled?: boolean;
+  /** Whether the guide overlay is drawn over the cells. */
+  rules?: boolean;
   label: string;
   /** Index-aligned with `PIXEL_PALETTE`; anything outside it is transparent. */
   colorLabels: readonly string[];
@@ -91,6 +93,7 @@ export function PixelCanvas({
   onPaint,
   onCursorChange,
   disabled,
+  rules = true,
   label,
   colorLabels,
   transparentLabel,
@@ -271,8 +274,9 @@ export function PixelCanvas({
       {/* Last, and out of the grid's flow: absolutely positioned, so it paints
        * over every cell without taking a track. `pointer-events-none` is what
        * keeps the pointer on the grid, which owns the capture and the
-       * measuring. */}
-      <div aria-hidden="true" className={rulesClassName} />
+       * measuring. Dropped rather than hidden when the rules are off — it
+       * carries no state worth keeping mounted. */}
+      {rules && <div aria-hidden="true" className={rulesClassName} />}
     </div>
   );
 }

@@ -1,7 +1,13 @@
 import type { ComponentProps, CSSProperties } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Trash2Icon } from 'lucide-react';
+import {
+  Grid2x2Icon,
+  Grid2x2XIcon,
+  Maximize2Icon,
+  Minimize2Icon,
+  Trash2Icon,
+} from 'lucide-react';
 
 import { Button } from '#components/button';
 import type { Sprite } from '#components/pixel-editor/palette';
@@ -16,7 +22,16 @@ import {
 import { PixelCanvas } from '#components/pixel-editor/pixel-canvas';
 import { PixelPalette } from '#components/pixel-editor/pixel-palette';
 import { useControllableValue } from '#components/pixel-editor/use-controllable-value';
+import { useStoredFlag } from '#components/pixel-editor/use-stored-flag';
 import { tv } from '#lib/tv';
+
+/**
+ * The rules are a way of looking at the artboard, not part of the drawing, so
+ * the choice is remembered per browser and shared by every editor on the page
+ * rather than travelling with the value. One key, spelled out here: the
+ * component owns the preference, and a caller has nothing to wire up.
+ */
+const RULES_STORAGE_KEY = 'ui:pixel-editor:rules';
 
 /**
  * A multipart component, so the styles come as slots rather than as one class
@@ -31,9 +46,17 @@ import { tv } from '#lib/tv';
  * squares itself off from there, so a parent picks the size with a `max-w-*`,
  * a column or a grid cell. That also lets the palette use the full width when
  * there is one and fold onto a second row when there is not.
+ *
+ * Fullscreen is the one exception, and it is the wrapper's business rather than
+ * the frame's: the editor keeps taking the width it is given, and what changes
+ * is the box giving it.
  */
 export const pixelEditorVariants = tv({
   slots: {
+    // Nothing at all until fullscreen: `display: contents` leaves the wrapper
+    // out of the layout entirely, so an editor in a flex row or a grid cell
+    // sits where it would with no wrapper around it.
+    backdrop: 'contents',
     root: [
       'flex w-full flex-col border border-border bg-surface',
       // The palette lays itself out against the editor's width, not the
@@ -45,11 +68,15 @@ export const pixelEditorVariants = tv({
     header: 'flex h-10 shrink-0 items-center border-b border-border',
     readout:
       'px-3 text-label tracking-[0.08em] tabular-nums text-muted-foreground',
-    // Square, so the lone icon gets a touch target rather than the padding
-    // `Button` sizes for a label. No rule of its own: the header holds one
-    // control and one readout, and a divider between them would be separating
-    // nothing. The frame is what anchors it.
-    clear: 'ml-auto w-10 px-0',
+    // The controls sit together at the far end, the readout at the other. No
+    // rules between them: the header holds two icons and one reading, and a
+    // divider would be separating nothing. The frame is what anchors them.
+    actions: 'ml-auto flex h-full items-center',
+    // Square, so a lone icon gets a touch target rather than the padding
+    // `Button` sizes for a label — and the header's own height rather than the
+    // size's, since a 40px button in a 40px *bordered* header overflows it by
+    // the border and paints its hover over the rule underneath.
+    action: 'h-full w-10 px-0',
     canvas: [
       'relative grid aspect-square w-full grid-rows-8 pixel-checkerboard',
       // The two classes the whole mobile story rests on: without `touch-none`
@@ -98,6 +125,22 @@ export const pixelEditorVariants = tv({
       'transition-shadow not-aria-checked:hover:ring-2 not-aria-checked:hover:ring-foreground/20 not-aria-checked:hover:ring-offset-2 not-aria-checked:hover:ring-offset-surface',
     ],
   },
+  variants: {
+    fullscreen: {
+      true: {
+        backdrop: [
+          'fixed inset-0 z-50 bg-background p-4',
+          // The editor is a square plus two decks, so height is what runs out
+          // first: one centred column, as wide as the viewport allows but never
+          // wider than the height left once the header and the palette have
+          // taken theirs. `overflow-auto` is the safety valve, since that
+          // allowance is an estimate and the palette wraps on a narrow screen.
+          'grid grid-cols-[min(100%,calc(100dvh-10rem))] content-center justify-center',
+          'overflow-auto overscroll-contain',
+        ],
+      },
+    },
+  },
 });
 
 export type PixelEditorProps = Omit<
@@ -118,6 +161,9 @@ export type PixelEditorProps = Omit<
   canvasLabel?: string;
   paletteLabel?: string;
   clearLabel?: string;
+  /** The toggles keep one label in both states; `aria-pressed` carries the rest. */
+  gridLabel?: string;
+  fullscreenLabel?: string;
   transparentLabel?: string;
   /** Index-aligned with `PIXEL_PALETTE` — ten names, in palette order. */
   colorLabels?: readonly string[];
@@ -131,6 +177,8 @@ export function PixelEditor({
   canvasLabel = 'Sprite',
   paletteLabel = 'Color',
   clearLabel = 'Clear',
+  gridLabel = 'Grid',
+  fullscreenLabel = 'Fullscreen',
   transparentLabel = 'Transparent',
   colorLabels = PIXEL_COLOR_NAMES,
   className,
@@ -146,8 +194,60 @@ export function PixelEditor({
   // what lets the editor be dropped in with nothing but a `defaultValue`.
   const [color, setColor] = useState(0);
   const [cursor, setCursor] = useState<number | null>(null);
+  const [rules, setRules] = useStoredFlag(RULES_STORAGE_KEY, true);
+  // A mode rather than a preference, so it is not remembered: nobody wants to
+  // open a page and find one field covering it.
+  const [fullscreen, setFullscreen] = useState(false);
+  const backdropRef = useRef<HTMLDivElement>(null);
 
-  const slots = pixelEditorVariants();
+  /*
+   * Two fullscreens, one state. The overlay is what actually covers the page,
+   * and the Fullscreen API is asked for on top of it — it is what takes the
+   * browser's own chrome away, which is the difference between a big editor and
+   * a screen to draw on.
+   *
+   * Asked for from an effect rather than from the click, because the request
+   * has to land on an element that is already laid out: the wrapper is
+   * `display: contents` until the state flips, and a box that generates none is
+   * not one the browser can put fullscreen. The user activation from the click
+   * is still live a frame later, which is what the API actually requires.
+   *
+   * Refused outright on iOS, where only a video may go fullscreen. Nothing to
+   * do about it and nothing to report: the overlay stands on its own, which is
+   * why it is not conditioned on the API in the first place.
+   */
+  useEffect(() => {
+    if (!fullscreen) return;
+
+    const backdrop = backdropRef.current;
+
+    void backdrop?.requestFullscreen().catch(() => undefined);
+
+    // Leaving through the browser — Escape, F11, the tab losing it — has to
+    // bring the overlay down with it, or the page stays covered by an editor
+    // nothing put there.
+    const sync = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+
+    // The overlay's own Escape, for when there was no API to hand it to.
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false);
+    };
+
+    document.addEventListener('fullscreenchange', sync);
+    window.addEventListener('keydown', close);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      window.removeEventListener('keydown', close);
+
+      if (document.fullscreenElement === backdrop)
+        void document.exitFullscreen();
+    };
+  }, [fullscreen]);
+
+  const slots = pixelEditorVariants({ fullscreen });
 
   const handlePaint = (positions: readonly number[]) => {
     const next = paintPixels(sprite, positions, color);
@@ -158,72 +258,112 @@ export function PixelEditor({
   const empty = createEmptySprite();
 
   return (
-    <div
-      data-disabled={disabled || undefined}
-      className={slots.root({ class: className })}
-      // Inherited by every cell, which is where the hover preview reads it.
-      // Erasing previews as the surface the pixel is about to become, since the
-      // eraser has no colour of its own to show.
-      style={
-        {
-          ...style,
-          '--pixel-active': PIXEL_PALETTE[color] ?? 'var(--color-surface)',
-        } as CSSProperties
-      }
-      {...props}
-    >
-      <div className={slots.header()}>
-        {/* Where the pointer or the keyboard is, in the grid's own coordinates,
-         * and the header's whole content. Its real work is for the keyboard:
-         * arrowing across the artboard otherwise moves nothing but a focus
-         * ring. Hidden from screen readers, which already hear the position
-         * from the cell they are on.
-         *
-         * Empty when the grid has no cursor, rather than a placeholder: the
-         * header is a fixed height, so nothing moves when a reading appears,
-         * and a dash would only be one more thing to decipher. */}
-        <span aria-hidden="true" className={slots.readout()}>
-          {cursor !== null &&
-            `${(cursor % PIXEL_GRID_SIZE) + 1}, ${
-              Math.floor(cursor / PIXEL_GRID_SIZE) + 1
-            }`}
-        </span>
-        <Button
-          variant="ghost"
-          size="md"
-          aria-label={clearLabel}
-          title={clearLabel}
-          className={slots.clear()}
-          // Nothing to undo once the grid is empty, and an always-live button
-          // next to a blank canvas reads as if it did something.
-          disabled={disabled || sprite === empty}
-          onClick={() => setSprite(empty)}
-        >
-          <Trash2Icon className="size-4.5" aria-hidden="true" />
-        </Button>
+    <div ref={backdropRef} className={slots.backdrop()}>
+      <div
+        data-disabled={disabled || undefined}
+        className={slots.root({ class: className })}
+        // Inherited by every cell, which is where the hover preview reads it.
+        // Erasing previews as the surface the pixel is about to become, since
+        // the eraser has no colour of its own to show.
+        style={
+          {
+            ...style,
+            '--pixel-active': PIXEL_PALETTE[color] ?? 'var(--color-surface)',
+          } as CSSProperties
+        }
+        {...props}
+      >
+        <div className={slots.header()}>
+          {/* Where the pointer or the keyboard is, in the grid's own
+           * coordinates. Its real work is for the keyboard: arrowing across the
+           * artboard otherwise moves nothing but a focus ring. Hidden from
+           * screen readers, which already hear the position from the cell they
+           * are on.
+           *
+           * Empty when the grid has no cursor, rather than a placeholder: the
+           * header is a fixed height, so nothing moves when a reading appears,
+           * and a dash would only be one more thing to decipher. */}
+          <span aria-hidden="true" className={slots.readout()}>
+            {cursor !== null &&
+              `${(cursor % PIXEL_GRID_SIZE) + 1}, ${
+                Math.floor(cursor / PIXEL_GRID_SIZE) + 1
+              }`}
+          </span>
+          <div className={slots.actions()}>
+            {/* Toggle buttons, not checkboxes: `aria-pressed` is what says which
+             * way they are, so a label stays the same in both states and only
+             * the icon changes. */}
+            <Button
+              variant="ghost"
+              size="md"
+              aria-pressed={rules}
+              aria-label={gridLabel}
+              title={gridLabel}
+              className={slots.action()}
+              disabled={disabled}
+              onClick={() => setRules(!rules)}
+            >
+              {rules ? (
+                <Grid2x2Icon className="size-4.5" aria-hidden="true" />
+              ) : (
+                <Grid2x2XIcon className="size-4.5" aria-hidden="true" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              aria-pressed={fullscreen}
+              aria-label={fullscreenLabel}
+              title={fullscreenLabel}
+              className={slots.action()}
+              disabled={disabled}
+              onClick={() => setFullscreen(!fullscreen)}
+            >
+              {fullscreen ? (
+                <Minimize2Icon className="size-4.5" aria-hidden="true" />
+              ) : (
+                <Maximize2Icon className="size-4.5" aria-hidden="true" />
+              )}
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              aria-label={clearLabel}
+              title={clearLabel}
+              className={slots.action()}
+              // Nothing to undo once the artboard is empty, and a live button
+              // next to a blank canvas reads as if it did something.
+              disabled={disabled || sprite === empty}
+              onClick={() => setSprite(empty)}
+            >
+              <Trash2Icon className="size-4.5" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+        <PixelCanvas
+          value={sprite}
+          onPaint={handlePaint}
+          onCursorChange={setCursor}
+          disabled={disabled}
+          rules={rules}
+          label={canvasLabel}
+          colorLabels={colorLabels}
+          transparentLabel={transparentLabel}
+          className={slots.canvas()}
+          cellClassName={slots.cell()}
+          rulesClassName={slots.rules()}
+        />
+        <PixelPalette
+          value={color}
+          onChange={setColor}
+          disabled={disabled}
+          label={paletteLabel}
+          colorLabels={colorLabels}
+          transparentLabel={transparentLabel}
+          className={slots.palette()}
+          swatchClassName={slots.swatch()}
+        />
       </div>
-      <PixelCanvas
-        value={sprite}
-        onPaint={handlePaint}
-        onCursorChange={setCursor}
-        disabled={disabled}
-        label={canvasLabel}
-        colorLabels={colorLabels}
-        transparentLabel={transparentLabel}
-        className={slots.canvas()}
-        cellClassName={slots.cell()}
-        rulesClassName={slots.rules()}
-      />
-      <PixelPalette
-        value={color}
-        onChange={setColor}
-        disabled={disabled}
-        label={paletteLabel}
-        colorLabels={colorLabels}
-        transparentLabel={transparentLabel}
-        className={slots.palette()}
-        swatchClassName={slots.swatch()}
-      />
     </div>
   );
 }
