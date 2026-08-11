@@ -1,0 +1,241 @@
+import type { KeyboardEvent, PointerEvent } from 'react';
+import { useRef, useState } from 'react';
+
+import type { Sprite } from '#components/pixel-editor/palette';
+import {
+  colorAt,
+  decodePixel,
+  PIXEL_GRID_SIZE,
+  TRANSPARENT_INDEX,
+} from '#components/pixel-editor/palette';
+import { cn } from '#lib/tv';
+
+const ROWS = Array.from({ length: PIXEL_GRID_SIZE }, (_, row) => row);
+
+const ARROWS: Record<string, { row: number; column: number } | undefined> = {
+  ArrowUp: { row: -1, column: 0 },
+  ArrowDown: { row: 1, column: 0 },
+  ArrowLeft: { row: 0, column: -1 },
+  ArrowRight: { row: 0, column: 1 },
+};
+
+/**
+ * Every pixel of the segment between two positions, start excluded (it was
+ * painted by the move that landed on it) and end included.
+ *
+ * Pointer moves are sampled, not continuous: a quick swipe reports a jump of
+ * several cells at once, and painting only where the events happen to land
+ * leaves the stroke dotted. Bresenham fills in what the pointer skipped over.
+ */
+function segment(from: number, to: number) {
+  let column = from % PIXEL_GRID_SIZE;
+  let row = Math.floor(from / PIXEL_GRID_SIZE);
+
+  const targetColumn = to % PIXEL_GRID_SIZE;
+  const targetRow = Math.floor(to / PIXEL_GRID_SIZE);
+
+  const stepColumn = Math.sign(targetColumn - column);
+  const stepRow = Math.sign(targetRow - row);
+  const spanColumn = Math.abs(targetColumn - column);
+  const spanRow = -Math.abs(targetRow - row);
+
+  let error = spanColumn + spanRow;
+  const positions: number[] = [];
+
+  while (column !== targetColumn || row !== targetRow) {
+    const doubled = 2 * error;
+
+    if (doubled >= spanRow) {
+      error += spanRow;
+      column += stepColumn;
+    }
+
+    if (doubled <= spanColumn) {
+      error += spanColumn;
+      row += stepRow;
+    }
+
+    positions.push(row * PIXEL_GRID_SIZE + column);
+  }
+
+  return positions;
+}
+
+export type PixelCanvasProps = {
+  value: Sprite;
+  /**
+   * Handed every pixel a stroke crossed since the last call, in one array: a
+   * caller applying them one at a time would read the same stale sprite for
+   * each and keep only the last.
+   */
+  onPaint: (positions: readonly number[]) => void;
+  disabled?: boolean;
+  label: string;
+  className?: string;
+  cellClassName?: string;
+};
+
+export function PixelCanvas({
+  value,
+  onPaint,
+  disabled,
+  label,
+  className,
+  cellClassName,
+}: PixelCanvasProps) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const drawing = useRef(false);
+  // Where the current stroke last was — the anchor the next segment is drawn
+  // from, and what keeps a still finger, which emits dozens of pointermove
+  // events on the same cell, from bubbling up as many identical updates.
+  const lastPosition = useRef<number | null>(null);
+  // Roving tabindex: the grid holds a single tab stop, and the arrow keys move
+  // it. Sixty-four tab stops would make the editor impossible to tab past.
+  const [focused, setFocused] = useState(0);
+
+  const positionFrom = (event: PointerEvent<HTMLDivElement>) => {
+    // Derived from the grid's own box rather than from `event.target`: once the
+    // pointer is captured the events all report the grid as their target, and
+    // on touch they would anyway keep reporting the cell the finger started on.
+    //
+    // `clientLeft` / `clientWidth` rather than the rect's, because the cells
+    // fill the content box while the rect measures the border box — the border
+    // alone would skew the last column by most of a pixel.
+    const grid = event.currentTarget;
+    const rect = grid.getBoundingClientRect();
+
+    const column = Math.floor(
+      ((event.clientX - rect.left - grid.clientLeft) / grid.clientWidth) *
+        PIXEL_GRID_SIZE,
+    );
+    const row = Math.floor(
+      ((event.clientY - rect.top - grid.clientTop) / grid.clientHeight) *
+        PIXEL_GRID_SIZE,
+    );
+
+    const outside =
+      row < 0 ||
+      row >= PIXEL_GRID_SIZE ||
+      column < 0 ||
+      column >= PIXEL_GRID_SIZE;
+
+    return outside ? null : row * PIXEL_GRID_SIZE + column;
+  };
+
+  const paint = (position: number | null) => {
+    const from = lastPosition.current;
+
+    if (position === null || position === from) return;
+
+    lastPosition.current = position;
+    onPaint(from === null ? [position] : segment(from, position));
+  };
+
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled || !event.isPrimary || event.button !== 0) return;
+
+    // Capture keeps the moves coming when the finger wanders off the grid, and
+    // guarantees the pointerup that ends the stroke lands here.
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drawing.current = true;
+    paint(positionFrom(event));
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!drawing.current) return;
+
+    paint(positionFrom(event));
+  };
+
+  const endStroke = () => {
+    drawing.current = false;
+    lastPosition.current = null;
+  };
+
+  const moveFocus = (position: number) => {
+    setFocused(position);
+    gridRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-position="${position}"]`)
+      ?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const arrow = ARROWS[event.key];
+
+    if (!arrow) return;
+
+    const row = Math.floor(focused / PIXEL_GRID_SIZE) + arrow.row;
+    const column = (focused % PIXEL_GRID_SIZE) + arrow.column;
+
+    if (
+      row < 0 ||
+      row >= PIXEL_GRID_SIZE ||
+      column < 0 ||
+      column >= PIXEL_GRID_SIZE
+    ) {
+      return;
+    }
+
+    // Otherwise the arrow scrolls the page under the grid.
+    event.preventDefault();
+    moveFocus(row * PIXEL_GRID_SIZE + column);
+  };
+
+  return (
+    <div
+      ref={gridRef}
+      role="grid"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      className={className}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endStroke}
+      onPointerCancel={endStroke}
+      onLostPointerCapture={endStroke}
+      onKeyDown={handleKeyDown}
+      // A long press must not open the system menu in the middle of a stroke.
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {ROWS.map((row) => (
+        <div key={row} role="row" className="grid grid-cols-8">
+          {ROWS.map((column) => {
+            const position = row * PIXEL_GRID_SIZE + column;
+            const color = colorAt(value, position);
+            const index = decodePixel(value[position]);
+
+            return (
+              <button
+                key={column}
+                type="button"
+                role="gridcell"
+                data-position={position}
+                disabled={disabled}
+                tabIndex={position === focused ? 0 : -1}
+                aria-label={`Row ${row + 1}, column ${column + 1}, ${
+                  index === TRANSPARENT_INDEX ? 'empty' : `color ${index}`
+                }`}
+                // A palette colour is a value, not a class — Tailwind has no way
+                // to generate the ten of them.
+                style={color ? { backgroundColor: color } : undefined}
+                // One check of the transparency board *is* one sprite pixel, so
+                // it is drawn by the cell rather than by a background pattern:
+                // the darker square on odd cells, the canvas's own surface
+                // showing through on the even ones.
+                className={cn(
+                  cellClassName,
+                  !color && (row + column) % 2 === 1 && 'bg-pixel-checker',
+                )}
+                onFocus={() => setFocused(position)}
+                // The keyboard's way in: Enter and Space fire a click on a real
+                // button. It repeats what pointerdown already did on a mouse
+                // click, which is harmless — painting a pixel is idempotent.
+                onClick={() => onPaint([position])}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}

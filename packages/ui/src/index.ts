@@ -23,6 +23,21 @@ export {
   MenuTrigger,
 } from '#components/menu';
 
+export { PixelEditor, pixelEditorVariants } from '#components/pixel-editor';
+export type { PixelEditorProps } from '#components/pixel-editor';
+// The sprite format, for the consumers that only ever *render* one.
+export {
+  colorAt,
+  createEmptySprite,
+  normalizeSprite,
+  PIXEL_COUNT,
+  PIXEL_GRID_SIZE,
+  PIXEL_PALETTE,
+  TRANSPARENT_CHAR,
+  TRANSPARENT_INDEX,
+} from '#components/pixel-editor/palette';
+export type { Sprite } from '#components/pixel-editor/palette';
+
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';
 

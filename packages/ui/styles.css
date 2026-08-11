@@ -45,6 +45,10 @@
   --text-label--line-height: 1.2;
 
   --radius-field: 0;
+
+  /* The darker square of the pixel editor's transparency checkerboard. A token
+   * rather than a one-off, because both the grid and the palette draw with it. */
+  --color-pixel-checker: #e9ecef;
 }
 
 /* The chevron for the styled native `<select>`. It lives here rather than in a
@@ -57,6 +61,22 @@
   background-position: right 0.75rem center;
   background-size: 1rem 1rem;
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='%23555555'%20stroke-width='1.5'%20stroke-linecap='square'%20stroke-linejoin='miter'%3E%3Cpath%20d='m4%206%204%204%204-4'/%3E%3C/svg%3E");
+}
+
+/* The transparency checkerboard, folded into a single square — what the palette
+ * needs, where one swatch has to stand for the whole idea. The grid does not use
+ * it: there a check is one sprite pixel, drawn by alternating `bg-pixel-checker`
+ * on the cells themselves.
+ *
+ * `repeating-conic-gradient` rather than the two 45° linear gradients of the
+ * classic recipe: conic quadrants land on the pixel grid, where the diagonal
+ * edges of a linear gradient are all antialiasing at this size. */
+@utility pixel-checkerboard {
+  background-color: var(--color-surface);
+  background-image: repeating-conic-gradient(
+    var(--color-pixel-checker) 0% 25%,
+    transparent 0% 50%
+  );
 }
 
 @keyframes menu-enter {
