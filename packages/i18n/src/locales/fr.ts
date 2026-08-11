@@ -11,7 +11,7 @@
  */
 export const fr = {
   // App shell
-  'app.name': 'Blagothèque',
+  'app.name': 'Baxel',
   // The browser tab. Separator and order are part of the wording: a locale is
   // free to write them differently.
   'app.documentTitle': '{{page}} · {{app}}',

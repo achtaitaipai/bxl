@@ -33,5 +33,5 @@ export const POSTGRES_PORT = readPort('POSTGRES_PORT', 5432);
 export const POSTGRES_TEST_PORT = readPort('POSTGRES_TEST_PORT', 5433);
 
 // Credentials and database names match the root docker-compose.yml.
-export const DEFAULT_DATABASE_URL = `postgresql://postgres:postgres@localhost:${POSTGRES_PORT}/template`;
-export const DEFAULT_TEST_DATABASE_URL = `postgresql://postgres:postgres@localhost:${POSTGRES_TEST_PORT}/template_test`;
+export const DEFAULT_DATABASE_URL = `postgresql://postgres:postgres@localhost:${POSTGRES_PORT}/baxel`;
+export const DEFAULT_TEST_DATABASE_URL = `postgresql://postgres:postgres@localhost:${POSTGRES_TEST_PORT}/baxel_test`;

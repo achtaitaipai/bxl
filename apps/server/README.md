@@ -209,7 +209,7 @@ in, and they have to resolve from here.
 bundle inlines every `@repo/*` package, so the build needs the whole workspace:
 
 ```sh
-docker build -f apps/server/Dockerfile -t template-server .
+docker build -f apps/server/Dockerfile -t baxel-server .
 docker compose --profile app up --build   # with the local Postgres
 ```
 

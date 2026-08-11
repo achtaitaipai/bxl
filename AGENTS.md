@@ -154,7 +154,7 @@ database name and checks that its normalised host, port and database differ from
 - **e2e selectors come from `t()`**, so a copy change breaks the spec at the
   same commit it breaks the page.
 
-`pnpm worktree <branch>` adds a sibling checkout at `../template-<branch>` and
+`pnpm worktree <branch>` adds a sibling checkout at `../baxel-<branch>` and
 gives it the two things a worktree cannot inherit: a `.env` — copied from the
 root one, with `SERVER_PORT` and `WEB_PORT` moved to the first free pair ten
 apart — and its own `node_modules`. The free pair is read from the `.env` of

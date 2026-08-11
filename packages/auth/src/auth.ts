@@ -28,7 +28,7 @@ const HOURS = 60 * MINUTES;
 const DAYS = 24 * HOURS;
 
 export const auth = betterAuth({
-  appName: 'template',
+  appName: 'baxel',
   logger: authLogger,
   // The server owns /api/auth/*; basePath is Better Auth's default.
   baseURL: env.PUBLIC_SERVER_URL,

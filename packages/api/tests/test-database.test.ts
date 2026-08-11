@@ -5,8 +5,8 @@ describe('test database safety', () => {
   it('accepts a dedicated test database', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@localhost:5433/template_test',
-        'postgresql://postgres:postgres@localhost:5432/template',
+        'postgresql://postgres:postgres@localhost:5433/baxel_test',
+        'postgresql://postgres:postgres@localhost:5432/baxel',
       ),
     ).not.toThrow();
   });
@@ -14,7 +14,7 @@ describe('test database safety', () => {
   it('rejects a database without a test marker', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@db.example.com/template',
+        'postgresql://postgres:postgres@db.example.com/baxel',
       ),
     ).toThrow(/must identify a test database/i);
   });
@@ -22,8 +22,8 @@ describe('test database safety', () => {
   it('rejects equivalent database URLs', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@127.0.0.1/template_test?sslmode=disable',
-        'postgres://another-user:another-password@localhost:5432/template_test?application_name=dev',
+        'postgresql://test-user:test-password@127.0.0.1/baxel_test?sslmode=disable',
+        'postgres://another-user:another-password@localhost:5432/baxel_test?application_name=dev',
       ),
     ).toThrow(/same database/i);
   });
@@ -31,8 +31,8 @@ describe('test database safety', () => {
   it('honours host and port query overrides used by the Postgres driver', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@db.example.com:5433/template_test?host=localhost&port=5432',
-        'postgresql://app-user:app-password@127.0.0.1/template_test',
+        'postgresql://test-user:test-password@db.example.com:5433/baxel_test?host=localhost&port=5432',
+        'postgresql://app-user:app-password@127.0.0.1/baxel_test',
       ),
     ).toThrow(/same database/i);
   });
@@ -40,8 +40,8 @@ describe('test database safety', () => {
   it('sees through an IPv6 loopback spelling', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@[::1]:5432/template_test',
-        'postgresql://app-user:app-password@localhost:5432/template_test',
+        'postgresql://test-user:test-password@[::1]:5432/baxel_test',
+        'postgresql://app-user:app-password@localhost:5432/baxel_test',
       ),
     ).toThrow(/same database/i);
   });
@@ -52,8 +52,8 @@ describe('test database safety', () => {
   it('ignores a database name in the query string', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@localhost:5432/template?database=template_test',
-        'postgresql://postgres:postgres@localhost:5432/template',
+        'postgresql://postgres:postgres@localhost:5432/baxel?database=baxel_test',
+        'postgresql://postgres:postgres@localhost:5432/baxel',
       ),
     ).toThrow(/must identify a test database/i);
   });

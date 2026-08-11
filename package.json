@@ -1,5 +1,5 @@
 {
-  "name": "template",
+  "name": "baxel",
   "private": true,
   "scripts": {
     "build": "turbo run build",

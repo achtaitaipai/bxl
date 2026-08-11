@@ -1,4 +1,4 @@
-# Template
+# Baxel
 
 A full-stack TypeScript starter: a typed API and a React SPA in a pnpm +
 Turborepo monorepo, with an end-to-end example feature (a joke feed) showing
@@ -42,7 +42,7 @@ compose reads the same ones. See `packages/env/README.md`.
 ## Working on two branches at once
 
 ```sh
-pnpm worktree feat/jokes    # -> ../template-feat-jokes, ready to pnpm dev
+pnpm worktree feat/jokes    # -> ../baxel-feat-jokes, ready to pnpm dev
 ```
 
 A worktree is a second checkout of the same repository, and the two things it
@@ -60,7 +60,7 @@ every table) and `pnpm storybook` (6006) still expect to be alone on the
 machine.
 
 ```sh
-git worktree remove ../template-feat-jokes
+git worktree remove ../baxel-feat-jokes
 ```
 
 ## Layout
@@ -126,7 +126,7 @@ pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 
 ## Making it yours
 
-1. Search-and-replace the `template` name: root `package.json`,
+1. Search-and-replace the `baxel` name: root `package.json`,
    `docker-compose.yml` (container + database), `appName` in
    `packages/auth/src/auth.ts`, `app.name` in `packages/i18n/src/locales/fr.ts`.
 2. Replace the example: the `joke` feature exists once per tier —
@@ -144,7 +144,7 @@ pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
    exits without opening the server port.
 
 ```sh
-docker build -f apps/server/Dockerfile -t template-server .
+docker build -f apps/server/Dockerfile -t baxel-server .
 docker compose --profile app up --build   # the image against the local Postgres
 ```
 

@@ -1,6 +1,6 @@
 # The API server, built from the repository root:
 #
-#   docker build -f apps/server/Dockerfile -t template-server .
+#   docker build -f apps/server/Dockerfile -t baxel-server .
 #
 # The context is the whole workspace because the `@repo/*` packages ship
 # TypeScript source with no build step of their own — tsdown inlines them, so the
