@@ -99,8 +99,19 @@
  *
  * The sizes are fractions of the artboard, not lengths: 12.5% is one cell of
  * eight, 50% the half. Each layer paints its 1px line at the *start* of its
- * tile, so the run at 0 lands under the frame and there is none at 100% — seven
- * hairlines and one guide per axis, none of them doubling an edge. */
+ * tile, which leaves a run at 0 and one at 100% — both on an edge, where they
+ * double the frame's own border on two sides and not on the other two.
+ *
+ * Only the interior boundaries are wanted, so both are pushed out of sight: the
+ * tiles start a pixel early, which takes the run at 0 outside the box, and the
+ * background is clipped a pixel short of the padding box, which cuts the run
+ * that lands on the far edge. The seven hairlines in between move back by that
+ * same pixel — onto the last pixel of the previous cell rather than the first
+ * of the next, which is the same boundary, drawn from its other side.
+ *
+ * The sizes stay exact through it: a percentage background-size resolves
+ * against the *origin* box, which is the padding box and knows nothing of the
+ * clip. */
 @utility pixel-rules {
   background-image:
     linear-gradient(to right, var(--color-pixel-guide) 1px, transparent 1px),
@@ -112,6 +123,10 @@
     100% 50%,
     12.5% 100%,
     100% 12.5%;
+  background-position: -1px -1px;
+  padding-right: 1px;
+  padding-bottom: 1px;
+  background-clip: content-box;
 }
 
 @keyframes menu-enter {
