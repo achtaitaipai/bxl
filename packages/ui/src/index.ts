@@ -30,6 +30,7 @@ export {
   colorAt,
   createEmptySprite,
   normalizeSprite,
+  PIXEL_COLOR_NAMES,
   PIXEL_COUNT,
   PIXEL_GRID_SIZE,
   PIXEL_PALETTE,

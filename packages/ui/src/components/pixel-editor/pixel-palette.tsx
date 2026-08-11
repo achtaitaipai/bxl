@@ -22,6 +22,9 @@ export type PixelPaletteProps = {
   onChange: (index: number) => void;
   disabled?: boolean;
   label: string;
+  /** Index-aligned with `PIXEL_PALETTE`; the eraser names itself separately. */
+  colorLabels: readonly string[];
+  transparentLabel: string;
   className?: string;
   swatchClassName?: string;
 };
@@ -31,6 +34,8 @@ export function PixelPalette({
   onChange,
   disabled,
   label,
+  colorLabels,
+  transparentLabel,
   className,
   swatchClassName,
 }: PixelPaletteProps) {
@@ -79,17 +84,16 @@ export function PixelPalette({
             data-index={index}
             disabled={disabled}
             aria-checked={checked}
-            aria-label={color ?? 'Transparent'}
+            aria-label={colorLabels[index] ?? transparentLabel}
+            title={colorLabels[index] ?? transparentLabel}
             // Roving tabindex, as the radio pattern asks: one tab stop for the
             // whole group, the arrows move within it.
             tabIndex={checked ? 0 : -1}
             style={color ? { backgroundColor: color } : undefined}
-            className={cn(
-              swatchClassName,
-              !color && 'pixel-checkerboard',
-              checked &&
-                'ring-2 ring-ring ring-offset-2 ring-offset-background',
-            )}
+            // Selection is styled from `aria-checked` in the slot rather than
+            // branched on here: the state a screen reader is told and the state
+            // the eye is shown then cannot drift apart.
+            className={cn(swatchClassName, !color && 'pixel-checkerboard')}
             onClick={() => select(index)}
           />
         );

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
 import { useRef, useState } from 'react';
 
 import type { Sprite } from '#components/pixel-editor/palette';
@@ -6,9 +6,7 @@ import {
   colorAt,
   decodePixel,
   PIXEL_GRID_SIZE,
-  TRANSPARENT_INDEX,
 } from '#components/pixel-editor/palette';
-import { cn } from '#lib/tv';
 
 const ROWS = Array.from({ length: PIXEL_GRID_SIZE }, (_, row) => row);
 
@@ -69,19 +67,36 @@ export type PixelCanvasProps = {
    * each and keep only the last.
    */
   onPaint: (positions: readonly number[]) => void;
+  /**
+   * The pixel the pointer is over or the keyboard is on, and `null` once the
+   * grid has neither. The canvas knows it either way — it is what the hover
+   * preview is drawn from — so reporting it costs nothing and is what lets the
+   * editor show a position readout.
+   */
+  onCursorChange?: (position: number | null) => void;
   disabled?: boolean;
   label: string;
+  /** Index-aligned with `PIXEL_PALETTE`; anything outside it is transparent. */
+  colorLabels: readonly string[];
+  transparentLabel: string;
   className?: string;
   cellClassName?: string;
+  /** The overlay that carries the rules; a sibling of the cells, above them. */
+  rulesClassName?: string;
+  children?: never;
 };
 
 export function PixelCanvas({
   value,
   onPaint,
+  onCursorChange,
   disabled,
   label,
+  colorLabels,
+  transparentLabel,
   className,
   cellClassName,
+  rulesClassName,
 }: PixelCanvasProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const drawing = useRef(false);
@@ -142,14 +157,29 @@ export function PixelCanvas({
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const position = positionFrom(event);
+
+    // Reported on every move, drawing or not: this is the hover, and the only
+    // event that sees the pointer cross a cell boundary. A stroke that has
+    // wandered off the captured grid reports `null` like any other miss.
+    onCursorChange?.(position);
+
     if (!drawing.current) return;
 
-    paint(positionFrom(event));
+    paint(position);
   };
 
   const endStroke = () => {
     drawing.current = false;
     lastPosition.current = null;
+  };
+
+  // Focus and hover both feed the cursor, so tabbing in or arrowing across the
+  // grid moves the readout the same way the pointer does.
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+
+    onCursorChange?.(null);
   };
 
   const moveFocus = (position: number) => {
@@ -190,10 +220,12 @@ export function PixelCanvas({
       className={className}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerLeave={() => onCursorChange?.(null)}
       onPointerUp={endStroke}
       onPointerCancel={endStroke}
       onLostPointerCapture={endStroke}
       onKeyDown={handleKeyDown}
+      onBlur={handleBlur}
       // A long press must not open the system menu in the middle of a stroke.
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -212,21 +244,21 @@ export function PixelCanvas({
                 data-position={position}
                 disabled={disabled}
                 tabIndex={position === focused ? 0 : -1}
+                // The colour is named, not numbered: `color 4` tells a screen
+                // reader user nothing they can act on, and the name is the one
+                // the palette announces for the same swatch.
                 aria-label={`Row ${row + 1}, column ${column + 1}, ${
-                  index === TRANSPARENT_INDEX ? 'empty' : `color ${index}`
+                  colorLabels[index] ?? transparentLabel
                 }`}
                 // A palette colour is a value, not a class — Tailwind has no way
-                // to generate the ten of them.
+                // to generate the ten of them. A transparent pixel sets none,
+                // and the artboard's checkerboard shows through.
                 style={color ? { backgroundColor: color } : undefined}
-                // One check of the transparency board *is* one sprite pixel, so
-                // it is drawn by the cell rather than by a background pattern:
-                // the darker square on odd cells, the canvas's own surface
-                // showing through on the even ones.
-                className={cn(
-                  cellClassName,
-                  !color && (row + column) % 2 === 1 && 'bg-pixel-checker',
-                )}
-                onFocus={() => setFocused(position)}
+                className={cellClassName}
+                onFocus={() => {
+                  setFocused(position);
+                  onCursorChange?.(position);
+                }}
                 // The keyboard's way in: Enter and Space fire a click on a real
                 // button. It repeats what pointerdown already did on a mouse
                 // click, which is harmless — painting a pixel is idempotent.
@@ -236,6 +268,11 @@ export function PixelCanvas({
           })}
         </div>
       ))}
+      {/* Last, and out of the grid's flow: absolutely positioned, so it paints
+       * over every cell without taking a track. `pointer-events-none` is what
+       * keeps the pointer on the grid, which owns the capture and the
+       * measuring. */}
+      <div aria-hidden="true" className={rulesClassName} />
     </div>
   );
 }

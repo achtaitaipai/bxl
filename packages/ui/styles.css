@@ -46,9 +46,14 @@
 
   --radius-field: 0;
 
-  /* The darker square of the pixel editor's transparency checkerboard. A token
-   * rather than a one-off, because both the grid and the palette draw with it. */
+  /* The pixel editor's drawing surface: the darker square of its transparency
+   * checkerboard, then the two weights of rule drawn over the artboard. Tokens
+   * rather than one-offs, because the checkerboard is shared with the palette
+   * and the two rules have to stay in a fixed relation to each other — the
+   * guide reads as a guide only by being the heavier of the pair. */
   --color-pixel-checker: #e9ecef;
+  --color-pixel-rule: rgb(0 0 0 / 0.08);
+  --color-pixel-guide: rgb(0 0 0 / 0.3);
 }
 
 /* The chevron for the styled native `<select>`. It lives here rather than in a
@@ -63,20 +68,50 @@
   background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%20fill='none'%20stroke='%23555555'%20stroke-width='1.5'%20stroke-linecap='square'%20stroke-linejoin='miter'%3E%3Cpath%20d='m4%206%204%204%204-4'/%3E%3C/svg%3E");
 }
 
-/* The transparency checkerboard, folded into a single square — what the palette
- * needs, where one swatch has to stand for the whole idea. The grid does not use
- * it: there a check is one sprite pixel, drawn by alternating `bg-pixel-checker`
- * on the cells themselves.
+/* The transparency checkerboard — one material, painted once behind the whole
+ * artboard and once inside the palette's first swatch, where a single square has
+ * to stand for the whole idea. The grid needs nothing of its own: a transparent
+ * pixel is a cell with no background, and the board shows through.
+ *
+ * The check is a fixed 8px rather than a fraction of a sprite pixel. It has to
+ * read as the surface *under* the drawing, and a check the size of a pixel reads
+ * as drawing instead — it competes with the very thing it is a backdrop for.
  *
  * `repeating-conic-gradient` rather than the two 45° linear gradients of the
- * classic recipe: conic quadrants land on the pixel grid, where the diagonal
- * edges of a linear gradient are all antialiasing at this size. */
+ * classic recipe: conic quadrants land on whole device pixels, where the
+ * diagonal edges of a linear gradient are all antialiasing at this size. */
 @utility pixel-checkerboard {
   background-color: var(--color-surface);
   background-image: repeating-conic-gradient(
     var(--color-pixel-checker) 0% 25%,
     transparent 0% 50%
   );
+  background-size: 16px 16px;
+}
+
+/* The rules over the artboard: a hairline on every pixel boundary, and a heavier
+ * guide down the middle in both directions — the sprite's half, which is what a
+ * pixel artist centres on.
+ *
+ * One overlay above the sprite rather than borders on the cells, so a rule stays
+ * visible across a flat area of a single colour, and so a cell's background is
+ * only ever the pixel itself.
+ *
+ * The sizes are fractions of the artboard, not lengths: 12.5% is one cell of
+ * eight, 50% the half. Each layer paints its 1px line at the *start* of its
+ * tile, so the run at 0 lands under the frame and there is none at 100% — seven
+ * hairlines and one guide per axis, none of them doubling an edge. */
+@utility pixel-rules {
+  background-image:
+    linear-gradient(to right, var(--color-pixel-guide) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-pixel-guide) 1px, transparent 1px),
+    linear-gradient(to right, var(--color-pixel-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--color-pixel-rule) 1px, transparent 1px);
+  background-size:
+    50% 100%,
+    100% 50%,
+    12.5% 100%,
+    100% 12.5%;
 }
 
 @keyframes menu-enter {

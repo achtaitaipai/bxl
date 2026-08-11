@@ -29,6 +29,27 @@ export const PIXEL_PALETTE = [
   '#a52f01',
 ] as const;
 
+/**
+ * The names, index-aligned with `PIXEL_PALETTE`. A swatch is a button with no
+ * text, so this is the only thing a screen reader has to go on — and a hex
+ * triplet read out digit by digit names nothing anyone can act on.
+ *
+ * English, and overridable through the editor's `colorLabels` prop, like every
+ * other string it renders.
+ */
+export const PIXEL_COLOR_NAMES = [
+  'Black',
+  'White',
+  'Grey',
+  'Blue',
+  'Red',
+  'Yellow',
+  'Orange',
+  'Green',
+  'Pink',
+  'Brown',
+] as const;
+
 /** The index that paints nothing — the eleventh swatch, and what `-` decodes to. */
 export const TRANSPARENT_INDEX = -1;
 
