@@ -36,10 +36,10 @@ function decodeCursor(cursor: string, t: TranslateFn) {
   const createdAt = new Date(rawCreatedAt);
 
   // Every field is checked against what the WHERE clause will do with it, not
-  // merely for being present: the like count reaches an `int4` and the id a
-  // `uuid`, so a value of the wrong shape is rejected by Postgres rather than
-  // by us — a 500 for what is plainly a malformed request. `Date` is the one
-  // that guards itself, its own range being narrower than a timestamp's.
+  // merely for being present. SQLite compares whatever it is handed and rejects
+  // nothing, so a cursor of the wrong shape would not fail — it would silently
+  // match a different page. This is the only place that shape is enforced.
+  // `Date` is the one field that guards itself, `NaN` being unrepresentable.
   if (
     !likeCount.success ||
     Number.isNaN(createdAt.getTime()) ||
@@ -62,7 +62,11 @@ function decodeCursor(cursor: string, t: TranslateFn) {
  */
 function likedBy(viewerId: string | undefined): SQL<boolean> {
   if (!viewerId) {
-    return sql<boolean>`false`;
+    // `0`, not `false`: SQLite has no boolean type, and the driver hands back
+    // whatever the column expression produced. Without the `mapWith` the field
+    // would be typed `boolean` and be the number 0 — false in a condition, but
+    // `0` on the wire and in the client's props.
+    return sql`0`.mapWith(Boolean);
   }
 
   return exists(
@@ -308,9 +312,11 @@ async function setJokeLike({
 
     const [counted] = await tx
       .update(joke)
-      // Read-modify-write in SQL rather than in JS: the row lock the UPDATE
-      // takes is what makes two simultaneous likes add up to two.
       .set({
+        // Read-modify-write in SQL rather than in JS. SQLite admits one writer
+        // at a time and this transaction holds that lock from its first write,
+        // so two simultaneous likes are serialised into two increments rather
+        // than racing over a value read in the application.
         likeCount: sql`${joke.likeCount} + ${liked ? 1 : -1}`,
         // A like is not an edit. Restating the column defeats the `$onUpdate`
         // on it, which would otherwise fire on any update of the row.

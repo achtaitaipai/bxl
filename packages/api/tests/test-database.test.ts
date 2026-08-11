@@ -5,69 +5,66 @@ describe('test database safety', () => {
   it('accepts a dedicated test database', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@localhost:5433/baxel_test',
-        'postgresql://postgres:postgres@localhost:5432/baxel',
+        'file:/srv/baxel/baxel-test.db',
+        'file:/srv/baxel/baxel.db',
       ),
     ).not.toThrow();
   });
 
-  it('rejects a database without a test marker', () => {
-    expect(() =>
-      assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@db.example.com/baxel',
-      ),
-    ).toThrow(/must identify a test database/i);
+  it('rejects a file without a test marker', () => {
+    expect(() => assertTestDatabaseUrl('file:/srv/baxel/baxel.db')).toThrow(
+      /must identify a test database/i,
+    );
   });
 
-  it('rejects equivalent database URLs', () => {
+  // The marker is a word, not a substring: `latest.db` and `contest.db` are the
+  // names this rule exists to keep out.
+  it('rejects a test marker that is only part of a word', () => {
+    expect(() => assertTestDatabaseUrl('file:/srv/baxel/latest.db')).toThrow(
+      /must identify a test database/i,
+    );
+  });
+
+  // libsql reads the path after `file:` literally, so these three spellings all
+  // open the same file — a guard that compared the strings would miss it.
+  it('sees through the spellings of one path', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@127.0.0.1/baxel_test?sslmode=disable',
-        'postgres://another-user:another-password@localhost:5432/baxel_test?application_name=dev',
+        'file:///srv/baxel/../baxel/baxel-test.db',
+        'file:/srv/baxel/baxel-test.db',
       ),
     ).toThrow(/same database/i);
   });
 
-  it('honours host and port query overrides used by the Postgres driver', () => {
+  it('resolves a relative path the way the driver does', () => {
     expect(() =>
       assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@db.example.com:5433/baxel_test?host=localhost&port=5432',
-        'postgresql://app-user:app-password@127.0.0.1/baxel_test',
+        'file:data/baxel-test.db',
+        `file:${process.cwd()}/data/baxel-test.db`,
       ),
     ).toThrow(/same database/i);
   });
 
-  it('sees through an IPv6 loopback spelling', () => {
+  // Nothing on disk to protect, so neither rule has anything to say about it.
+  it('accepts an in-memory database whatever it is compared against', () => {
     expect(() =>
-      assertTestDatabaseUrl(
-        'postgresql://test-user:test-password@[::1]:5432/baxel_test',
-        'postgresql://app-user:app-password@localhost:5432/baxel_test',
-      ),
-    ).toThrow(/same database/i);
+      assertTestDatabaseUrl(':memory:', 'file:/srv/baxel/baxel.db'),
+    ).not.toThrow();
   });
 
-  // `pg` takes the database from the path alone, so a name in the query string
-  // is decoration — and reading it would let this URL through on the strength
-  // of a marker the connection never carries.
-  it('ignores a database name in the query string', () => {
+  it('rejects a URL the driver could not open', () => {
     expect(() =>
-      assertTestDatabaseUrl(
-        'postgresql://postgres:postgres@localhost:5432/baxel?database=baxel_test',
-        'postgresql://postgres:postgres@localhost:5432/baxel',
-      ),
-    ).toThrow(/must identify a test database/i);
+      assertTestDatabaseUrl('postgresql://postgres@localhost:5432/baxel_test'),
+    ).toThrow(/must be a libsql URL/i);
   });
 
   it('compares against the ambient DATABASE_URL when none is passed', () => {
     const previous = process.env.DATABASE_URL;
-    process.env.DATABASE_URL =
-      'postgresql://app-user:app-password@localhost:5432/shared_test';
+    process.env.DATABASE_URL = 'file:/srv/baxel/shared-test.db';
 
     try {
       expect(() =>
-        assertTestDatabaseUrl(
-          'postgresql://test-user:test-password@127.0.0.1/shared_test',
-        ),
+        assertTestDatabaseUrl('file:///srv/baxel/shared-test.db'),
       ).toThrow(/same database/i);
     } finally {
       process.env.DATABASE_URL = previous;

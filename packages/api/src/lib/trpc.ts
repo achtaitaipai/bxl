@@ -39,9 +39,8 @@ export type Context = Awaited<ReturnType<typeof createTRPCContext>>;
 const t = initTRPC.context<Context>().create({
   // Anything that is not a TRPCError — a driver error, a null dereference — is
   // wrapped as INTERNAL_SERVER_ERROR with its original message left intact, and
-  // the client renders that message to the visitor. A Postgres `duplicate key
-  // value violates unique constraint "joke_slug_unique"` would name our tables
-  // on screen. Every other code carries wording we wrote on purpose, so only
+  // the client renders that message to the visitor. A `UNIQUE constraint
+  // failed: joke.slug` from the driver would name our tables on screen. Every other code carries wording we wrote on purpose, so only
   // this one is replaced; the real message is still in the server's `onError`.
   // The request's own translator when there is a context, the process-wide one
   // when building it is what failed.

@@ -7,7 +7,8 @@ constants they are built from.
 `zod` is the only dependency, and there is no import of `@repo/db`, `@repo/api`
 or anything Node-only — that is the whole point. Like `@repo/i18n`, this package
 is a leaf: it may be imported from anywhere, browser included, and it drags
-nothing behind it. `@repo/db` builds its pgEnum from the category tuple,
+nothing behind it. `@repo/db` builds the category column's check constraint
+from that tuple,
 `@repo/api` feeds the schemas to its tRPC procedures, and `apps/web` validates
 its forms with the same objects, so a limit exists exactly once.
 

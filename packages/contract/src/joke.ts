@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 /**
  * The category vocabulary. It lives here rather than in `@repo/db` because it
- * is contract, not storage: `@repo/db` builds its pgEnum from this tuple, and
- * the browser renders its filter bar from the very same one.
+ * is contract, not storage: `@repo/db` builds the column's check constraint
+ * from this tuple, and the browser renders its filter bar from the very same one.
  */
 export const JOKE_CATEGORIES = [
   'dad-joke',

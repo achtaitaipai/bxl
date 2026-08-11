@@ -25,6 +25,7 @@
   "dependencies": {
     "@hono/node-server": "^2.1.0",
     "@hono/trpc-server": "^0.4.2",
+    "@libsql/client": "catalog:",
     "@repo/api": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
@@ -38,7 +39,6 @@
     "dotenv": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "^4.13.1",
-    "pg": "catalog:",
     "pino": "catalog:",
     "zod": "catalog:"
   },

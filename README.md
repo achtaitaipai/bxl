@@ -19,12 +19,12 @@ where each kind of code belongs.
 
 ## Getting started
 
-Requires Node ≥ 22.12, pnpm 11 and Docker (for the local Postgres).
+Requires Node ≥ 22.12 and pnpm 11. No database to install: SQLite is a file
+under `data/`, created by the migration below.
 
 ```sh
 cp .env.example .env        # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 pnpm install
-pnpm db:up                  # postgres via docker compose
 pnpm db:migrate
 pnpm db:seed                # demo accounts, enough jokes to scroll, some likes
 pnpm dev
@@ -52,11 +52,11 @@ The script writes the first — copied from yours, with `SERVER_PORT` and
 `WEB_PORT` moved to the first free pair ten apart, so both stacks run at
 once — and installs the second.
 
-Postgres is deliberately not duplicated: the two database ports are copied
-unchanged, so there is no `db:up` and no `db:migrate` to run here. Both
-checkouts then read the same rows, and a migration applied on one branch is
-applied for the other. `pnpm test:e2e` (fixed on 4300/4400, and it truncates
-every table) and `pnpm storybook` (6006) still expect to be alone on the
+The database follows the checkout rather than being shared: `DATABASE_URL`
+defaults to `data/baxel.db` under whichever root `@repo/env` finds, so the
+worktree gets its own rows — and its own `pnpm db:migrate && pnpm db:seed` to
+run. A migration on one branch cannot reach the other's data. `pnpm test:e2e`
+(fixed on 4300/4400) and `pnpm storybook` (6006) still expect to be alone on the
 machine.
 
 ```sh
@@ -96,7 +96,7 @@ Two rules carry most of the design — see [`AGENTS.md`](AGENTS.md) for the rest
   length, the zod object a procedure validates with: both sides import the same
   object, so a limit exists exactly once.
 - **`@repo/api` is imported with `import type` only from the browser.**
-  Importing a value would pull the routers, `@repo/db` and the `pg` driver into
+  Importing a value would pull the routers, `@repo/db` and the libSQL driver into
   the bundle; everything the browser needs as a value is in `@repo/contract`.
 
 Each package documents itself in its own `README.md`.
@@ -113,12 +113,10 @@ pnpm format:check   # prettier --check, what CI runs
 pnpm storybook      # @repo/ui
 pnpm worktree <branch>  # a second checkout on its own ports, see above
 
-pnpm test           # vitest, @repo/api against a real Postgres
+pnpm test           # vitest, @repo/api against a real SQLite
 pnpm test:e2e       # playwright smoke, @repo/e2e
 
-pnpm db:up          # postgres via docker compose
-pnpm db:test:up     # the throwaway database the tests run against
-pnpm db:migrate
+pnpm db:migrate     # creates data/baxel.db if it is not there
 pnpm db:seed
 pnpm db:studio
 pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
@@ -127,7 +125,8 @@ pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 ## Making it yours
 
 1. Search-and-replace the `baxel` name: root `package.json`,
-   `docker-compose.yml` (container + database), `appName` in
+   `docker-compose.yml` (container + volume), the database file name in
+   `packages/env/src/database-url.ts`, `appName` in
    `packages/auth/src/auth.ts`, `app.name` in `packages/i18n/src/locales/fr.ts`.
 2. Replace the example: the `joke` feature exists once per tier —
    `packages/contract/src/joke.ts`, `packages/db/src/schema/joke.ts`,
@@ -145,22 +144,22 @@ pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 
 ```sh
 docker build -f apps/server/Dockerfile -t baxel-server .
-docker compose --profile app up --build   # the image against the local Postgres
+docker compose --profile app up --build   # on its own sqlite-data volume
 ```
 
-Tests come in two tiers, both needing `pnpm db:test:up` first. `pnpm test` runs
-`packages/api` against a real throwaway Postgres — the queries are the thing
-worth testing, so nothing is mocked. `pnpm test:e2e` drives the app in a browser
-over a stack of its own, on its own ports, so it neither touches your data nor
-fights a `pnpm dev` you already have running. Before either tier writes, it
-requires `TEST_DATABASE_URL` to name a database with a standalone `test` marker
-and to differ from `DATABASE_URL` after normalisation. See
+Tests come in two tiers, and neither needs anything started. `pnpm test` runs
+`packages/api` against a real SQLite — the queries are the thing worth testing,
+so nothing is mocked — rebuilding its database file from the committed
+migrations at the start of every run. `pnpm test:e2e` drives the app in a
+browser over a stack of its own, on its own ports, so it neither touches your
+data nor fights a `pnpm dev` you already have running. Before either tier
+writes, it requires `TEST_DATABASE_URL` to name a file with a standalone `test`
+marker and to resolve to something other than `DATABASE_URL`. See
 `packages/api/README.md` and `packages/e2e/README.md`.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request,
-as three jobs side by side: the static checks (`format:check`, `lint`,
-`check-types`, `build`, and a diff of every generated file), `pnpm test`, and
-`pnpm test:e2e`. Both test jobs copy `.env.example` to `.env` — `docker-compose.yml`
-carries no port of its own and interpolates that file — then bring up the
-`postgres-test` container and leave `TEST_DATABASE_URL` unset, so it is derived
-from the `POSTGRES_TEST_PORT` compose just published.
+as four jobs side by side: the static checks (`format:check`, `lint`,
+`check-types`, `build`, and a diff of every generated file), `pnpm test`,
+`pnpm test:e2e`, and a boot of the production image. The two test jobs install
+and run — no service to wait for, and `TEST_DATABASE_URL` left unset so each
+tier falls back to a file inside the checkout.

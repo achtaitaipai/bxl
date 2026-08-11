@@ -5,69 +5,13 @@
 # port nobody asked for.
 #
 # The right-hand side of each mapping is a different thing entirely: the port
-# *inside* the image, fixed by whatever runs there — postgres listens on 5432,
-# the server on the 3001 its Dockerfile sets. Those are not knobs, and they stay
-# literal.
+# *inside* the image, fixed by whatever runs there — the server on the 3001 its
+# Dockerfile sets. Those are not knobs, and they stay literal.
+#
+# There is no database service: SQLite is a file the server opens, so `pnpm dev`
+# and `pnpm test` need nothing running at all. Only the production image below
+# is worth a compose file.
 services:
-  postgres:
-    # Pinned to 17: the official postgres:18 image moved the default PGDATA out
-    # of /var/lib/postgresql/data, so the volume mount below would silently stop
-    # persisting. Change both together if you bump the major.
-    image: postgres:17-alpine
-    container_name: baxel-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: baxel
-    ports:
-      # Move POSTGRES_PORT in the root .env if the default is already taken on
-      # this machine — DATABASE_URL is built from it, so nothing else follows.
-      - '${POSTGRES_PORT:?set it in .env, starting from .env.example}:5432'
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d baxel']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  # What `pnpm test` runs against, kept apart from the database `pnpm dev` uses:
-  # the suite truncates every table between tests, and that is not something to
-  # point at a developer's own data.
-  postgres-test:
-    image: postgres:17-alpine
-    container_name: baxel-postgres-test
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: baxel_test
-    # Nothing here is meant to outlive the container, so the guarantees that
-    # make a crash survivable are pure cost — and the whole cluster lives in
-    # RAM. Never do this to a database whose rows you want back.
-    command:
-      [
-        'postgres',
-        '-c',
-        'fsync=off',
-        '-c',
-        'synchronous_commit=off',
-        '-c',
-        'full_page_writes=off',
-      ]
-    ports:
-      # Same as above: TEST_DATABASE_URL is built from POSTGRES_TEST_PORT, so
-      # both test tiers follow it on their own.
-      - '${POSTGRES_TEST_PORT:?set it in .env, starting from .env.example}:5432'
-    tmpfs:
-      - /var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d baxel_test']
-      interval: 2s
-      timeout: 3s
-      retries: 20
-
   # The production image, for checking that what gets deployed actually runs.
   # Behind a profile because day-to-day development is `pnpm dev` — source, hot
   # reload, same ports — and a bare `docker compose up` should not build an image
@@ -81,15 +25,10 @@ services:
       dockerfile: apps/server/Dockerfile
     container_name: baxel-server
     restart: unless-stopped
-    depends_on:
-      postgres:
-        # The image migrates on boot below, so waiting for a published port is
-        # not enough — it has to be a database that answers.
-        condition: service_healthy
     environment:
-      # `postgres` is the compose network alias; localhost here would be the
-      # container itself.
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/baxel
+      # Inside the image, on the volume mounted below — so the rows survive a
+      # rebuild, which is the one thing an embedded database makes easy to lose.
+      DATABASE_URL: file:/app/data/baxel.db
       # No localhost defaults survive NODE_ENV=production, so both are spelled
       # out — from the same two ports the rest of the stack reads. They point at
       # the host because the browser resolves them, not the container.
@@ -97,18 +36,20 @@ services:
       PUBLIC_SERVER_URL: http://localhost:${SERVER_PORT:?set it in .env, starting from .env.example}
       # Passed through, not demanded with `:?` like the ports above. Compose
       # interpolates the whole file whatever service was asked for, so every
-      # `:?` here is also a condition on `pnpm db:up` — fair for a port, which
-      # .env.example gives every clone, and wrong for a secret, which each
-      # machine has to generate. `@repo/env` rejects a missing or short one on
-      # the first line of the server's log instead, which is the only place that
-      # check can run without holding the database hostage.
+      # `:?` here is also a condition on every other compose command — fair for
+      # a port, which .env.example gives every clone, and wrong for a secret,
+      # which each machine has to generate. `@repo/env` rejects a missing or
+      # short one on the first line of the server's log instead.
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
-      # One process here, so it may as well bring its own database up to date.
+      # One process here, and its database is already local, so it may as well
+      # bring it up to date on the way in.
       RUN_MIGRATIONS_ON_BOOT: 'true'
+    volumes:
+      - sqlite-data:/app/data
     ports:
       # 3001 inside the container is the Dockerfile's `ENV SERVER_PORT=3001`,
       # which its healthcheck and EXPOSE also read. Only the host side moves.
       - '${SERVER_PORT:?set it in .env, starting from .env.example}:3001'
 
 volumes:
-  postgres-data:
+  sqlite-data:

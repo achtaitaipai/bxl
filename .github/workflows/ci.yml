@@ -103,8 +103,8 @@ jobs:
           git diff --exit-code
 
   # Its own job rather than more steps on `ci`: the static checks need no
-  # database and no browser, and a job that boots Postgres would make every one
-  # of them wait for it. They run side by side instead.
+  # browser and this one does not need the build, so they run side by side
+  # instead of in sequence.
   test:
     name: test (@repo/api)
     runs-on: ubuntu-latest
@@ -124,25 +124,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # docker-compose.yml takes its ports from `.env` and carries no fallback,
-      # so the runner needs one. The example is the file a developer starts from
-      # too, which is the point: CI publishes the ports a fresh clone publishes.
-      - name: Write the .env compose reads
-        run: cp .env.example .env
-
-      # The compose service rather than a `services:` container: it is already
-      # tuned for a throwaway database (fsync off, data in tmpfs) and it
-      # publishes POSTGRES_TEST_PORT, the same variable TEST_DATABASE_URL is
-      # derived from when it is unset — as it is here.
-      - name: Start the test database
-        run: pnpm db:test:up
-
-      # `.env.example` leaves DATABASE_URL commented out and BETTER_AUTH_SECRET
-      # empty, so the copy above adds nothing the suite needs:
-      # `packages/api/tests/env.ts` fills in everything the schema demands —
-      # reading an empty value as unset, which is why it uses `||=` — and
-      # DATABASE_URL staying undefined is what proves the suite is not about to
-      # truncate a real database.
+      # No service to start and no `.env` to write: the database is a file
+      # `tests/global-setup.ts` creates from the committed migrations, at the
+      # path `TEST_DATABASE_URL` falls back to inside the checkout.
+      # `packages/api/tests/env.ts` fills in everything else the schema demands,
+      # and DATABASE_URL staying undefined is what proves the suite is not about
+      # to empty a real database.
       - name: Test
         run: pnpm test
 
@@ -162,19 +149,19 @@ jobs:
       - name: Build the image
         run: docker build -f apps/server/Dockerfile -t baxel-server .
 
-      # Compose directly rather than `pnpm db:up`: this job needs no Node and no
-      # install, only Docker — both of which the runner already has. The `.env`
-      # is what compose interpolates its ports from; the `docker run` below
-      # spells its own environment out, the way a deployment does.
-      - name: Start Postgres
-        run: |
-          cp .env.example .env
-          docker compose up -d --wait postgres
-
+      # No database to start: the image opens a file on its own volume. The
+      # `docker run` below spells its environment out, the way a deployment does.
+      #
+      # This job used to also assert that /ready answers 503 once the database
+      # is stopped — the whole reason liveness and readiness are separate
+      # endpoints. An embedded database cannot be stopped out from under the
+      # process, so that half is gone rather than silently weakened; what is
+      # still proved is that /ready only answers once the boot migration has run.
       - name: Boot it and probe both endpoints
         run: |
           docker run -d --name server --network host \
-            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/baxel \
+            -v baxel-ci-data:/app/data \
+            -e DATABASE_URL=file:/app/data/baxel.db \
             -e BETTER_AUTH_SECRET=ci-only-never-signs-anything-ci-only \
             -e CORS_ORIGIN=http://localhost:3000 \
             -e PUBLIC_SERVER_URL=http://localhost:3001 \
@@ -190,18 +177,6 @@ jobs:
 
           # Then readiness, which is what proves the boot migration ran.
           curl -sf http://localhost:3001/ready || { docker logs server; exit 1; }
-
-      # The two probes must disagree when the database goes away — that is the
-      # whole reason they are separate endpoints.
-      - name: Readiness fails without a database, liveness does not
-        run: |
-          docker compose stop postgres
-          sleep 3
-          curl -sf http://localhost:3001/health \
-            || { echo 'liveness should survive a dead database'; exit 1; }
-          curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/ready \
-            | grep -q 503 \
-            || { echo 'readiness should be 503 without a database'; exit 1; }
 
       - name: Shut down gracefully
         run: |
@@ -227,14 +202,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      # Same as the `test` job: compose reads its ports from `.env` and has no
-      # fallback of its own.
-      - name: Write the .env compose reads
-        run: cp .env.example .env
-
-      - name: Start the test database
-        run: pnpm db:test:up
 
       # Chromium is a ~150 MB download. The key carries the version actually
       # resolved rather than a hash of the lockfile: an unrelated dependency

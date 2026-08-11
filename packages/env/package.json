@@ -7,6 +7,7 @@
     "./server": "./src/server.ts",
     "./web": "./src/web.ts",
     "./load-env": "./src/load-env.ts",
+    "./database-url": "./src/database-url.ts",
     "./test-database": "./src/test-database.ts"
   },
   "imports": {

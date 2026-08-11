@@ -39,8 +39,8 @@ WORKDIR /app
 
 # Not development, and said out loud: the logger picks its transport from this,
 # and `@repo/env` drops every localhost default when it reads `production`, so a
-# missing DATABASE_URL fails on the first line of the log instead of dialling a
-# machine that is not there.
+# missing DATABASE_URL fails on the first line of the log instead of writing a
+# database file into the image and losing it with the container.
 ENV NODE_ENV=production
 ENV SERVER_PORT=3001
 # The bundle inlines @repo/db, so at runtime it cannot resolve
@@ -52,6 +52,11 @@ COPY --from=build --chown=node:node /out/node_modules ./node_modules
 # The whole folder: tsdown emits a shared chunk beside the two entry points.
 COPY --from=build --chown=node:node /out/dist ./dist
 COPY --from=build --chown=node:node /repo/packages/db/drizzle ./drizzle
+
+# Where DATABASE_URL points, and where a volume is meant to be mounted. Created
+# here because the process runs as `node`: libsql creates the database file, but
+# not a directory it has no permission to write in.
+RUN mkdir -p /app/data && chown node:node /app/data
 
 USER node
 EXPOSE 3001

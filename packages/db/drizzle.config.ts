@@ -2,7 +2,7 @@ import { env } from '@repo/env/server';
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  dialect: 'postgresql',
+  dialect: 'sqlite',
   // A directory: drizzle-kit scans it recursively, so new table files need no
   // registration anywhere.
   schema: './src/schema',

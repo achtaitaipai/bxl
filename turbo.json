@@ -2,17 +2,7 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "globalDependencies": [".env"],
-  // POSTGRES_PORT and POSTGRES_TEST_PORT are global because @repo/env builds
-  // the DATABASE_URL and TEST_DATABASE_URL defaults out of them — every task
-  // that touches a database is downstream of their value, whichever package
-  // declared the URL itself.
-  "globalEnv": [
-    "SKIP_ENV_VALIDATION",
-    "NODE_ENV",
-    "CI",
-    "POSTGRES_PORT",
-    "POSTGRES_TEST_PORT"
-  ],
+  "globalEnv": ["SKIP_ENV_VALIDATION", "NODE_ENV", "CI"],
   "tasks": {
     // No `build` here on purpose. Only apps/web and apps/server have a build
     // script — every package ships TypeScript source — and a task declared at

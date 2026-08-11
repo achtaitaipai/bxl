@@ -1,47 +1,12 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1786197822121,
-      "tag": "0000_groovy_joshua_kane",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1786199847874,
-      "tag": "0001_wise_madame_hydra",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1786211976824,
-      "tag": "0002_absent_namora",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1786270807524,
-      "tag": "0003_rare_mister_fear",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1786376321439,
-      "tag": "0004_lazy_swarm",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1786457532444,
-      "tag": "0005_useful_fenris",
+      "version": "6",
+      "when": 1786470878255,
+      "tag": "0000_graceful_nova",
       "breakpoints": true
     }
   ]

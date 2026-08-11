@@ -77,9 +77,8 @@ app.use(
 );
 
 // Liveness: is this process alive. Deliberately answers nothing about the
-// database — a restart would not fix an unreachable Postgres, and an
-// orchestrator that kills the app because its database blinked turns one outage
-// into two.
+// database — a restart would not fix a database this process cannot read, and
+// an orchestrator that kills the app over it turns one outage into two.
 app.get('/health', (c) => c.json({ status: 'ok' }));
 
 // Readiness: can this process serve. The database is the one dependency it
@@ -91,9 +90,8 @@ app.get('/ready', async (c) => {
     return c.json({ status: 'ready' });
   } catch (error) {
     // The message and the code, not `{ err }`: a probe fires every few seconds,
-    // and while the database is down every one of them would otherwise write a
-    // full stack that only ever points at a socket callback. Same reasoning as
-    // the pool's own error listener in @repo/db.
+    // and while the database is unreachable every one of them would otherwise
+    // write a full stack that says nothing the message does not.
     const { code } = error as Error & { code?: string };
     logger.warn(
       { reason: error instanceof Error ? error.message : String(error), code },
@@ -163,28 +161,29 @@ let server: ReturnType<typeof serve> | undefined;
 let shutdownRequested = false;
 
 // Docker sends SIGTERM and then waits: closing the server lets in-flight
-// requests finish, and closeDb() releases the pool that is otherwise still
-// holding the event loop open.
+// requests finish, and closeDb() releases the database connection that is
+// otherwise still holding the event loop open.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'shutting down');
 
     if (!server) {
-      // runMigrations() owns a separate pool. Let it finish; main() observes
-      // this flag, closes the application pool and exits without listening.
+      // runMigrations() owns a separate connection. Let it finish; main()
+      // observes this flag, closes the application's and exits without
+      // listening.
       shutdownRequested = true;
       return;
     }
 
     server.close((error) => {
       if (error) logger.error({ err: error }, 'server did not close cleanly');
-      // `close` takes a plain callback, so the pool has to be released on its
-      // own chain: an async callback here would surface a failed closeDb()
+      // `close` takes a plain callback, so the database has to be released on
+      // its own chain: an async callback here would surface a failed closeDb()
       // through the unhandledRejection handler above, reported as a crash
       // rather than as the end of a shutdown that was going fine.
       void closeDb()
         .catch((cause: unknown) => {
-          logger.error({ err: cause }, 'database pool did not close cleanly');
+          logger.error({ err: cause }, 'database did not close cleanly');
         })
         .finally(() => process.exit(error ? 1 : 0));
     });
@@ -232,7 +231,7 @@ try {
   try {
     await closeDb();
   } catch (cause) {
-    logger.error({ err: cause }, 'database pool did not close cleanly');
+    logger.error({ err: cause }, 'database did not close cleanly');
   }
   process.exitCode = 1;
 }

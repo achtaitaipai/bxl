@@ -5,6 +5,10 @@ node_modules
 .pnp
 .pnp.js
 
+# The SQLite databases, wherever DATABASE_URL and TEST_DATABASE_URL default to.
+# Rebuilt with `pnpm db:migrate && pnpm db:seed`.
+data
+
 # Local env files
 .env
 .env.local

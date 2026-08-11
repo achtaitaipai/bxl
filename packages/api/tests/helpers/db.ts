@@ -3,34 +3,35 @@ import { joke, user } from '@repo/db/schema';
 import { sql } from 'drizzle-orm';
 
 /**
- * Empties every table the migrations created, in one statement.
+ * Empties every table the migrations created.
  *
  * Read off the catalog rather than listed by hand: a table added to `@repo/db`
- * is covered without anyone remembering to come back here. Drizzle keeps its
- * applied-migrations bookkeeping in the `drizzle` schema, so filtering on
- * `public` already leaves it alone — which is what lets `global-setup.ts`
- * migrate once for the whole run.
+ * is covered without anyone remembering to come back here. The two exclusions
+ * are what make that safe — SQLite has no schemas, so drizzle's own
+ * `__drizzle_migrations` bookkeeping sits right beside the application's
+ * tables, and emptying it would undo the single `global-setup.ts` migration for
+ * every test after the first.
  */
 export async function resetDb(): Promise<void> {
-  const { rows } = await db.execute<{ name: string }>(sql`
-    select quote_ident(table_name) as name
-    from information_schema.tables
-    where table_schema = 'public'
-      and table_type = 'BASE TABLE'
+  const tables = await db.all<{ name: string }>(sql`
+    select name from sqlite_master
+    where type = 'table'
+      and name not like 'sqlite_%'
+      and name != '__drizzle_migrations'
   `);
 
-  if (rows.length === 0) {
-    return;
+  // SQLite has no CASCADE on DELETE-the-statement, only on the foreign keys, so
+  // the order tables come back in would decide whether this works. Switching
+  // the constraints off for the duration is what makes the order irrelevant.
+  await db.run(sql`pragma foreign_keys = off`);
+  try {
+    for (const { name } of tables) {
+      // Quoted, which is what makes the reserved word `user` addressable.
+      await db.run(sql.raw(`delete from "${name}"`));
+    }
+  } finally {
+    await db.run(sql`pragma foreign_keys = on`);
   }
-
-  // CASCADE because `joke_like` references both `joke` and `user`; RESTART
-  // IDENTITY for the day one of these grows a serial column. The `quote_ident`
-  // above is what makes the reserved word `user` addressable.
-  await db.execute(
-    sql.raw(
-      `truncate table ${rows.map((row) => row.name).join(', ')} restart identity cascade`,
-    ),
-  );
 }
 
 // Unique within a test file, which is all it has to be: every file runs in its

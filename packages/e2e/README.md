@@ -10,7 +10,6 @@ validation and sign-in errors surface, an account can sign up and publish, and a
 like round-trips.
 
 ```sh
-pnpm db:test:up                                    # once
 pnpm --filter @repo/e2e exec playwright install chromium   # once
 pnpm test:e2e
 pnpm --filter @repo/e2e test:e2e:ui                # the Playwright UI
@@ -29,12 +28,19 @@ database `pnpm dev` uses, and it does not fight a `pnpm dev` already holding
 3000 and 3001. The ports are far apart on purpose — Vite does not run with
 `strictPort`, so a busy port makes it quietly serve on the next one.
 
-`src/global-setup.ts` migrates and seeds that database before the servers boot,
-by shelling out to `db:migrate` and `db:seed` rather than reimplementing them.
-Before global setup can run, `assertTestDatabaseUrl()` requires a standalone
-`test` marker in the database name and verifies that the normalised host, port
-and database differ from `DATABASE_URL`. The seed skips its work when a joke
-already exists, so a second run is cheap.
+`src/global-setup.ts` puts that database back to migrations-plus-seed, by
+shelling out to `db:migrate` and `db:seed` rather than reimplementing them, with
+a truncation of its own in between — the seed skips its work as soon as one joke
+exists, so without it the specs would run against whatever the previous run
+left. Before any of that, `assertTestDatabaseUrl()` requires a standalone `test`
+marker in the file name and verifies that the path it resolves to is not
+`DATABASE_URL`'s.
+
+**It empties the database; it must never delete the file.** Playwright starts
+`webServer` _before_ global setup, so `apps/server` already has that file open.
+Unlinking it would leave the server reading the old inode — the previous run's
+rows — while the seed writes to a new file nobody is reading, and the specs
+would then pass or fail on the state of the run before them.
 
 ## Two constraints on new specs
 

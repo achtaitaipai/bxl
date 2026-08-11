@@ -25,17 +25,16 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@libsql/client": "catalog:",
     "@repo/env": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/contract": "workspace:*",
-    "drizzle-orm": "catalog:",
-    "pg": "catalog:"
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
-    "@types/pg": "catalog:",
     "drizzle-kit": "^0.31.10",
     "eslint": "catalog:",
     "typescript": "catalog:"

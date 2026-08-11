@@ -36,7 +36,7 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   // `db` is built with its schema attached, so the adapter reads the tables
   // from there — including the ones generated into @repo/db by the CLI.
-  database: drizzleAdapter(db, { provider: 'pg' }),
+  database: drizzleAdapter(db, { provider: 'sqlite' }),
   // The web app runs on another origin in dev; without this Better Auth
   // rejects its requests as cross-origin.
   trustedOrigins: [env.CORS_ORIGIN],
@@ -89,7 +89,7 @@ export const auth = betterAuth({
       // `apps/server` resolves one on every tRPC call, so a page issuing four
       // queries paid for four lookups of the same row. The cached copy is
       // signed with the same secret, so the server can trust it without asking
-      // Postgres.
+      // the database.
       enabled: true,
       // Also the window a revoked session keeps working in: nothing reads the
       // table while the cached copy is valid, so `revokeSessionsOnPasswordReset`
@@ -121,8 +121,8 @@ export const auth = betterAuth({
     // the 429 path is exercised in dev rather than discovered in production.
     enabled: true,
     // Rows rather than a process-local Map: the counters survive a restart and
-    // stay correct if the server is ever replicated. The price is one Postgres
-    // write per /api/auth/* request.
+    // stay correct if the server is ever replicated. The price is one write
+    // per /api/auth/* request.
     storage: 'database',
     // Paths are relative to basePath — Better Auth strips /api/auth before
     // matching. Both loosen its 3-per-10s default, which punishes a typo.

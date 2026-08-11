@@ -1,8 +1,10 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
+import { createClient } from '@libsql/client';
+import { parseSqliteUrl } from '@repo/env/database-url';
+import { drizzle } from 'drizzle-orm/libsql';
+import { migrate } from 'drizzle-orm/libsql/migrator';
 import { TEST_DATABASE_URL } from '#tests/env';
 
 // packages/api/tests/ -> packages/db/drizzle
@@ -11,15 +13,17 @@ const migrationsFolder = fileURLToPath(
 );
 
 /**
- * Brings the test database up to the committed migrations, once per run.
+ * Builds the test database from scratch, once per run.
+ *
+ * Deleted first rather than migrated in place: this is what the throwaway
+ * container used to be. A run always starts from the committed schema and
+ * nothing else, so a migration abandoned halfway through a previous run cannot
+ * survive into this one. `beforeEach` empties the tables from here on.
  *
  * Deliberately not through `@repo/db`: importing it would build the app's
- * singleton pool here in the Vitest main process — a connection nobody closes,
+ * singleton connection here in the Vitest main process — one nobody closes,
  * pointed at whatever `@repo/env/server` resolved rather than at the constant
- * the workers agree on. A raw pool and drizzle's own migrator is the whole
- * dependency, and `migrate()` records what it applied in
- * `drizzle.__drizzle_migrations`, so a second run against a container that is
- * still up costs one query.
+ * the workers agree on.
  */
 export async function setup(): Promise<void> {
   if (!existsSync(`${migrationsFolder}/meta/_journal.json`)) {
@@ -28,37 +32,23 @@ export async function setup(): Promise<void> {
     );
   }
 
-  const pool = new Pool({ connectionString: TEST_DATABASE_URL, max: 1 });
-  // A pool with no listener rethrows `error` as an uncaught exception, which
-  // would report a database that is merely still booting as a crash.
-  pool.on('error', () => {});
+  const target = parseSqliteUrl(TEST_DATABASE_URL);
+
+  if (target?.kind === 'file') {
+    // The write-ahead log and its shared-memory index are as much the database
+    // as the file itself: leaving them behind restores the rows just deleted.
+    for (const suffix of ['', '-wal', '-shm']) {
+      rmSync(`${target.path}${suffix}`, { force: true });
+    }
+    mkdirSync(dirname(target.path), { recursive: true });
+  }
+
+  const client = createClient({ url: TEST_DATABASE_URL });
 
   try {
-    await waitForPostgres(pool);
-    await migrate(drizzle({ client: pool }), { migrationsFolder });
+    await client.execute('pragma journal_mode = wal');
+    await migrate(drizzle({ client }), { migrationsFolder });
   } finally {
-    await pool.end();
-  }
-}
-
-/** `docker compose up -d` returns well before Postgres accepts connections. */
-async function waitForPostgres(pool: Pool, attempts = 40): Promise<void> {
-  const { host, pathname } = new URL(TEST_DATABASE_URL);
-
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await pool.query('select 1');
-      return;
-    } catch (cause) {
-      if (attempt >= attempts) {
-        throw new Error(
-          `No Postgres at ${host}${pathname} after ${attempts} tries. ` +
-            'Run `pnpm db:test:up`.',
-          { cause },
-        );
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
+    client.close();
   }
 }

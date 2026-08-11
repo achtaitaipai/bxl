@@ -26,7 +26,7 @@ pnpm --filter @repo/web build
 | Auth         | Better Auth through `@repo/auth/client`           |
 
 `@repo/api` must only ever be imported with `import type`. Pulling a _value_
-out of it would drag the tRPC routers — and with them `@repo/db` and the `pg`
+out of it would drag the tRPC routers — and with them `@repo/db` and the libSQL
 driver — into the browser bundle. When a value is what you need — a category
 list, a length limit, a schema to validate against — it is in `@repo/contract`,
 which depends on nothing but zod.

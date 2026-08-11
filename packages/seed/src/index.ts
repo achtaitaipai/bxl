@@ -60,32 +60,32 @@ async function seed() {
   const likersFor = (index: number) =>
     authorIds.filter((_, seat) => (index + seat) % (seat + 2) === 0);
 
-  const inserted = await db
-    .insert(joke)
-    .values(
-      JOKES.map((entry, index) => {
-        const authorId = authorIds[index % authorIds.length];
-        if (!authorId) {
-          throw new Error('No demo user to attribute the jokes to.');
-        }
+  // Minted here rather than read back from a RETURNING clause, whose order
+  // SQLite does not promise to follow: the likes below have to be matched to
+  // the joke they were computed for, and an id chosen up front is the only way
+  // to say which that is.
+  const rows = JOKES.map((entry, index) => {
+    const authorId = authorIds[index % authorIds.length];
+    if (!authorId) {
+      throw new Error('No demo user to attribute the jokes to.');
+    }
 
-        const createdAt = new Date(now - index * ONE_HOUR);
-        return {
-          ...entry,
-          authorId,
-          createdAt,
-          updatedAt: createdAt,
-          // The counter is a cache of `joke_like`; both come from the spread
-          // above, so they agree without a recount pass.
-          likeCount: likersFor(index).length,
-        };
-      }),
-    )
-    // RETURNING follows the order of the VALUES list, which is what lets the
-    // likes below be matched back to the joke they were computed for.
-    .returning({ id: joke.id });
+    const createdAt = new Date(now - index * ONE_HOUR);
+    return {
+      ...entry,
+      id: crypto.randomUUID(),
+      authorId,
+      createdAt,
+      updatedAt: createdAt,
+      // The counter is a cache of `joke_like`; both come from the spread
+      // above, so they agree without a recount pass.
+      likeCount: likersFor(index).length,
+    };
+  });
 
-  const likes = inserted.flatMap((row, index) =>
+  await db.insert(joke).values(rows);
+
+  const likes = rows.flatMap((row, index) =>
     likersFor(index).map((userId) => ({ jokeId: row.id, userId })),
   );
 

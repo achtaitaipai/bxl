@@ -67,9 +67,9 @@ rather than importing it, and takes only `@repo/i18n` and `@repo/env`.
 - **Packages ship TypeScript source — there is no build step.** Vite and tsx
   consume it directly; `apps/server` bundles the `@repo/*` packages with
   tsdown for production (`noExternal`), which is why their runtime
-  dependencies (pg, better-auth...) are declared in `apps/server` too.
+  dependencies (@libsql/client, better-auth...) are declared in `apps/server` too.
 - **`@repo/api` is imported with `import type` only from the browser** —
-  importing a value pulls the routers, `@repo/db` and the `pg` driver into the
+  importing a value pulls the routers, `@repo/db` and the libSQL driver into the
   bundle. `packages/api/src/index.ts` is type-only by design, and `@repo/contract`
   is where the browser gets its values instead.
 - Each package documents itself in its own `README.md`; read that one first.
@@ -132,21 +132,20 @@ pnpm storybook      # @repo/ui
 pnpm gen            # turbo gen — see Generators above
 pnpm worktree <branch>  # scripts/worktree.sh — see below
 
-pnpm test           # vitest, @repo/api against a real Postgres
+pnpm test           # vitest, @repo/api against a real SQLite
 pnpm test:e2e       # playwright smoke, @repo/e2e
 
-pnpm db:up          # postgres via docker compose
-pnpm db:test:up     # the throwaway database the tests run against
-pnpm db:migrate
+pnpm db:migrate     # creates data/baxel.db if it is not there
 pnpm db:seed
 pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 ```
 
-Both tiers need `pnpm db:test:up` first, and both point at `TEST_DATABASE_URL`
-rather than at `DATABASE_URL`. Before either tier migrates, seeds or truncates
-anything, `assertTestDatabaseUrl()` requires a standalone `test` marker in the
-database name and checks that its normalised host, port and database differ from
-`DATABASE_URL`. Two rules go with them:
+Neither tier needs anything started: the database is a file, and both rebuild
+their own from the committed migrations at the start of a run. Both point at
+`TEST_DATABASE_URL` rather than at `DATABASE_URL`, and before either migrates,
+seeds or empties anything, `assertTestDatabaseUrl()` requires a standalone
+`test` marker in the file name and checks that the path it resolves to is not
+`DATABASE_URL`'s. Two rules go with them:
 
 - **Assert on a `TRPCError`'s `code`, never on its message.** `createCaller`
   skips the HTTP boundary and with it the `errorFormatter`, so a message
@@ -159,17 +158,16 @@ gives it the two things a worktree cannot inherit: a `.env` — copied from the
 root one, with `SERVER_PORT` and `WEB_PORT` moved to the first free pair ten
 apart — and its own `node_modules`. The free pair is read from the `.env` of
 every worktree `git worktree list` knows about rather than probed on the
-network, so a checkout that is simply not running still owns its ports. Both
-Postgres ports are copied unchanged and the containers are shared: no `db:up`
-and no `db:migrate` there, one set of rows for both branches. `pnpm test:e2e`
-(4300/4400, truncates every table) and `pnpm storybook` (6006) are still one per
-machine.
+network, so a checkout that is simply not running still owns its ports. The
+database needs no port at all — `DATABASE_URL` defaults to `data/baxel.db` under
+whichever checkout `@repo/env` finds — so a worktree gets its own rows, and its
+own `pnpm db:migrate && pnpm db:seed` to run. `pnpm test:e2e` (4300/4400) and
+`pnpm storybook` (6006) are still one per machine.
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request,
-as three parallel jobs: the static checks (`format:check`, `lint`,
-`check-types`, `build`), then one per test tier. Both test jobs copy
-`.env.example` to `.env` — compose interpolates its ports from that file and has
-no fallback of its own — start the `postgres-test` container and leave
-`TEST_DATABASE_URL` unset, so it is derived from the `POSTGRES_TEST_PORT` that
-same file just gave compose. A suite that stops honouring that derivation stops
-running in CI.
+as four parallel jobs: the static checks (`format:check`, `lint`,
+`check-types`, `build`), one per test tier, and a boot of the production image.
+Neither test job starts anything or writes a `.env`: `TEST_DATABASE_URL` is left
+unset, so each tier falls back to a file inside the checkout and builds it from
+the migrations. A suite that stops honouring that fallback stops running in
+CI.

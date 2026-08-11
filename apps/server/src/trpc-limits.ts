@@ -44,7 +44,7 @@ const WINDOW_MS = 60_000;
  * replica: two processes mean two allowances. Correct enough for a single
  * deployment and for slowing down a script; a limit that has to hold across
  * replicas needs shared storage, the way `@repo/auth` puts its own counters in
- * Postgres.
+ * the database.
  */
 let windowEndsAt = 0;
 const hits = new Map<string, number>();

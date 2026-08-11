@@ -9,11 +9,11 @@
 # strictPort, so a second dev server on a port already held serves on the next
 # one without saying so.
 #
-# Postgres stays shared with the main checkout on purpose — POSTGRES_PORT and
-# POSTGRES_TEST_PORT are copied unchanged, so a worktree has no db:up, no
-# db:migrate and no db:seed to run. The other side of that bargain: two
-# worktrees see the same rows, and a migration run on one branch applies to the
-# database the other reads.
+# The database follows the checkout and needs no port at all: DATABASE_URL
+# defaults to `data/baxel.db` under whichever root `@repo/env` finds, so a
+# worktree gets one of its own the moment it runs `pnpm db:migrate`. Nothing to
+# reserve, and a migration on one branch cannot reach the other's rows — at the
+# price of a migrate and a seed per worktree.
 set -euo pipefail
 
 usage() {
@@ -128,12 +128,11 @@ cat <<EOF
 
   $target
   branch $branch — web http://localhost:$web, API http://localhost:$server
-  Postgres shared with $root, so no db:up or db:migrate here.
+  Its own database under $target/data, empty until you fill it.
 
-  cd "$target" && pnpm dev
+  cd "$target" && pnpm db:migrate && pnpm db:seed && pnpm dev
   git -C "$root" worktree remove "$target"    # when done
 
   Two commands still expect to be alone on this machine: pnpm test:e2e, whose
-  ports are fixed at 4300/4400 and whose database is truncated between tests,
-  and pnpm storybook on 6006.
+  ports are fixed at 4300/4400, and pnpm storybook on 6006.
 EOF

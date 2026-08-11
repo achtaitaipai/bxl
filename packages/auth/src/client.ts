@@ -3,7 +3,7 @@ import { anonymousClient } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
 // Browser entry. It must never import `#auth` — that would drag the server
-// runtime (@repo/db, pg) into the bundle. Client plugins added here have to
+// runtime (@repo/db, @libsql/client) into the bundle. Client plugins added here have to
 // mirror the server plugins in `auth.ts`; keeping both in this package is what
 // makes a mismatch obvious.
 export const authClient = createAuthClient({

@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { db } from '@repo/db';
-import { sql } from 'drizzle-orm';
 import type { JokeListItem } from '#features/joke/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import { createJokeRow, createUser } from '#tests/helpers/db';
@@ -71,21 +69,22 @@ describe('joke.list', () => {
     expect(seen.map((item) => item.id)).toEqual(expectedOrder(rows));
   });
 
-  it('walks rows written a fraction of a millisecond apart', async () => {
+  it('walks rows written a millisecond apart', async () => {
     const author = await createUser();
-    // Written the way Postgres writes them: `now()` resolves to microseconds,
-    // and nothing in the app gets to choose otherwise. A JS `Date` cannot hold
-    // that tail, so a cursor built from such a row is only exact if the column
-    // dropped the tail on write — which is what `precision: 3` is for. Left at
-    // the Postgres default, the second row here falls between the truncated
-    // cursor and the row it was cut from, and the feed never shows it.
-    const { rows } = await db.execute<{ id: string }>(sql`
-      insert into joke (title, content, category, author_id, like_count, created_at)
-      values
-        ('a', 'a', 'autre', ${author.id}, 7, timestamptz '2026-03-01T10:00:00.123456Z'),
-        ('b', 'b', 'autre', ${author.id}, 7, timestamptz '2026-03-01T10:00:00.123400Z')
-      returning id
-    `);
+    // The finest the feed can tell two rows apart, and the reason `created_at`
+    // is stored as `timestamp_ms` rather than in whole seconds: the cursor is
+    // built from the value that comes back, so a column coarser than a JS
+    // `Date` would put both rows on the same key. The second would then fall
+    // between the cursor and the row it was cut from, and never be shown.
+    const at = new Date('2026-03-01T10:00:00.123Z');
+    const rows = [
+      await createJokeRow({ authorId: author.id, likeCount: 7, createdAt: at }),
+      await createJokeRow({
+        authorId: author.id,
+        likeCount: 7,
+        createdAt: new Date(at.getTime() - 1),
+      }),
+    ];
 
     const seen: JokeListItem[] = [];
     let cursor: string | undefined;
@@ -158,22 +157,20 @@ describe('joke.list cursor', () => {
     ['not a cursor at all', 'nope'],
     ['a like count that is not a number', `abc|${DATE}|${UUID}`],
     ['a like count that is not an integer', `1.5|${DATE}|${UUID}`],
-    // Both of these reach an int4 comparison that Postgres answers with 22003
-    // — a 500 for a malformed request, the trap the id fell into below.
-    // `Number.isInteger(1e30)` is true, so an integer check alone lets them by.
-    [
-      'a like count too large for an int4',
-      `1${'0'.repeat(30)}|${DATE}|${UUID}`,
-    ],
+    // SQLite compares whatever it is handed, so neither of these fails
+    // downstream — they would quietly match a different page instead. This is
+    // the only place the shape is enforced, and `Number.isInteger(1e30)` is
+    // true, so an integer check alone lets them by.
+    ['a like count beyond any real one', `1${'0'.repeat(30)}|${DATE}|${UUID}`],
     ['a like count in exponent notation', `1e30|${DATE}|${UUID}`],
     // `Number('')` is 0, which would silently ask for a different page.
     ['an empty like count', `|${DATE}|${UUID}`],
     ['a negative like count', `-1|${DATE}|${UUID}`],
     ['a date that is not one', `1|nope|${UUID}`],
     ['an empty id', `1|${DATE}|`],
-    // The last field reaches the WHERE clause as a uuid, so an id that is not
-    // one has to be caught here — otherwise Postgres raises 22P02 and a plainly
-    // malformed request answers 500.
+    // The last field reaches the WHERE clause as an id, and SQLite is happy to
+    // compare a string that is not a uuid against one — answering an empty page
+    // for what is plainly a malformed request, rather than saying so.
     ['an id that is not a uuid', `1|${DATE}|nope`],
     ['an id carrying the separator', `1|${DATE}|a|b`],
   ])('rejects %s', async (_label, malformed) => {

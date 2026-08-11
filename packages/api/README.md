@@ -18,7 +18,7 @@ A single entry, and it is type-only from the browser's side.
 
 `apps/server` imports the values; `apps/web` must only ever write
 `import type { AppRouter } from '@repo/api'`. Pulling a _value_ out would drag
-the routers — and with them `@repo/db` and the `pg` driver — into the browser
+the routers — and with them `@repo/db` and the libSQL driver — into the browser
 bundle. `apps/web/eslint.config.mjs` enforces it.
 
 ## Structure
@@ -142,8 +142,7 @@ half way through the line above.
 ## Tests
 
 ```sh
-pnpm db:test:up              # once — the throwaway Postgres, in its own container
-pnpm --filter @repo/api test
+pnpm --filter @repo/api test        # nothing to start first
 pnpm --filter @repo/api test:watch
 ```
 
@@ -151,27 +150,29 @@ pnpm --filter @repo/api test:watch
 tests/
 ├── env.ts            # the environment, applied before anything reads it
 ├── setup-env.ts      # …applied again inside the worker
-├── global-setup.ts   # the migrations, once per run
-├── setup.ts          # truncate before each test, close the pool after each file
+├── global-setup.ts   # a database built from the migrations, once per run
+├── setup.ts          # empty it before each test, close it after each file
 ├── helpers/
 │   ├── caller.ts     # caller(session), sessionFor(userRow)
 │   └── db.ts         # resetDb(), createUser(), createJokeRow()
 └── *.test.ts
 ```
 
-**They run against a real Postgres.** The services close over the `@repo/db`
+**They run against a real SQLite.** The services close over the `@repo/db`
 singleton, and what is worth testing in them _is_ the SQL — the keyset
 pagination, the correlated `EXISTS` behind `likedByMe`, the transaction that
 keeps `likeCount` in step with the rows it counts. Mocking the driver would test
-the mock.
+the mock. It costs nothing to run: `global-setup.ts` deletes the test database
+file and rebuilds it from the committed migrations, which is a second of work
+and needs no container.
 
 **The environment has to be in place before the first import.** `@repo/db`
-builds its pool the moment it is loaded, from a `DATABASE_URL` that
+opens its connection the moment it is loaded, from a `DATABASE_URL` that
 `@repo/env/server` resolves through dotenv — which never overwrites a variable
 that is already set. So `vitest.config.ts` calls `applyTestEnv()` at module
 scope, in the main process, and the forked workers inherit it. `tests/env.ts`
 refuses to run at all unless `TEST_DATABASE_URL` names a test database distinct
-from `DATABASE_URL`: the suite truncates every table between tests.
+from `DATABASE_URL`: the suite empties every table between tests.
 
 **Assert on the `code`, never on the message.** `createCaller` skips the HTTP
 boundary, and with it the `errorFormatter` — so an `INTERNAL_SERVER_ERROR` here
@@ -185,12 +186,16 @@ await expect(caller().joke.mine({ limit: 10 })).rejects.toMatchObject({
 ```
 
 **One file at a time** (`fileParallelism: false`). The database is shared and
-every test starts by truncating it, so two files in flight would empty each
-other's rows mid-assertion. The way out, the day the suite is slow enough to
-want it, is a Postgres schema per worker — set from `VITEST_POOL_ID` in a setup
-file, before `@repo/db` is imported, as a `search_path` on the connection
-string. It also means `global-setup.ts` migrating N schemas instead of one, and
+every test starts by emptying it, so two files in flight would wipe each other's
+rows mid-assertion. The way out, the day the suite is slow enough to want it, is
+a database file per worker — named from `VITEST_POOL_ID` in a setup file, before
+`@repo/db` is imported. It also means each worker migrating its own, and
 `@repo/db` no longer being a process-wide singleton. Not worth it yet.
+
+`resetDb()` reads the tables off `sqlite_master` rather than listing them, and
+excludes `__drizzle_migrations` by name: SQLite has no schemas, so drizzle's
+bookkeeping sits beside the application's tables, and emptying it would undo the
+one migration `global-setup.ts` ran.
 
 ## Adding a feature
 

@@ -1,7 +1,8 @@
 import '#load-env';
 import { createEnv } from '@t3-oss/env-core';
 import { z } from 'zod';
-import { DEFAULT_DATABASE_URL, SERVER_PORT, WEB_PORT } from '#ports';
+import { DEFAULT_DATABASE_URL, parseSqliteUrl } from '#database-url';
+import { SERVER_PORT, WEB_PORT } from '#ports';
 
 // NODE_ENV is in the schema below, but the schema has to exist before anything
 // is parsed — so the raw value is what decides which defaults there are.
@@ -18,22 +19,32 @@ const isProduction = process.env.NODE_ENV === 'production';
  * which has no default at all because there is no machine where a shared
  * secret is right.
  */
-// Typed against `z.ZodURL` rather than a generic schema because the three that
-// need it are all URLs; widen it the day one of them is not.
-const localOnly = (schema: z.ZodURL, value: string) =>
+// A union rather than `z.ZodURL` alone: DATABASE_URL is a path now, and a URL
+// check is the wrong one for it. Widen this again the day a third shape needs
+// the same treatment — zod's format schemas do not share a base class to name.
+const localOnly = (schema: z.ZodURL | z.ZodString, value: string) =>
   isProduction ? schema : schema.default(value);
+
+// `file:./data/baxel.db` is a URL only in the loosest sense — no authority, and
+// a path that means something relative to the process. `z.url()` is the wrong
+// check for it, so the driver's own reading is the check instead.
+const sqliteUrl = z.string().refine((value) => parseSqliteUrl(value) !== null, {
+  message: 'must be a libsql URL: `file:<path>` or `:memory:`',
+});
 
 export const env = createEnv({
   server: {
     // A port is a property of wherever this runs, not of the environment.
     SERVER_PORT: z.coerce.number().default(SERVER_PORT),
     WEB_PORT: z.coerce.number().default(WEB_PORT),
-    // The three localhost defaults below are built from the ports in `#ports`,
+    // The two localhost defaults below are built from the ports in `#ports`,
     // so a port moved in the root .env moves everything that points at it.
     CORS_ORIGIN: localOnly(z.url(), `http://localhost:${WEB_PORT}`),
     // Read server-side too: the public URL the server is reachable at.
     PUBLIC_SERVER_URL: localOnly(z.url(), `http://localhost:${SERVER_PORT}`),
-    DATABASE_URL: localOnly(z.url(), DEFAULT_DATABASE_URL),
+    // A path inside the checkout, so a fresh clone has a database as soon as it
+    // has run the migrations — and each worktree has its own. See `#database-url`.
+    DATABASE_URL: localOnly(sqliteUrl, DEFAULT_DATABASE_URL),
     // Deliberately has no default: a fallback secret would silently ship to
     // production. Generate one with `openssl rand -base64 32`.
     BETTER_AUTH_SECRET: z.string().min(32),

@@ -11,7 +11,7 @@ through `@repo/db` with the Drizzle adapter. Email and password only for now.
 | `@repo/auth/client` | Browser | `authClient`, `signIn` / `signUp` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types |
 
 The two entries are deliberately separate: `src/client.ts` must never import
-`#auth`, or the server runtime (`@repo/db`, `pg`) would end up in the browser
+`#auth`, or the server runtime (`@repo/db`, `@libsql/client`) would end up in the browser
 bundle. They live in one package so that adding a plugin — which requires a
 matching client plugin — makes the pairing obvious.
 
@@ -90,7 +90,7 @@ Every `/api/auth/*` route is rate limited. Two defaults are overridden:
 - **Enabled everywhere**, not only in production. The 429 is part of the
   behaviour, so it should be exercised while developing rather than discovered
   on the day it fires.
-- **Stored in Postgres** (`storage: 'database'`), in the `rate_limit` table.
+- **Stored in the database** (`storage: 'database'`), in the `rate_limit` table.
   Counters survive a restart and stay correct if the server is ever replicated,
   at the cost of one write per auth request. Switching back to `'memory'` is a
   one-word change, but the table then stops being generated.

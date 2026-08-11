@@ -1,6 +1,6 @@
 // Loads the root .env on the way — nothing else in a Playwright process would.
 // The same export `packages/api`'s suite runs against, so the two tiers cannot
-// drift onto different databases; its fallback follows POSTGRES_TEST_PORT.
+// drift onto different databases; its fallback is a file inside the checkout.
 import {
   assertTestDatabaseUrl,
   TEST_DATABASE_URL,

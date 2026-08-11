@@ -1,15 +1,16 @@
-import { pool } from '@repo/db';
+import { pingDb as queryDatabase } from '@repo/db';
 
 /**
- * Shorter than the pool's own `connectionTimeoutMillis` of 5s, on purpose: a
- * probe polled every few seconds must answer within one interval, and a check
- * still deciding when the next one arrives is a check that never reports.
+ * A probe polled every few seconds must answer within one interval: a check
+ * still deciding when the next one arrives is a check that never reports. The
+ * driver has no timeout of its own here — the database is a file, and a file
+ * that does not answer in two seconds is not one this process should call ready.
  */
 const PROBE_TIMEOUT_MS = 2_000;
 
 /**
- * One round trip to Postgres, bounded. Throws when the database does not answer
- * — the caller turns that into the 503.
+ * One round trip to the database, bounded. Throws when the database does not
+ * answer — the caller turns that into the 503.
  */
 export async function pingDb(): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -21,7 +22,7 @@ export async function pingDb(): Promise<void> {
   });
 
   try {
-    await Promise.race([pool.query('select 1'), expiry]);
+    await Promise.race([queryDatabase(), expiry]);
   } finally {
     // Otherwise the pending timer holds the event loop open for its full
     // duration on every successful probe, which is most of them.

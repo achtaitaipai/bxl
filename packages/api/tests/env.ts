@@ -1,6 +1,6 @@
 // TEST_DATABASE_URL, and the root .env it comes from, without a schema and
 // without `@repo/db` in tow — it has to be readable before DATABASE_URL is
-// overwritten below. Its fallback follows POSTGRES_TEST_PORT.
+// overwritten below. Its fallback is a file inside the checkout.
 import {
   assertTestDatabaseUrl,
   TEST_DATABASE_URL,
@@ -10,22 +10,22 @@ import {
 // connects to it directly.
 export { TEST_DATABASE_URL };
 
-// Set once the values below are in place, and inherited by every worker the
-// pool forks. Without it the second call would compare TEST_DATABASE_URL to the
+// Set once the values below are in place, and inherited by every worker Vitest
+// forks. Without it the second call would compare TEST_DATABASE_URL to the
 // DATABASE_URL the first one just wrote, and refuse to run on its own work.
 const APPLIED = 'REPO_API_TEST_ENV_APPLIED';
 
 /**
  * The environment every test process runs against.
  *
- * `@repo/db` builds its pool the moment it is imported, from whatever
+ * `@repo/db` opens its connection the moment it is imported, from whatever
  * `@repo/env/server` resolved — and that in turn loads the root .env through
  * dotenv, which never overwrites a variable that is already set. So whoever
  * writes `process.env` first wins, and this has to be it.
  *
  * `vitest.config.ts` calls `applyTestEnv()` at module scope, which is the
- * Vitest main process: the pool copies `process.env` when it forks a worker, so
- * the workers and `global-setup.ts` all inherit these values without a second
+ * Vitest main process: a worker copies `process.env` when it is forked, so the
+ * workers and `global-setup.ts` all inherit these values without a second
  * mechanism. `setup-env.ts` repeats the call inside the worker anyway.
  */
 export function applyTestEnv(): void {

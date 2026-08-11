@@ -26,32 +26,32 @@ needs it set (`openssl rand -base64 32`) before anything that imports
 
 ## Ports are the source of truth
 
-Four ports — `SERVER_PORT`, `WEB_PORT`, `POSTGRES_PORT`, `POSTGRES_TEST_PORT` —
-are written once, in the root `.env`, and every localhost URL is built from them
-in `src/ports.ts`:
+Two ports — `SERVER_PORT` and `WEB_PORT` — are written once, in the root `.env`,
+and every localhost URL is built from them in `src/ports.ts`:
 
-| Port                 | Read by                    | Derives             |
-| -------------------- | -------------------------- | ------------------- |
-| `WEB_PORT`           | Vite, `docker-compose.yml` | `CORS_ORIGIN`       |
-| `SERVER_PORT`        | the server, compose        | `PUBLIC_SERVER_URL` |
-| `POSTGRES_PORT`      | compose only               | `DATABASE_URL`      |
-| `POSTGRES_TEST_PORT` | compose only               | `TEST_DATABASE_URL` |
+| Port          | Read by                    | Derives             |
+| ------------- | -------------------------- | ------------------- |
+| `WEB_PORT`    | Vite, `docker-compose.yml` | `CORS_ORIGIN`       |
+| `SERVER_PORT` | the server, compose        | `PUBLIC_SERVER_URL` |
 
-So moving the API off 3001 is one line, not three, and a `DATABASE_URL` pointing
-at a port compose does not publish stops being a thing that can happen. The
-derived variables stay overridable — spelling one out in `.env` wins, which is
-what a deployment does.
+So moving the API off 3001 is one line, not three. The derived variables stay
+overridable — spelling one out in `.env` wins, which is what a deployment does.
 
-`docker-compose.yml` reads the same four variables and keeps no fallback for
-them: `${POSTGRES_PORT:?…}`, not `${POSTGRES_PORT:-5432}`. A default there would
-be a second copy of a number this package already owns, and the day the two
+`docker-compose.yml` reads the same two variables and keeps no fallback for
+them: `${SERVER_PORT:?…}`, not `${SERVER_PORT:-3001}`. A default there would be
+a second copy of a number this package already owns, and the day the two
 disagree the symptom is a container published on a port nothing connects to. So
 compose stops on the variable's name instead, and `cp .env.example .env` is what
-every clone — and every CI job that runs compose — does first.
+every clone that runs compose does first.
 
-The numbers on the right of a port mapping are not part of this: `5432` and
-`3001` are the ports _inside_ the images, fixed by postgres and by the
-Dockerfile's `ENV SERVER_PORT`. They are not knobs and stay literal.
+The number on the right of a port mapping is not part of this: `3001` is the
+port _inside_ the image, fixed by the Dockerfile's `ENV SERVER_PORT`. It is not
+a knob and stays literal.
+
+The database is not in that table because it is not on a port: `DATABASE_URL` is
+a `file:` path, and `src/database-url.ts` is what builds it — under the checkout
+`src/load-env.ts` found, so it holds whatever directory a command runs from and
+gives each `git worktree` a database of its own.
 
 `PUBLIC_SERVER_URL` needs one extra hop to reach the browser: Vite only exposes
 `PUBLIC_` variables it finds in the environment, and a derived default is not
@@ -75,21 +75,22 @@ a wrong one is only visible in a visitor's console. `vite build` sets
 waved through with `SKIP_ENV_VALIDATION=1`, as CI does, is caught by `src/web.ts`
 instead: the app throws on load rather than calling localhost.
 
-| Variable             | Development                       | Production |
-| -------------------- | --------------------------------- | ---------- |
-| `BETTER_AUTH_SECRET` | required                          | required   |
-| `CORS_ORIGIN`        | derived from `WEB_PORT`           | required   |
-| `PUBLIC_SERVER_URL`  | derived from `SERVER_PORT`        | required   |
-| `DATABASE_URL`       | derived from `POSTGRES_PORT`      | required   |
-| `TEST_DATABASE_URL`  | derived from `POSTGRES_TEST_PORT` | —          |
-| everything else      | default                           | default    |
+| Variable             | Development                     | Production |
+| -------------------- | ------------------------------- | ---------- |
+| `BETTER_AUTH_SECRET` | required                        | required   |
+| `CORS_ORIGIN`        | derived from `WEB_PORT`         | required   |
+| `PUBLIC_SERVER_URL`  | derived from `SERVER_PORT`      | required   |
+| `DATABASE_URL`       | `data/baxel.db` in the checkout | required   |
+| `TEST_DATABASE_URL`  | `data/baxel-test.db`            | —          |
+| everything else      | default                         | default    |
 
 `TEST_DATABASE_URL` is the one variable checked for what it names rather than
-for being there: `assertTestDatabaseUrl()` refuses a database name without a
-standalone `test` marker, and refuses one that resolves to the same host, port
-and database as `DATABASE_URL` — comparing what `pg` would connect to, not what
-the two strings look like. Both test tiers call it before writing anything,
-because both wipe the database they are pointed at.
+for being there: `assertTestDatabaseUrl()` refuses a file name without a
+standalone `test` marker, and refuses a path that resolves to `DATABASE_URL`'s —
+comparing the file libsql would open, not what the two strings look like, so a
+relative path or a `file://` spelling cannot disguise one as the other.
+`:memory:` is exempt, having nothing on disk to protect. Both test tiers call it
+before writing anything, because both wipe the database they are pointed at.
 
 `TRUSTED_PROXY_HOPS` is a count rather than a flag, and the one variable whose
 default is only right on a machine with nothing in front of it. It decides which

@@ -1,15 +1,16 @@
 # @repo/db
 
-Postgres access through [Drizzle ORM](https://orm.drizzle.team), on the
-`node-postgres` driver. The connection string comes from `DATABASE_URL` in the
-root `.env` (see `@repo/env`).
+SQLite access through [Drizzle ORM](https://orm.drizzle.team), on the
+[libSQL](https://github.com/tursodatabase/libsql-client-ts) driver. Which file it
+opens comes from `DATABASE_URL` in the root `.env` (see `@repo/env`); by default
+that is `data/baxel.db` inside the checkout, which is gitignored.
 
 ## Exports
 
-| Import            | Contains                                           |
-| ----------------- | -------------------------------------------------- |
-| `@repo/db`        | `db` (the Drizzle client), `pool`, `closeDb`, `Db` |
-| `@repo/db/schema` | The tables and their inferred types                |
+| Import            | Contains                                             |
+| ----------------- | ---------------------------------------------------- |
+| `@repo/db`        | `db` (the Drizzle client), `pingDb`, `closeDb`, `Db` |
+| `@repo/db/schema` | The tables and their inferred types                  |
 
 ```ts
 import { db } from '@repo/db';
@@ -18,49 +19,47 @@ import { user } from '@repo/db/schema';
 const rows = await db.select().from(user);
 ```
 
-## The pool
+## The connection
 
-`src/client.ts` opens a single `pg` pool for the process and spells out its
-sizing and timeouts rather than inheriting the driver's — see the comments
-there for what each one is protecting against. It also listens for `error` on
-the pool: an idle connection cut by a Postgres restart or a failover reports
-there, and an unhandled listener-less `error` event would take the process down
-instead of being logged.
+`src/client.ts` opens one connection for the process, through `src/connect.ts` —
+which is also what the migrator uses, so the two cannot drift apart on anything
+a connection needs before its first statement. Two pragmas are set there rather
+than inherited:
 
-`closeDb()` releases the application pool, which is what lets the server exit;
-`apps/server` calls it after draining requests, or after an on-boot migration
-finishes when shutdown was requested. The migrator deliberately owns and closes
-a separate one-connection pool, so a signal must not close the application pool
-and terminate the process while migration SQL is still running.
+- `foreign_keys = on`, because every `on delete cascade` in the schema is
+  silently a no-op without it. libSQL happens to default to on where stock
+  SQLite defaults to off; a default one driver does not share is not one to rely
+  on.
+- `journal_mode = wal`, so a reader is not blocked by the writer. It is recorded
+  in the file, so it only ever does work once.
+
+There is no pool and no timeout to size: the database is a file this process
+opens, not a server it dials.
+
+`closeDb()` releases it, which is what lets the server exit; `apps/server` calls
+it after draining requests, or after an on-boot migration finishes when shutdown
+was requested. `pingDb()` is one `select 1`, for the readiness probe — the
+driver itself is not exported, because a probe needs to know the database
+answers, not what is answering.
 
 ## Local database
 
-The root `docker-compose.yml` runs a Postgres matching the default
-`DATABASE_URL`.
+Nothing to start. `pnpm db:migrate` creates the file if it is not there, and
+`pnpm db:seed` fills it.
 
-```sh
-pnpm db:up          # docker compose up -d postgres
-pnpm db:down        # docker compose down
-```
+The test suites run against `TEST_DATABASE_URL`, a second file — `data/baxel-test.db`
+by default. Both tiers delete it and rebuild it from the committed migrations at
+the start of a run, which is what the throwaway container used to do.
 
-A second container, `postgres-test`, holds the database the test suites run
-against — `TEST_DATABASE_URL`, its own port, and its whole cluster in tmpfs with
-durability turned off. Separate rather than a second database in the same
-instance: `pnpm test` truncates every table it finds, and `fsync=off` is not
-something to do to a cluster holding data you want back.
+Both tiers also call `assertTestDatabaseUrl()` before writing. The file name must
+contain a standalone `test` marker, and the path must resolve to something other
+than `DATABASE_URL`'s — relative paths and `file://` spellings cannot make the
+same file appear to be a different one. `:memory:` is exempt: there is nothing on
+disk to protect.
 
-Both test tiers call `assertTestDatabaseUrl()` before writing. The database name
-must contain a standalone `test` marker, and its normalised host, port and name
-must differ from `DATABASE_URL`; credentials, URL parameters and loopback aliases
-cannot make the same target appear different.
-
-```sh
-pnpm db:test:up     # docker compose up -d postgres-test
-pnpm db:test:down   # remove it; there is no volume to keep
-```
-
-It needs no `db:migrate` of its own — the api suite's `globalSetup` applies the
-committed migrations itself, with drizzle's programmatic migrator.
+Each `git worktree` gets a database of its own, because the default path is
+resolved from the checkout it is in — the price being a `db:migrate` and a
+`db:seed` per worktree.
 
 ## Migrations
 
@@ -73,16 +72,6 @@ pnpm db:studio     # browse the database at https://local.drizzle.studio
 pnpm db:push       # prototyping only: sync the schema without a migration file
 ```
 
-## Seeding
-
-```sh
-pnpm db:seed       # demo accounts + demo jokes and their likes; safe to re-run
-```
-
-The script itself lives in `@repo/seed`, not here: it creates its accounts
-through Better Auth, and `@repo/db` cannot import `@repo/auth` without a cycle.
-It signs in with `demo@example.com` / `demo1234`.
-
 Those four are `drizzle-kit`, a devDependency — which is fine for a developer and
 useless in a production image. `runMigrations()` is the other path, exported from
 this package for the places `drizzle-kit` cannot reach:
@@ -93,21 +82,32 @@ import { runMigrations } from '@repo/db';
 await runMigrations(); // or runMigrations('/some/other/drizzle')
 ```
 
-It is `migrate()` from `drizzle-orm/node-postgres/migrator`, which records what
-it applied in `drizzle.__drizzle_migrations` — so it is idempotent, and against
-an up-to-date database it costs one query. That is what makes it safe on every
+It is `migrate()` from `drizzle-orm/libsql/migrator`, which records what it
+applied in `__drizzle_migrations` — so it is idempotent, and against an
+up-to-date database it costs one query. That is what makes it safe on every
 boot. `apps/server` uses it both ways, behind `RUN_MIGRATIONS_ON_BOOT` and as a
 standalone `dist/migrate.mjs`; see `apps/server/README.md`.
 
-It opens a pool of its own rather than reusing this package's, for one reason:
-`statement_timeout` is 15s on that one, and adding an index to a large table is
-the one place a long statement is legitimate rather than a bug.
+That bookkeeping table lives beside the application's own, SQLite having no
+schemas to separate them — which is why anything that empties the database by
+reading `sqlite_master` has to exclude it by name. `packages/api`'s `resetDb()`
+is the one place that matters.
 
 `MIGRATIONS_FOLDER` defaults to `drizzle/` next to this source, which is right
 everywhere the workspace is consumed as source. It is wrong inside
 `apps/server`'s bundle, where tsdown has inlined this package and the path would
 resolve beside `dist/` — `DRIZZLE_MIGRATIONS_DIR` overrides it, and the image
 sets it.
+
+## Seeding
+
+```sh
+pnpm db:seed       # demo accounts + demo jokes and their likes; safe to re-run
+```
+
+The script itself lives in `@repo/seed`, not here: it creates its accounts
+through Better Auth, and `@repo/db` cannot import `@repo/auth` without a cycle.
+It signs in with `demo@example.com` / `demo1234`.
 
 ## Adding a table
 
@@ -119,16 +119,28 @@ Then `pnpm db:generate && pnpm db:migrate`.
 overwritten by `pnpm auth:generate`. Change the config in `@repo/auth` instead of
 editing it.
 
+Three things SQLite does not give you, and what `src/schema/joke.ts` does instead:
+
 ### Timestamps
 
-Give every one of them `{ precision: 3, withTimezone: true }`, as
-`src/schema/joke.ts` does. Postgres defaults to microseconds and a JS `Date`
-holds milliseconds, so the default silently rounds a column on the way out —
-enough to break a keyset cursor built from it, which is how the feed paginates.
-`withTimezone` is the other half: node-postgres parses a bare `timestamp` in the
-process's local zone, so the same row reads differently off UTC.
+`integer({ mode: 'timestamp_ms' })`, never `mode: 'timestamp'` — whose unit is
+the second, which would put every row written within the same second at the same
+point in the feed and break the keyset cursor built from it. Default it with
+`(cast(unixepoch('subsecond') * 1000 as integer))`, the same expression the
+Better Auth CLI generates into `auth.ts`. The stored value is an epoch, so no
+machine has a zone to read it in differently.
 
-The generated auth tables do not follow this — the CLI writes plain
-`timestamp()` and regenerating would undo any edit. Nothing paginates on them,
-so the precision is harmless there, but their zone-less columns are a reason to
-keep the server on UTC.
+### Enums
+
+There is no enum type. `text({ enum: [...] })` narrows the TypeScript type and
+nothing else — the database would take any string — so pair it with a `check()`
+built from the same tuple. Build that constraint with `sql.raw`: an interpolation
+becomes a bound parameter, and a `?` compiled into a table definition is a
+constraint that can never be true.
+
+### Generated ids
+
+No `gen_random_uuid()` to call, so whoever inserts the row mints the id:
+`text().$defaultFn(() => crypto.randomUUID())`. Where the id has to be matched
+back to something after a bulk insert, mint it in the caller instead — SQLite
+does not promise that `RETURNING` follows the order of the `VALUES` list.

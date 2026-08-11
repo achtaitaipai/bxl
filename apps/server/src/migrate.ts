@@ -15,7 +15,7 @@ try {
   logger.fatal({ err: error }, 'migration failed');
   process.exitCode = 1;
 } finally {
-  // The app's own pool is opened by importing @repo/db, and holds the event loop
-  // open even though nothing here used it.
+  // The app's own connection is opened by importing @repo/db, and holds the
+  // event loop open even though nothing here used it.
   await closeDb();
 }

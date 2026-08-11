@@ -45,15 +45,14 @@ client.
 
 **`/health` and `/ready` answer different questions, and conflating them costs
 an outage.** `/health` is liveness: is this process alive. It says nothing about
-the database on purpose — restarting the app does not fix an unreachable
-Postgres, and an orchestrator that kills every instance because the database
-blinked has turned one outage into two. `/ready` is readiness: can this process
+the database on purpose — restarting the app does not fix a database it cannot
+read, and an orchestrator that kills every instance because of it has turned one
+outage into two. `/ready` is readiness: can this process
 serve, which for this app means it has a database. A `503` there takes the
 instance out of rotation and leaves it running, ready to rejoin.
 
-The probe is bounded at 2s in `src/ready.ts`, shorter than the pool's own 5s
-connect timeout: something polled every few seconds has to answer within one
-interval. `/ready` is also in `QUIET_PATHS`, so neither probe fills the log.
+The probe is bounded at 2s in `src/ready.ts`, the driver having no timeout of
+its own: something polled every few seconds has to answer within one interval. `/ready` is also in `QUIET_PATHS`, so neither probe fills the log.
 
 Mutations are cross-origin POSTs carrying `content-type: application/json`, so
 the browser preflights each one — queries go out as GETs with no custom header
@@ -97,7 +96,7 @@ of that has happened yet there. Two properties to know before trusting it:
 - **The counters are process-local.** Two replicas mean two allowances. That is
   enough to slow a script down and enough for a single deployment; a limit that
   has to hold across replicas needs shared storage, the way `@repo/auth` puts
-  its own counters in Postgres.
+  its own counters in the database.
 - **A fixed window lets a caller burst.** Spend the allowance at the end of one
   window and again at the start of the next and 600 requests go through back to
   back. That is what a fixed window costs, and it is still a ceiling.
@@ -175,11 +174,12 @@ Better Auth logs through the same instance — see `packages/auth/README.md` —
 `/api/auth/*` is covered too, despite owning its own handler.
 
 After the port opens, `SIGTERM` or `SIGINT` closes the server first so in-flight
-requests finish, then `closeDb()` releases the pool — without that last call the
-process hangs, because the pool is what keeps the event loop alive. During a
-boot migration there is no server to drain and the migrator owns a separate
-pool: the first signal records the shutdown request, lets the migration finish,
-then closes the application pool and exits without ever listening. A migration
+requests finish, then `closeDb()` releases the database connection — without
+that last call the process hangs, because that connection is what keeps the
+event loop alive. During a boot migration there is no server to drain and the
+migrator owns a separate connection: the first signal records the shutdown
+request, lets the migration finish, then closes the application's and exits
+without ever listening. A migration
 failure remains fatal even when shutdown was requested. `uncaughtException` and
 `unhandledRejection` log at `fatal` and exit non-zero.
 
@@ -198,7 +198,7 @@ packages ship TypeScript source and have no build step of their own, so they are
 inlined into `dist/index.mjs`; real dependencies stay external and are resolved
 from `node_modules` at runtime.
 
-That inlining is why this `package.json` declares `pg`, `better-auth`,
+That inlining is why this `package.json` declares `@libsql/client`, `better-auth`,
 `drizzle-orm`, `zod` and `@trpc/server` even though `src/index.ts` imports none
 of them directly — they are the runtime dependencies of the code being bundled
 in, and they have to resolve from here.
@@ -210,7 +210,7 @@ bundle inlines every `@repo/*` package, so the build needs the whole workspace:
 
 ```sh
 docker build -f apps/server/Dockerfile -t baxel-server .
-docker compose --profile app up --build   # with the local Postgres
+docker compose --profile app up --build   # on its own sqlite-data volume
 ```
 
 The image is three stages: install, build, then a runtime holding only `dist/`,
@@ -222,9 +222,9 @@ packages rather than the workspace's install) and the committed SQL. It runs as
 ### Migrations
 
 `drizzle-kit` is a devDependency and is not in the image. The migrator that is
-comes from `@repo/db` — `migrate()` from `drizzle-orm/node-postgres/migrator`,
-idempotent, recording what it applied in `drizzle.__drizzle_migrations`. Two
-ways to run it, same image:
+comes from `@repo/db` — `migrate()` from `drizzle-orm/libsql/migrator`,
+idempotent, recording what it applied in `__drizzle_migrations`. Two ways to run
+it, same image:
 
 ```sh
 node dist/migrate.mjs          # release step, before any replica starts
@@ -237,8 +237,8 @@ is the right choice for a single process, where one command starting a working
 app is worth more than the race it cannot have.
 
 A signal during an on-boot migration does not abort SQL in flight. The process
-waits for the migrator to close its own pool, skips `serve()`, closes the
-application pool and exits. This avoids reporting a clean shutdown after
+waits for the migrator to close its own connection, skips `serve()`, closes the
+application's and exits. This avoids reporting a clean shutdown after
 interrupting a schema change halfway.
 
 `DRIZZLE_MIGRATIONS_DIR` is what makes either work in the image. The SQL lives in
@@ -249,10 +249,16 @@ migrator says so, with the path it looked in.
 
 ### What the container must be given
 
-Under `NODE_ENV=production` every localhost default is dropped, so
-`DATABASE_URL`, `CORS_ORIGIN` and `PUBLIC_SERVER_URL` are required alongside
+Under `NODE_ENV=production` every local default is dropped, so `DATABASE_URL`,
+`CORS_ORIGIN` and `PUBLIC_SERVER_URL` are required alongside
 `BETTER_AUTH_SECRET` — a missing one fails on the first line of the log rather
-than dialling a machine that is not there. There is no `.env` in the image and
+than writing a database into the image's own filesystem and losing it with the
+container.
+
+`DATABASE_URL` is a path, so it has to name somewhere that outlives a rebuild.
+The image creates `/app/data` owned by `node` for that, and `docker-compose.yml`
+mounts the `sqlite-data` volume there. A `file:` path anywhere else in the image
+works right up until the first redeploy. There is no `.env` in the image and
 none is wanted: `@repo/env`'s dotenv step looks for a `pnpm-workspace.yaml` above
 the cwd, finds none, and does nothing. **Never set `SKIP_ENV_VALIDATION` at
 runtime** — it is a build-time escape hatch, and it would defeat exactly the
