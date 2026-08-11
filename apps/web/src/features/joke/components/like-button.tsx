@@ -29,8 +29,19 @@ export function LikeButton({
   isSignedIn,
 }: LikeButtonProps) {
   const { t } = useTranslations();
-  // Where to return after signing in — the same contract `_authenticated` uses.
-  const href = useLocation({ select: (location) => location.href });
+  // Where to return after signing in — the same contract `_authenticated`
+  // uses, plus the like itself: the click carries its intent through the
+  // sign-in round trip, and the home route pushes it once a session exists.
+  // `set` rather than `append`, so a marker already in the URL — a shared
+  // link's, say — is replaced instead of doubled.
+  const href = useLocation({
+    select: (location) => {
+      const [path = '/', query] = location.href.split('?');
+      const params = new URLSearchParams(query);
+      params.set('like', jokeId);
+      return `${path}?${params.toString()}`;
+    },
+  });
   const toggle = useToggleJokeLike();
 
   // The count is the accessible name of the control, so it is announced along

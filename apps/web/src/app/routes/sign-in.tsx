@@ -38,6 +38,7 @@ function SignIn() {
   return (
     <SignInForm
       onSuccess={() => router.navigate({ to: search.redirect ?? '/' })}
+      redirect={search.redirect}
     />
   );
 }

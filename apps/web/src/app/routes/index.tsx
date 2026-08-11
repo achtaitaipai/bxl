@@ -1,8 +1,13 @@
+import { useEffect, useRef } from 'react';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
-import { JOKE_CATEGORIES, jokeCategoryInput } from '@repo/contract/joke';
+import {
+  JOKE_CATEGORIES,
+  jokeCategoryInput,
+  jokeId,
+} from '@repo/contract/joke';
 import type { JokeCategory } from '@repo/contract/joke';
 import { z } from 'zod';
 
@@ -11,6 +16,7 @@ import {
   jokeListQueryOptions,
   useJokeListQuery,
 } from '#/features/joke/api/get-jokes';
+import { useToggleJokeLike } from '#/features/joke/api/like-joke';
 import { JokeList } from '#/features/joke/components/joke-list';
 import { CATEGORY_KEYS } from '#/features/joke/constants';
 import { pageTitle } from '#/utils/document-title';
@@ -24,6 +30,10 @@ import { pageTitle } from '#/utils/document-title';
 const searchInput = z.object({
   category: jokeCategoryInput.optional().catch(undefined),
   mine: z.boolean().optional().catch(undefined),
+  // A like clicked while signed out, carried through `/sign-in?redirect=` and
+  // pushed on return — see the effect in `Home`. Validated as an id so a
+  // forged value falls away here rather than reaching the server.
+  like: jokeId.optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/')({
@@ -41,12 +51,33 @@ export const Route = createFileRoute('/')({
 });
 
 function Home() {
-  const { category, mine } = Route.useSearch();
+  const { category, mine, like } = Route.useSearch();
   const { t } = useTranslations();
+  const navigate = Route.useNavigate();
   // The shell reads the session; `features/joke` is not allowed to.
   const { data: session } = useSession();
   const showingMine = Boolean(mine && session);
   const query = useJokeListQuery(category, showingMine);
+  const toggle = useToggleJokeLike();
+
+  // The like the visitor clicked before signing in, pushed now that they can.
+  // Gated on `session`: right after sign-in the cache still holds the signed-out
+  // answer until its refetch lands, so the effect simply waits for it — and a
+  // visitor who arrives with the marker but never signs in pushes nothing.
+  const replayed = useRef(false);
+  useEffect(() => {
+    if (!like || !session || replayed.current) return;
+    // Once only: the mutation object changes identity every render, and the
+    // effect must not push again on the re-render its own mutation causes.
+    replayed.current = true;
+    toggle.mutate({ id: like, liked: true });
+    // The marker is consumed — a reload, or the URL passed around, must not
+    // re-like. `replace` keeps the back button on the page, not the marker.
+    void navigate({
+      search: (previous) => ({ ...previous, like: undefined }),
+      replace: true,
+    });
+  }, [like, session, toggle, navigate]);
 
   const jokes = query.data?.pages.flatMap((page) => page.items) ?? [];
 

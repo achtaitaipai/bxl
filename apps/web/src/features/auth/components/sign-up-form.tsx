@@ -11,9 +11,14 @@ import { zodValidator } from '#/utils/form-validation';
 type SignUpFormProps = {
   /** Where to land once the session is live — the route decides. */
   onSuccess: () => void | Promise<void>;
+  /**
+   * The `?redirect=` the route arrived with, forwarded onto the sign-in link:
+   * switching forms must not shed the page — or the action — being returned to.
+   */
+  redirect?: string;
 };
 
-export function SignUpForm({ onSuccess }: SignUpFormProps) {
+export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
   const { t } = useTranslations();
   const signUp = useSignUp();
 
@@ -40,7 +45,11 @@ export function SignUpForm({ onSuccess }: SignUpFormProps) {
       footer={
         <>
           {t('auth.signUp.hasAccount')}{' '}
-          <Link to="/sign-in" className="text-foreground hover:underline">
+          <Link
+            to="/sign-in"
+            search={{ redirect }}
+            className="text-foreground hover:underline"
+          >
             {t('auth.signUp.signIn')}
           </Link>
         </>
