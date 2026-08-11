@@ -1,0 +1,55 @@
+import type { ComponentProps } from 'react';
+
+{{#if hasVariants}}
+import { tv, type VariantProps } from '#lib/tv';
+
+export const {{camel}}Variants = tv({
+  // TODO: the base classes — everything this component always looks like.
+  base: [''],
+  variants: {
+{{#each axes}}
+    {{name}}: {
+{{#each values}}
+      {{this}}: '',
+{{/each}}
+    },
+{{/each}}
+  },
+{{#if hasDefaults}}
+  defaultVariants: {
+{{#each axes}}
+{{#unless boolean}}
+    {{name}}: '{{first}}',
+{{/unless}}
+{{/each}}
+  },
+{{/if}}
+});
+
+export type {{pascal}}Props = {{{elementProps}}} &
+  VariantProps<typeof {{camel}}Variants>;
+
+export function {{pascal}}({
+{{#each axes}}
+  {{name}},
+{{/each}}
+  className,
+  ...props
+}: {{pascal}}Props) {
+  return (
+    <{{element}}
+      className={ {{~camel}}Variants({ {{#each axes}}{{name}}, {{/each}}class: className })}
+      {...props}
+    />
+  );
+}
+{{else}}
+import { cn } from '#lib/tv';
+
+export type {{pascal}}Props = {{{elementProps}}};
+
+export function {{pascal}}({ className, ...props }: {{pascal}}Props) {
+  // TODO: the base classes — everything this component always looks like.
+  return <{{element}} className={cn('', className)} {...props} />;
+}
+{{/if}}

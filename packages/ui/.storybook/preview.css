@@ -1,0 +1,20 @@
+/*
+ * Stylesheet for the preview iframe only — the same two imports an app makes,
+ * so stories render against the real design tokens.
+ */
+@import 'tailwindcss';
+@import '../styles.css';
+
+/* Storybook renders stories into a bare iframe body; paint it with the design
+ * tokens so the canvas matches an app. */
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* A Docs page paints its own white sheet over that body, and each preview sits
+ * in a `.docs-story` block that is transparent by default. */
+.docs-story {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}

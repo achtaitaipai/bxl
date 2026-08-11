@@ -1,0 +1,211 @@
+# @repo/web
+
+The client-facing SPA. React 19 + Vite, TanStack Router for routing and
+TanStack Query + tRPC for server state. There is no SSR and no server runtime
+here — `apps/server` owns everything behind the wire.
+
+```sh
+pnpm dev                          # from the repo root, starts every app
+pnpm --filter @repo/web dev       # this app alone
+pnpm --filter @repo/web lint
+pnpm --filter @repo/web check-types
+pnpm --filter @repo/web build
+```
+
+## Stack
+
+| Concern      | Choice                                            |
+| ------------ | ------------------------------------------------- |
+| Routing      | TanStack Router, file-based, `autoCodeSplitting`  |
+| Server state | TanStack Query + tRPC (`@repo/api`, types only)   |
+| Client state | none — URL search params and `useState`           |
+| Forms        | TanStack Form, validated with `@repo/contract`    |
+| Styling      | Tailwind CSS 4, tokens from `@repo/ui/styles.css` |
+| Components   | `@repo/ui` (Ark UI + tailwind-variants)           |
+| Wording      | `@repo/i18n`                                      |
+| Auth         | Better Auth through `@repo/auth/client`           |
+
+`@repo/api` must only ever be imported with `import type`. Pulling a _value_
+out of it would drag the tRPC routers — and with them `@repo/db` and the `pg`
+driver — into the browser bundle. When a value is what you need — a category
+list, a length limit, a schema to validate against — it is in `@repo/contract`,
+which depends on nothing but zod.
+
+## Structure
+
+Feature-based, in the spirit of
+[bulletproof-react](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md),
+and mirroring the way `packages/api` splits by feature on the server.
+
+```
+src/
+├── main.tsx                # entry: mounts <AppProvider><RouterProvider/></AppProvider>
+├── styles.css
+├── app/                    # the application shell
+│   ├── components/         # chrome rendered by the shell, e.g. app-header
+│   ├── provider.tsx        # QueryClientProvider
+│   ├── router.tsx          # createRouter + the `declare module` registration
+│   ├── routeTree.gen.ts    # generated — never edited by hand
+│   ├── routes/             # file-based routes; thin, they only wire things up
+│   └── session-expiry.ts   # a 401 anywhere sends the visitor back to sign-in
+├── features/               # one folder per domain, named after its server feature
+│   ├── auth/
+│   │   ├── api/            # session, sign-in, sign-up, sign-out
+│   │   └── components/
+│   └── joke/
+│       ├── api/            # one file per operation
+│       ├── components/
+│       └── constants.ts
+├── hooks/                  # shared hooks
+├── lib/                    # third-party seams only: trpc, query-client
+└── utils/                  # pure helpers: document-title, form-validation, internal-path
+```
+
+Folders bulletproof-react prescribes but this app does not have yet —
+`components/`, `config/`, `types/`, `stores/`, `testing/` — are omitted on
+purpose. Add one when there is something real to put in it. In particular, a
+shared _presentational_ component usually belongs in `@repo/ui`, where it gets a
+story and a design-system home; `src/components/` is for the app-specific
+leftovers, and there are none yet.
+
+### Rules
+
+**Dependency direction.** `app/` → `features/` → shared tier (`hooks/`, `lib/`,
+`utils/`) → `@repo/*`. Never the other way, and **one feature never imports
+another**. `eslint.config.mjs` enforces all of it (plus the type-only rule on
+`@repo/api`) through `no-restricted-imports`, matching on the `#/` specifiers;
+the feature list is read from the tree, so a new feature is covered without
+touching the config.
+
+`app/components/` exists for exactly this reason: `app-header` reads the session
+from `features/auth`, which only the shell is allowed to do. Chrome that knows
+about a feature belongs to `app/`, not to a shared bucket.
+
+**No barrel files.** There is no `features/<name>/index.ts`. Import the file:
+
+```ts
+import { useJokeListQuery } from '#/features/joke/api/get-jokes';
+```
+
+A barrel would make every route pull its whole feature, which defeats the
+per-route code splitting.
+
+**The `#/` alias, always.** `#/` resolves to `src/`, declared in both
+`tsconfig.json` (`paths`) and `package.json` (`imports`), the same convention
+`apps/server` and `packages/*` use. Relative imports are not used, not even
+between siblings — lint enforces it, and the import rules above rely on it:
+they match on specifier strings, which only works when there is exactly one
+way to write a path.
+
+**Routes stay thin.** A route file owns `createFileRoute`, `validateSearch`,
+`beforeLoad`, `loader`, `head`, and navigation. Data fetching goes in
+`features/<name>/api/`, rendering in `features/<name>/components/`.
+
+**The tRPC proxy is a module singleton, not a hook.** `#/lib/trpc` exports
+`trpc` — built with `createTRPCOptionsProxy`, tRPC's documented setup for an SPA
+with a single client — rather than a `useTRPC()` behind a `TRPCProvider`. There
+is one browser and one `queryClient`, so the context added nothing but a
+restriction: a proxy only a hook can reach is a proxy no route loader can use.
+Import `trpc` anywhere, React or not.
+
+**A query is an options factory plus a hook.** The factory is what a loader
+prefetches and the hook is what a component renders, and because both come from
+the same proxy they build the same key — the loader warms exactly the entry
+`useQuery` is about to ask for:
+
+```ts
+export const jokeQueryOptions = (id: string) =>
+  trpc.joke.byId.queryOptions({ id });
+
+export function useJokeQuery(id: string) {
+  return useQuery(jokeQueryOptions(id));
+}
+```
+
+**Every route that reads data has a `loader`.** Without one the page is a
+waterfall — chunk, then render, then fetch — and `defaultPreload: 'intent'`
+only ever warms the chunk. With one, hovering the link starts the request too:
+
+```ts
+loader: ({ context: { queryClient }, params: { jokeId } }) => {
+  void queryClient.prefetchQuery(jokeQueryOptions(jokeId));
+},
+```
+
+`prefetch*` and not awaited, deliberately. `ensureQueryData` would block the
+navigation and reject on failure, which moves pending and error out of the
+component and into the router's `pendingComponent` / `errorComponent` — and the
+components here already render both, down to the edit screen's own not-found
+page. Prefetching keeps them where they are and still removes the wait. A route
+with a search param needs `loaderDeps` for the loader to re-run when it changes.
+
+The `staleTime` in `#/lib/query-client` is what makes any of this count. At
+TanStack Query's default of `0`, warmed data is stale the instant it lands, so
+the component refetches on mount and the prefetch has bought a filled cache and
+a second request. The default here outlives the gap between hovering a link and
+clicking it, which is all a preload needs.
+
+**Mutations stay hooks.** There is no options factory to lift out: each one
+wraps the whole `useMutation` call, owns its cache invalidation, and takes an
+`onSuccess` for whatever the caller wants to do next:
+
+```ts
+const create = useCreateJoke({
+  onSuccess: () => router.navigate({ to: '/my-jokes' }),
+});
+```
+
+**Forms validate with the server's own schema.** TanStack Form holds the state;
+the rule comes from `@repo/contract`, which is the object the tRPC procedure
+validates with. The client never restates a limit — it only spares the
+round-trip.
+
+```ts
+const form = useForm({
+  defaultValues: defaultValues ?? EMPTY_JOKE,
+  validators: { onSubmit: zodValidator(createJokeInput, t) },
+  onSubmit: ({ value }) => onSubmit(createJokeInput.parse(value)),
+});
+```
+
+`zodValidator` and `zodErrorMap` live in `src/utils/form-validation.ts`. They
+exist because schemas carry constraints and never messages: the wording is
+looked up from `@repo/i18n` at validation time, so it follows a locale change.
+A new field message means a new `common.*` key, not a string in the schema.
+
+## Routes
+
+`src/app/routes/` is scanned by `@tanstack/router-plugin`, which writes
+`src/app/routeTree.gen.ts`. Both the Vite plugin (`vite.config.ts`) and the CLI
+(`tsr.config.json`) are pointed at those paths and must stay in step. The dev
+server regenerates on save; `pnpm --filter @repo/web generate-routes` does it by
+hand.
+
+| Path                  | File                                    |
+| --------------------- | --------------------------------------- |
+| `/`                   | `index.tsx`                             |
+| `/sign-in`            | `sign-in.tsx`                           |
+| `/sign-up`            | `sign-up.tsx`                           |
+| `/my-jokes`           | `_authenticated/my-jokes.tsx`           |
+| `/jokes/new`          | `_authenticated/jokes.new.tsx`          |
+| `/jokes/$jokeId/edit` | `_authenticated/jokes.$jokeId.edit.tsx` |
+
+`_authenticated.tsx` is a pathless layout route: everything under
+`_authenticated/` inherits its guard, so a protected page never renders for a
+signed-out visitor.
+
+## Wording and the document title
+
+All user-facing strings come from `@repo/i18n`. Components use the
+`useTranslations()` hook so they follow a locale change; code that runs outside
+React — a route's `head`, the Vite config — uses the plain `t`.
+
+The tab title is set per route through `head`, via `pageTitle()` in
+`src/utils/document-title.ts`. `index.html` is served before any script runs, so
+its `<html lang>` and boot `<title>` are injected by the `htmlWording` plugin in
+`vite.config.ts`; `main.tsx` removes the boot title once the router takes over.
+
+## Environment
+
+A single `.env` at the repo root, read through `@repo/env/web`. Only
+`PUBLIC_`-prefixed variables reach the browser.

@@ -1,0 +1,16 @@
+import { z } from 'zod';
+
+// One page, for both sides: the server default and the size the client asks for.
+export const {{constant}}_PAGE_SIZE = 20;
+
+export const list{{pluralPascal}}Input = z.object({
+  limit: z.number().int().min(1).max(50).default({{constant}}_PAGE_SIZE),
+  // Opaque `<iso>|<uuid>` string rather than a structured cursor: this tRPC
+  // instance has no transformer, so a `Date` field would arrive back as a
+  // string and lie about its own type.
+  cursor: z.string().optional(),
+});
+
+export const {{camel}}IdInput = z.object({ id: z.uuid() });
+
+export type List{{pluralPascal}}Input = z.infer<typeof list{{pluralPascal}}Input>;

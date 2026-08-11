@@ -1,0 +1,8 @@
+export { appRouter, type AppRouter } from '#root';
+export { createTRPCContext, type Context } from '#lib/trpc';
+
+// Type-only, deliberately: the web app needs this shape, but importing any
+// *value* from this package would pull the routers — and with them @repo/db and
+// the `pg` driver — into the browser bundle. Everything the browser needs as a
+// *value* — categories, limits, the input schemas — is in @repo/contract.
+export type { JokeListItem } from '#features/joke/service';

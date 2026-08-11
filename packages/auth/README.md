@@ -1,0 +1,205 @@
+# @repo/auth
+
+Authentication built on [Better Auth](https://better-auth.com), storing its data
+through `@repo/db` with the Drizzle adapter. Email and password only for now.
+
+## Exports
+
+| Import              | Runs in | Contains                                                                                                      |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `@repo/auth`        | Node    | `auth`, `sendEmail`, and the `Session` / `User` types                                                         |
+| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signUp` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types |
+
+The two entries are deliberately separate: `src/client.ts` must never import
+`#auth`, or the server runtime (`@repo/db`, `pg`) would end up in the browser
+bundle. They live in one package so that adding a plugin — which requires a
+matching client plugin — makes the pairing obvious.
+
+## How it is mounted
+
+`apps/server` owns the HTTP surface:
+
+```ts
+app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw));
+```
+
+and resolves the session before handing it to tRPC, so `@repo/api` never imports
+the auth runtime:
+
+```ts
+const session = await auth.api.getSession({ headers });
+return createTRPCContext({ headers, session });
+```
+
+In `@repo/api`, `publicProcedure` sees `ctx.session` as `Session | null`, while
+`protectedProcedure` rejects with `UNAUTHORIZED` and narrows it to non-null — both
+are defined in `packages/api/src/lib/trpc.ts`, and the joke router is where the
+narrowing pays off (`ctx.session.user.id` without a null check).
+
+That `getSession` runs on **every** tRPC request, which is why
+`session.cookieCache` is on. Better Auth signs a copy of the session into a
+second cookie and reads it back instead of the table: measured over ten
+authenticated requests, ten `select … from "session"` become none. The cost is
+that nothing consults the table while the copy is valid, so
+`revokeSessionsOnPasswordReset` takes up to `maxAge` — five minutes — to bite.
+Shorten it if that window matters more than the reads; the web app re-reads its
+own session on the same cadence, and that read is what refreshes the cookie.
+
+## Cookies across sites
+
+`AUTH_COOKIE_SAME_SITE` is `lax`, and stays `lax` for almost every deployment:
+the browser counts `app.example.com` and `api.example.com` as one site, and the
+split ports in dev are one origin's worth of difference. It only has to change
+when the web app and the API sit on genuinely different registrable domains,
+where `lax` withholds the session cookie from every `fetch` — the API then reads
+an anonymous request, the visitor is bounced to `/sign-in`, and nothing in the
+log says why. That topology wants `none`, which browsers only honour on HTTPS;
+the config sets `secure` alongside it for you.
+
+It is a variable rather than something derived from `CORS_ORIGIN` and
+`PUBLIC_SERVER_URL` because deciding "same site" from two URLs needs the public
+suffix list — `foo.github.io` and `bar.github.io` are different sites — and a
+wrong guess here signs everyone out.
+
+## In the web app
+
+The browser reads its session from Better Auth directly, not through tRPC: there
+is no `session` procedure to call. `apps/web/src/features/auth/api/session.ts`
+wraps `authClient.getSession()` in a single TanStack Query entry,
+so the `beforeLoad` guards and the components read one cache. Guarded pages go
+under `src/app/routes/_authenticated/`, whose layout route redirects to
+`/sign-in?redirect=…` when there is no session. After any sign-in, sign-up or
+sign-out, call `invalidateSession(queryClient)` so guards and UI agree.
+
+Both the tRPC client and the auth client send `credentials: 'include'`; the
+server's CORS `origin` and Better Auth's `trustedOrigins` both come from
+`CORS_ORIGIN`, so the cross-origin dev setup works without extra configuration.
+
+## Environment
+
+`BETTER_AUTH_SECRET` is required and has no fallback — a default would silently
+ship to production. Generate one with `openssl rand -base64 32`. `baseURL` comes
+from `PUBLIC_SERVER_URL` and `trustedOrigins` from `CORS_ORIGIN`, so there is no
+separate auth URL to keep in sync. This package reads no other variable: who the
+caller is comes in on a header, not from the environment — see below.
+
+## Rate limiting
+
+Every `/api/auth/*` route is rate limited. Two defaults are overridden:
+
+- **Enabled everywhere**, not only in production. The 429 is part of the
+  behaviour, so it should be exercised while developing rather than discovered
+  on the day it fires.
+- **Stored in Postgres** (`storage: 'database'`), in the `rate_limit` table.
+  Counters survive a restart and stay correct if the server is ever replicated,
+  at the cost of one write per auth request. Switching back to `'memory'` is a
+  one-word change, but the table then stops being generated.
+
+On top of Better Auth's global 100 requests per 10 seconds, `customRules` sets
+sign-in to 10 per minute and sign-up to 5 per minute — its own default of 3 per
+10 seconds punishes an ordinary typo. **Rule paths are relative to the base
+path**: Better Auth strips `/api/auth` before matching, so the key is
+`'/sign-in/email'`. Password-reset and verification-email routes keep their
+built-in 3 per minute once those flows are switched on.
+
+### Who the counters are keyed by
+
+Better Auth only ever learns an address from a header — `auth.handler` takes a
+`Request`, which has no socket behind it — and the header it reads by default is
+`X-Forwarded-For`, whose leftmost entry is written by the caller. **Rate
+limiting on a value the rate-limited party chooses is not rate limiting**: an
+attacker varies one header and every attempt lands in a fresh bucket.
+
+So the address is not read from the request as it arrived. `ipAddressHeaders`
+names `CLIENT_IP_HEADER` — `x-client-ip`, exported from this package — and
+nothing else, and whoever mounts the handler is responsible for putting the
+address there. `apps/server` does it in the `/api/auth/*` route, overwriting any
+inbound value, from the entry of `X-Forwarded-For` that `TRUSTED_PROXY_HOPS`
+says its own proxies wrote. That variable is the thing to settle before
+deploying, and `apps/server/README.md` is where it is explained.
+
+Naming the header **replaces** the `x-forwarded-for` default rather than adding
+to it, which is the point — a second source would just be the forgeable one
+back again. It also means the header has to be set on every request, not on the
+ones that look like they need it: Better Auth skips rate limiting entirely for a
+request it cannot place an address on, with no error and no log. A limiter that
+reports nothing because it never ran looks exactly like one that is working.
+
+Note that `advanced.ipAddress.trustedProxies` — which reads like the answer to
+all of this — does not exist in Better Auth 1.4.22. It type-checks, because the
+option object is not checked for excess properties, and it does nothing.
+
+The 429 body is Better Auth's own English sentence with no error code, and the
+retry delay rides on a non-standard `X-Retry-After` header. `apps/server` lists
+that header in the CORS `exposeHeaders` so the browser can read it, and
+`apps/web/src/features/auth/api/auth-error.ts` turns the status into French
+wording from `@repo/i18n`.
+
+## Emails
+
+`src/email.ts` is a mock transport: it logs instead of sending. Every mail goes
+through `sendEmail`, so switching to a real provider (Resend, Postmark, SES) is a
+change to that one function.
+
+It writes through `@repo/logger`, so the line carries the request that triggered
+it. Recipient and subject come out at `info`; the body — which holds the
+verification link — only at `debug`, so a working link is not left sitting in a
+production log.
+
+Email verification is wired but dormant — `sendVerificationEmail` is defined
+while `sendOnSignUp` and `requireEmailVerification` are both `false`. Flip them
+once a real transport is in place.
+
+## Logging
+
+`src/auth-logger.ts` hands Better Auth the `@repo/logger` instance instead of
+letting it write to the console in its own format. Its lines then look like
+every other line, and — since its handler runs inside the store the request log
+opened — carry the `requestId` of the request that produced them. An error
+passed alongside the message comes out under `err`, with its stack.
+
+Its own `level` is pinned to `debug` there, which sounds like a lot but is not:
+Better Auth filters on that threshold _before_ the handler runs, so anything
+higher would silently drop lines that `LOG_LEVEL` was asking for. `LOG_LEVEL` is
+the single knob; Better Auth's default of `warn` would have been a second one.
+
+## Changing the schema
+
+The auth tables live in `@repo/db`, not here, so the whole project keeps a single
+migrations folder. After changing the auth config (adding a plugin, an extra user
+field...), regenerate and migrate:
+
+```sh
+pnpm auth:generate   # rewrites packages/db/src/schema/auth.ts
+pnpm db:generate     # new SQL migration
+pnpm db:migrate
+```
+
+`packages/db/src/schema/auth.ts` is generated — edit the Better Auth config
+rather than the file, since the next `auth:generate` overwrites it. `pnpm format`
+reformats it afterwards, which is only cosmetic.
+
+CI re-runs both generators and fails on any diff, so the committed schema and the
+config cannot drift apart. That check is only meaningful if the generator is
+reproducible, which is why `@better-auth/cli` is an exact-versioned
+devDependency: an `npx` call would have left its own dependency tree — including
+the `prettier` that formats the emitted file — floating outside
+`pnpm-lock.yaml`, so a patch release upstream could move the generated schema
+under a check whose whole job is to notice movement. Bump it deliberately, and
+commit the regenerated file with the bump.
+
+The price is ~90 packages in the workspace, since the CLI carries an adapter for
+every database it supports. `@prisma/client` and `better-sqlite3` are among them
+and both want a build script; `pnpm-workspace.yaml` denies both in `allowBuilds`
+— nothing here loads them, and an undecided build script fails
+`pnpm install --frozen-lockfile`.
+
+**The CLI version cannot track `better-auth`.** The runtime is on 1.6.x while
+`@better-auth/cli` has no stable release past 1.4.22 (1.5 is beta-only), and the
+CLI depends on its own pinned `better-auth` rather than the workspace's. Plugin
+tables still come out right — those travel in the config object the CLI loads
+from this package — but a column that 1.5 or 1.6 added to a _core_ table would
+be invisible to the generator and to the CI drift check, while the runtime
+expected it. As of `better-auth@1.6.26` the two agree, table for table. Re-check
+that when bumping the runtime across a minor, and watch for a stable CLI on the
+1.6 line.

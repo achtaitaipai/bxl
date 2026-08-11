@@ -1,0 +1,99 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "ui": "tui",
+  "globalDependencies": [".env"],
+  // POSTGRES_PORT and POSTGRES_TEST_PORT are global because @repo/env builds
+  // the DATABASE_URL and TEST_DATABASE_URL defaults out of them — every task
+  // that touches a database is downstream of their value, whichever package
+  // declared the URL itself.
+  "globalEnv": [
+    "SKIP_ENV_VALIDATION",
+    "NODE_ENV",
+    "CI",
+    "POSTGRES_PORT",
+    "POSTGRES_TEST_PORT"
+  ],
+  "tasks": {
+    // No `build` here on purpose. Only apps/web and apps/server have a build
+    // script — every package ships TypeScript source — and a task declared at
+    // this level is inherited by all fifteen workspaces, so `turbo run build
+    // --dry=json` answered with fifteen entries, thirteen of them
+    // `<NONEXISTENT>` and every one of them claiming `dist/**` outputs. Turbo
+    // skips a task with no script before it caches or restores anything, so
+    // nothing was ever written to those directories; the cost was a graph that
+    // described the repository wrongly to anyone — or anything — reading it.
+    // The two builders declare it themselves now, in their own turbo.json.
+    //
+    // What that costs is `^build`, and the two are a package deal: turbo
+    // resolves `^build` against every dependency of the declaring package and
+    // refuses the config if any one of them has no `build` task to point at.
+    // Declaring the task repo-wide is what made it legal, so a root `build` and
+    // a truthful graph cannot both be had. Nothing is lost while no package
+    // builds — `^build` had nothing to order. The day one does, it declares
+    // `build` in its own turbo.json, and every package between it and an app
+    // has to declare one too before either app can depend on it with `^build`.
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+    "check-types": {
+      "dependsOn": ["^check-types"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "test": {
+      // Not cached, for the same reason the db:* tasks below are not: the
+      // result depends on a database turbo cannot hash, so a cached pass from
+      // a run against another schema would be a lie.
+      "cache": false,
+      "env": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "LOG_LEVEL"
+      ]
+    },
+    "test:e2e": {
+      "cache": false,
+      "env": [
+        "DATABASE_URL",
+        "TEST_DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "CORS_ORIGIN",
+        "PUBLIC_SERVER_URL",
+        "SERVER_PORT",
+        "WEB_PORT",
+        "LOG_LEVEL"
+      ]
+    },
+    "build-storybook": {
+      "outputs": ["storybook-static/**"]
+    },
+    "auth:generate": {
+      "cache": false,
+      "env": ["DATABASE_URL", "BETTER_AUTH_SECRET"]
+    },
+    "db:generate": {
+      "cache": false,
+      "env": ["DATABASE_URL"]
+    },
+    "db:migrate": {
+      "cache": false,
+      "env": ["DATABASE_URL"]
+    },
+    "db:push": {
+      "cache": false,
+      "env": ["DATABASE_URL"]
+    },
+    "db:seed": {
+      "cache": false,
+      "env": ["DATABASE_URL", "BETTER_AUTH_SECRET", "PUBLIC_SERVER_URL"]
+    },
+    "db:studio": {
+      "cache": false,
+      "persistent": true,
+      "env": ["DATABASE_URL"]
+    }
+  }
+}

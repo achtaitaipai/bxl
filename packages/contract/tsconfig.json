@@ -1,0 +1,10 @@
+{
+  "extends": "@repo/typescript-config/base.json",
+  "compilerOptions": {
+    // No DOM lib: the package runs in the browser *and* in Node, so it must not
+    // reach for anything only one of them has.
+    "lib": ["es2022"]
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

@@ -1,0 +1,57 @@
+// TEST_DATABASE_URL, and the root .env it comes from, without a schema and
+// without `@repo/db` in tow — it has to be readable before DATABASE_URL is
+// overwritten below. Its fallback follows POSTGRES_TEST_PORT.
+import {
+  assertTestDatabaseUrl,
+  TEST_DATABASE_URL,
+} from '@repo/env/test-database';
+
+// Re-exported so the suite has one place to read it from: `global-setup.ts`
+// connects to it directly.
+export { TEST_DATABASE_URL };
+
+// Set once the values below are in place, and inherited by every worker the
+// pool forks. Without it the second call would compare TEST_DATABASE_URL to the
+// DATABASE_URL the first one just wrote, and refuse to run on its own work.
+const APPLIED = 'REPO_API_TEST_ENV_APPLIED';
+
+/**
+ * The environment every test process runs against.
+ *
+ * `@repo/db` builds its pool the moment it is imported, from whatever
+ * `@repo/env/server` resolved — and that in turn loads the root .env through
+ * dotenv, which never overwrites a variable that is already set. So whoever
+ * writes `process.env` first wins, and this has to be it.
+ *
+ * `vitest.config.ts` calls `applyTestEnv()` at module scope, which is the
+ * Vitest main process: the pool copies `process.env` when it forks a worker, so
+ * the workers and `global-setup.ts` all inherit these values without a second
+ * mechanism. `setup-env.ts` repeats the call inside the worker anyway.
+ */
+export function applyTestEnv(): void {
+  if (process.env[APPLIED]) {
+    return;
+  }
+
+  // The suite truncates every table between tests, so validate the target
+  // before replacing DATABASE_URL with it — which is also why this runs here
+  // rather than a line later: the check reads DATABASE_URL to compare against.
+  assertTestDatabaseUrl(TEST_DATABASE_URL);
+
+  process.env[APPLIED] = '1';
+  process.env.DATABASE_URL = TEST_DATABASE_URL;
+  // Not only for the schema: `@repo/logger` wires pino-pretty as a transport —
+  // a worker thread — whenever NODE_ENV is `development`. One per test file, all
+  // of them to be torn down, for output nobody reads.
+  process.env.NODE_ENV = 'test';
+  // `fatal` is the quietest level the schema accepts; there is no `silent`.
+  process.env.LOG_LEVEL ??= 'fatal';
+  // Thirty-two characters because the schema says so. Nothing is signed with
+  // it: no test here goes through the Better Auth runtime.
+  //
+  // `||=` rather than `??=`: `.env.example` ships the key present and empty, so
+  // a `.env` copied from it — which is what CI does — puts an empty string in
+  // `process.env`, which `??=` would keep and `emptyStringAsUndefined` would
+  // then hand to the schema as undefined. Empty is unset here, as it is there.
+  process.env.BETTER_AUTH_SECRET ||= 'test-only-never-signs-anything!!';
+}

@@ -1,0 +1,19 @@
+import type { List{{pluralPascal}}Input } from '@repo/contract/{{kebab}}';
+
+/** What the list hands to the browser. Narrow it to what the UI actually reads. */
+export type {{pascal}}ListItem = {
+  id: string;
+  createdAt: Date;
+};
+
+/**
+ * TODO: the drizzle query. Keyset pagination reads `limit + 1` rows and hands
+ * the extra one back as the cursor — `packages/api/src/features/joke/service.ts`
+ * is the worked example.
+ */
+export function list{{pluralPascal}}(input: List{{pluralPascal}}Input) {
+  const items: {{pascal}}ListItem[] = [];
+  const nextCursor: string | null = null;
+
+  return { items: items.slice(0, input.limit), nextCursor };
+}

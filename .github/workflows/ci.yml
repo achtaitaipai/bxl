@@ -1,0 +1,291 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push on a branch makes the previous run obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: format, lint, check-types, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # No version pinned here: the action reads `packageManager` from the root
+      # package.json, so bumping pnpm there is enough. Must run before
+      # setup-node, which needs the pnpm binary to wire up its store cache.
+      - uses: pnpm/action-setup@v6
+
+      # Pinned to an LTS major rather than read from `engines` (">=22.12"),
+      # which resolves to whatever the newest Node is on the day the job runs.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # No remote cache here — a template has no TURBO_TOKEN to carry — so
+      # turbo's local cache stands in for one. Only this job benefits: `test`
+      # and `test:e2e` are `cache: false` in turbo.json.
+      #
+      # The key carries the sha so every run writes a new entry: a GitHub cache
+      # key is immutable, and a stable one would freeze the first run's cache
+      # forever. `restore-keys` is what actually reads, taking the most recent
+      # entry from this branch and, failing that, from the base branch.
+      #
+      # The `v1` prefix is the reset button: bumping it abandons every existing
+      # entry, which nothing else does — the directory never prunes itself.
+      - name: Restore the turbo cache
+        uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-v1-${{ runner.os }}-
+
+      - name: Format
+        run: pnpm format:check
+
+      # The remaining checks run even if an earlier one failed, so a single run
+      # reports every problem instead of surfacing them one push at a time.
+      # `!cancelled()` rather than `always()`: a superseded run must still stop.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: pnpm lint
+
+      - name: Check types
+        if: ${{ !cancelled() }}
+        run: pnpm check-types
+
+      # There is no `.env` on the runner, and `apps/web/vite.config.ts` reads
+      # `@repo/env/server` — without this the config fails to load on the
+      # missing BETTER_AUTH_SECRET. The artifact is thrown away anyway: this
+      # step only proves the two apps still bundle.
+      - name: Build
+        if: ${{ !cancelled() }}
+        env:
+          SKIP_ENV_VALIDATION: 1
+        run: pnpm build
+
+      # Three files are generated and committed, and nothing so far proves they
+      # match their source: the auth schema (from the Better Auth config), the
+      # SQL migrations (from packages/db/src/schema/) and the route tree (from
+      # apps/web/src/app/routes/). Re-run each generator and fail on any diff.
+      #
+      # The generators read the root `.env` through `@repo/env/load-env`, which
+      # is a file rather than the environment turbo forwards — so writing one is
+      # what lets them run here. Everything else in the schema has a default
+      # outside production; `BETTER_AUTH_SECRET` deliberately has none. It only
+      # has to satisfy the 32-character check: nothing is signed with it.
+      #
+      # Runs after Build so the freshly-written `.env` cannot change what the
+      # build step proves. `.env` is gitignored, so it stays out of the diff.
+      - name: Generated files
+        if: ${{ !cancelled() }}
+        run: |
+          echo 'BETTER_AUTH_SECRET=ci-only-never-signs-anything-ci-only' > .env
+          pnpm auth:generate          # must precede db:generate, which reads its output
+          pnpm db:generate
+          pnpm --filter @repo/web generate-routes
+          # The Better Auth CLI emits double quotes; prettier is what settles the
+          # committed form. Safe to run over everything: format:check already
+          # passed above, so only generated output can move.
+          pnpm format
+          # A new migration is an untracked file, which `git diff` ignores until
+          # it is at least intent-to-add.
+          git add --intent-to-add .
+          git diff --exit-code
+
+  # Its own job rather than more steps on `ci`: the static checks need no
+  # database and no browser, and a job that boots Postgres would make every one
+  # of them wait for it. They run side by side instead.
+  test:
+    name: test (@repo/api)
+    runs-on: ubuntu-latest
+    # The suite is seconds of work; anything near this is a hang.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # The three setup steps are the same as `ci` above, where the reasoning
+      # behind each pin is written down.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # docker-compose.yml takes its ports from `.env` and carries no fallback,
+      # so the runner needs one. The example is the file a developer starts from
+      # too, which is the point: CI publishes the ports a fresh clone publishes.
+      - name: Write the .env compose reads
+        run: cp .env.example .env
+
+      # The compose service rather than a `services:` container: it is already
+      # tuned for a throwaway database (fsync off, data in tmpfs) and it
+      # publishes POSTGRES_TEST_PORT, the same variable TEST_DATABASE_URL is
+      # derived from when it is unset — as it is here.
+      - name: Start the test database
+        run: pnpm db:test:up
+
+      # `.env.example` leaves DATABASE_URL commented out and BETTER_AUTH_SECRET
+      # empty, so the copy above adds nothing the suite needs:
+      # `packages/api/tests/env.ts` fills in everything the schema demands —
+      # reading an empty value as unset, which is why it uses `||=` — and
+      # DATABASE_URL staying undefined is what proves the suite is not about to
+      # truncate a real database.
+      - name: Test
+        run: pnpm test
+
+  # `pnpm build` proves the bundle is produced; nothing until now proved it
+  # *runs*. The gap matters because tsdown inlines the @repo/* packages while
+  # their dependencies stay external: adding one to a package without mirroring
+  # it into apps/server's own dependencies yields a bundle that imports something
+  # the production image does not have — green everywhere, broken on deploy.
+  # Booting the real image is the only check that catches it.
+  image:
+    name: docker (@repo/server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the image
+        run: docker build -f apps/server/Dockerfile -t template-server .
+
+      # Compose directly rather than `pnpm db:up`: this job needs no Node and no
+      # install, only Docker — both of which the runner already has. The `.env`
+      # is what compose interpolates its ports from; the `docker run` below
+      # spells its own environment out, the way a deployment does.
+      - name: Start Postgres
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait postgres
+
+      - name: Boot it and probe both endpoints
+        run: |
+          docker run -d --name server --network host \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/template \
+            -e BETTER_AUTH_SECRET=ci-only-never-signs-anything-ci-only \
+            -e CORS_ORIGIN=http://localhost:3000 \
+            -e PUBLIC_SERVER_URL=http://localhost:3001 \
+            -e RUN_MIGRATIONS_ON_BOOT=true \
+            template-server
+
+          # Liveness first: it answers before the database is even reached.
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3001/health && break
+            [ "$i" = 30 ] && { docker logs server; exit 1; }
+            sleep 2
+          done
+
+          # Then readiness, which is what proves the boot migration ran.
+          curl -sf http://localhost:3001/ready || { docker logs server; exit 1; }
+
+      # The two probes must disagree when the database goes away — that is the
+      # whole reason they are separate endpoints.
+      - name: Readiness fails without a database, liveness does not
+        run: |
+          docker compose stop postgres
+          sleep 3
+          curl -sf http://localhost:3001/health \
+            || { echo 'liveness should survive a dead database'; exit 1; }
+          curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/ready \
+            | grep -q 503 \
+            || { echo 'readiness should be 503 without a database'; exit 1; }
+
+      - name: Shut down gracefully
+        run: |
+          docker stop server
+          docker logs server 2>&1 | grep -q 'shutting down' \
+            || { echo 'no graceful shutdown line'; docker logs server; exit 1; }
+          code=$(docker inspect --format='{{.State.ExitCode}}' server)
+          [ "$code" = 0 ] || { echo "exited $code, expected 0"; exit 1; }
+
+  e2e:
+    name: test:e2e (@repo/e2e)
+    runs-on: ubuntu-latest
+    # Two dev servers to boot and a browser to drive; five specs after that.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Same as the `test` job: compose reads its ports from `.env` and has no
+      # fallback of its own.
+      - name: Write the .env compose reads
+        run: cp .env.example .env
+
+      - name: Start the test database
+        run: pnpm db:test:up
+
+      # Chromium is a ~150 MB download. The key carries the version actually
+      # resolved rather than a hash of the lockfile: an unrelated dependency
+      # bump must not throw the browser away.
+      - name: Resolve the Playwright version
+        id: playwright
+        run: |
+          version=$(pnpm --filter @repo/e2e exec playwright --version | tail -n1 | cut -d' ' -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # No `restore-keys` here, unlike the turbo cache: a partial match would
+      # restore another version's binaries, the install step below would then be
+      # skipped, and the suite would drive a browser Playwright cannot talk to.
+      # An exact hit or nothing.
+      - name: Restore the Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      # Only chromium: `playwright.config.ts` declares that one project.
+      # `--with-deps` because the runner image carries no guarantee about the
+      # shared libraries a headless browser links against.
+      - name: Install Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @repo/e2e exec playwright install --with-deps chromium
+
+      # The binaries are in the cache, the shared libraries are not: those are
+      # apt packages on the runner image, outside ~/.cache/ms-playwright. They
+      # are reinstalled even on a hit — that is the cheap half.
+      - name: Install the Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @repo/e2e exec playwright install-deps chromium
+
+      # The stack's ports, URLs and database come from `packages/e2e/src/config.ts`,
+      # which injects them into the two dev servers itself. BETTER_AUTH_SECRET
+      # is the one value it cannot invent — the schema requires 32 characters
+      # and gives no default — and turbo forwards it because `test:e2e` lists it
+      # in turbo.json. Nothing is signed with it beyond this run.
+      - name: Test e2e
+        env:
+          BETTER_AUTH_SECRET: ci-only-never-signs-anything-ci-only
+        run: pnpm test:e2e
+
+      # `reporter` is set to html under CI, so a red run leaves behind the
+      # traces and screenshots the config retains on failure.
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-report
+          path: packages/e2e/playwright-report
+          retention-days: 7

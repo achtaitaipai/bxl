@@ -1,0 +1,271 @@
+# @repo/server
+
+The HTTP transport. Hono on `@hono/node-server`, and nothing else: it opens the
+port, applies the response headers and the limits every caller is held to,
+mounts Better Auth and the tRPC router, and hands every request on. There is no
+business logic here, that lives in `@repo/api`.
+
+```sh
+pnpm dev                             # from the repo root, starts every app
+pnpm --filter @repo/server dev       # this app alone, tsx watch
+pnpm --filter @repo/server build     # tsdown → dist/index.mjs
+pnpm --filter @repo/server start     # runs the built bundle
+pnpm --filter @repo/server lint
+pnpm --filter @repo/server check-types
+```
+
+## Surface
+
+`src/index.ts` is the whole app, in the order the middleware runs.
+
+| Route                   | Handled by                                             |
+| ----------------------- | ------------------------------------------------------ |
+| `/*`                    | `requestLog`, from `src/request-log.ts`                |
+| `/*`                    | `secureHeaders`, inline — see **Hardening** below      |
+| `/*`                    | CORS, from `CORS_ORIGIN`, `credentials: true`          |
+| `GET /health`           | `{ status: 'ok' }`, inline — liveness                  |
+| `GET /ready`            | pings the database, `503` when it is gone              |
+| `GET\|POST /api/auth/*` | `auth.handler` — Better Auth owns its base path        |
+| `/trpc/*`               | `trpcRateLimit`, `trpcBodyLimit`, `src/trpc-limits.ts` |
+| `/trpc/*`               | `appRouter`, through `@hono/trpc-server`               |
+
+The session is resolved here, in `createContext`, and passed into
+`createTRPCContext` rather than looked up from inside `@repo/api`:
+
+```ts
+const session = await auth.api.getSession({ headers });
+return createTRPCContext({ headers, session });
+```
+
+That is what keeps `@repo/api` free of the auth runtime — it receives a
+`Session | null` and never imports `better-auth`. `/health` stays inline for the
+same reason a load balancer wants it: it must answer even if tRPC is broken.
+The `health` _router_ in `@repo/api` is a separate thing, a tRPC probe for the
+client.
+
+**`/health` and `/ready` answer different questions, and conflating them costs
+an outage.** `/health` is liveness: is this process alive. It says nothing about
+the database on purpose — restarting the app does not fix an unreachable
+Postgres, and an orchestrator that kills every instance because the database
+blinked has turned one outage into two. `/ready` is readiness: can this process
+serve, which for this app means it has a database. A `503` there takes the
+instance out of rotation and leaves it running, ready to rejoin.
+
+The probe is bounded at 2s in `src/ready.ts`, shorter than the pool's own 5s
+connect timeout: something polled every few seconds has to answer within one
+interval. `/ready` is also in `QUIET_PATHS`, so neither probe fills the log.
+
+Mutations are cross-origin POSTs carrying `content-type: application/json`, so
+the browser preflights each one — queries go out as GETs with no custom header
+and are exempt. `maxAge` is what keeps that preflight cached; the spec's default
+without it is five seconds, which is an extra round-trip on nearly every
+mutation. It shows up in the log as a separate `OPTIONS … 204` line with its own
+request id and no `userId`, because credentials are never sent on a preflight.
+
+## Hardening
+
+Three things sit between the internet and a procedure. None of them is a
+substitute for a WAF or for whatever the platform in front does; they are the
+floor, and they are here because the floor should not depend on the platform.
+
+**Response headers.** `secureHeaders` runs on `/*`, above CORS — a preflight is
+answered by the CORS middleware itself and never reaches anything mounted after
+it. Most of Hono's defaults are kept; three are not, and the reasons matter:
+
+- The CSP says `default-src 'none'` because this server answers JSON and
+  nothing else. It is the instruction a browser needs if it is ever talked into
+  rendering a response as a document instead of parsing it.
+- `X-Frame-Options: DENY` rather than Hono's `SAMEORIGIN`. There is no origin
+  that should be framing an API.
+- HSTS without `includeSubDomains`. The directive is sticky for the whole
+  `max-age` and speaks for hosts this server knows nothing about — a sibling
+  subdomain still on HTTP would go dark for a year, with no way to undo it from
+  here. Add it once every host under the domain is HTTPS.
+
+**Body size.** `/trpc/*` is capped at 1 MB. Nothing this app accepts comes close
+— the longest field in `@repo/contract` is a joke — so the number is not a
+product limit but the point past which a request stops being one: without it a
+single caller can make the process buffer as much memory as they care to send.
+
+**Rate.** `/trpc/*` allows 300 requests a minute per caller, in a fixed window.
+Both numbers are constants at the top of `src/trpc-limits.ts`. It is mounted in
+front of the tRPC adapter rather than written as a procedure middleware, because
+what it is protecting against is the cost of the request itself — the body read,
+the session lookup, the batch fanned out into however many procedures — and none
+of that has happened yet there. Two properties to know before trusting it:
+
+- **The counters are process-local.** Two replicas mean two allowances. That is
+  enough to slow a script down and enough for a single deployment; a limit that
+  has to hold across replicas needs shared storage, the way `@repo/auth` puts
+  its own counters in Postgres.
+- **A fixed window lets a caller burst.** Spend the allowance at the end of one
+  window and again at the start of the next and 600 requests go through back to
+  back. That is what a fixed window costs, and it is still a ceiling.
+
+Better Auth runs its own limiter over `/api/auth/*` — see
+`packages/auth/README.md` — which is why neither limit is mounted globally.
+`auth.api.getSession()` is a direct call and never passes through either.
+
+Both refusals are written above the tRPC adapter, so nothing has produced the
+envelope the client parses. `src/trpc-limits.ts` builds it, from tRPC's own code
+and status tables: a `429` carries `TOO_MANY_REQUESTS` and a `413` carries
+`PAYLOAD_TOO_LARGE`, each with a message translated into the caller's language
+through `@repo/i18n`. Both codes are listed in `apps/web`'s
+`utils/api-error.ts`, which is what makes the wording reach the screen instead
+of the generic sentence. The `429` also carries a standard `Retry-After`;
+`exposeHeaders` names it alongside Better Auth's non-standard `X-Retry-After`,
+without which the browser cannot read either cross-origin.
+
+### Who the caller is
+
+Everything above rests on `src/client-ip.ts`, and it is the part to settle
+before deploying. `X-Forwarded-For` is appended to by every proxy on the way in
+and forged by anyone who feels like it, so the leftmost entry — the one that
+reads like the client — is exactly the one a client controls. What cannot be
+forged is the right-hand end: our own proxies wrote those, after the header had
+already left the caller.
+
+`TRUSTED_PROXY_HOPS` is how many entries that is. **Set it to the number of
+proxies in front of this server**, and the entry just past them is the address
+the outermost one actually saw. Left at `0` the header is ignored entirely and
+the socket peer is used, which is right with nothing in front and wrong behind a
+proxy: every caller then shares the proxy's address, and with it one bucket. Set
+it too high and the fallback is the same shared bucket rather than a forged
+address, which is the direction to fail in.
+
+IPv6 callers are bucketed by `/64`, not by address: a residential client is
+handed a whole `/64` and may pick a fresh address out of it for every request,
+so an address is not an identity and a limiter keyed on one counts to infinity.
+That is the subnet Better Auth's own limiter defaults to, so the two agree about
+who a caller is.
+
+Better Auth is fed from the same place, and has to be: it only ever learns an
+address from a header, and the one it reads by default is `X-Forwarded-For` —
+the forgeable end of it. The `/api/auth/*` route resolves the address the same
+way and writes it to `CLIENT_IP_HEADER`, overwriting whatever the caller sent,
+which is the only reason its limiter counts anything real. `packages/auth/README.md`
+has the rest, including what happens when that header goes missing.
+
+The address handed to Better Auth is the whole one, not the `/64` — it does its
+own normalising and needs something it can parse. Ours is bucketed here.
+
+## Observability
+
+`requestLog` runs before everything else. It opens the per-request store from
+`@repo/logger` and logs one line on the way out — method, path, status,
+duration — at a level chosen by the outcome: `error` at 5xx, `warn` at 4xx,
+`debug` for `/health`, `info` otherwise. An alert can therefore key on `error`
+alone. The request id is taken from an inbound `x-request-id` when there is one
+and echoed back on the response, so a line here joins up with the proxy's access
+log.
+
+Errors are logged in two places, because neither sees the other's:
+
+- `onError` on the tRPC mount, for anything thrown inside a procedure. It is
+  split the same way — a 5xx is a bug of ours and carries the stack, a 4xx is
+  the caller's input and stays at `warn`. Without it, a throw in `@repo/api` is
+  answered to the client and never recorded here.
+- `app.onError`, for anything that escapes a Hono handler — a throw from Better
+  Auth's handler, for instance, which tRPC never sees.
+
+`createContext` stamps the `userId` onto the open store once the session is
+resolved, which is why every line logged during a procedure carries it.
+
+Better Auth logs through the same instance — see `packages/auth/README.md` — so
+`/api/auth/*` is covered too, despite owning its own handler.
+
+After the port opens, `SIGTERM` or `SIGINT` closes the server first so in-flight
+requests finish, then `closeDb()` releases the pool — without that last call the
+process hangs, because the pool is what keeps the event loop alive. During a
+boot migration there is no server to drain and the migrator owns a separate
+pool: the first signal records the shutdown request, lets the migration finish,
+then closes the application pool and exits without ever listening. A migration
+failure remains fatal even when shutdown was requested. `uncaughtException` and
+`unhandledRejection` log at `fatal` and exit non-zero.
+
+## Adding an endpoint
+
+Almost always: don't. A new operation is a tRPC procedure in
+`packages/api/src/features/<name>/`, and `turbo gen feature` scaffolds the
+router, the service and the mount. This file only grows when something needs to
+sit outside the tRPC envelope — a webhook whose sender dictates the shape, a
+file upload, a health probe.
+
+## Build
+
+`tsdown.config.ts` bundles with `noExternal: [/@repo\/.*/]`. The workspace
+packages ship TypeScript source and have no build step of their own, so they are
+inlined into `dist/index.mjs`; real dependencies stay external and are resolved
+from `node_modules` at runtime.
+
+That inlining is why this `package.json` declares `pg`, `better-auth`,
+`drizzle-orm`, `zod` and `@trpc/server` even though `src/index.ts` imports none
+of them directly — they are the runtime dependencies of the code being bundled
+in, and they have to resolve from here.
+
+## Deployment
+
+`Dockerfile` builds from the **repository root**, not from this folder — the
+bundle inlines every `@repo/*` package, so the build needs the whole workspace:
+
+```sh
+docker build -f apps/server/Dockerfile -t template-server .
+docker compose --profile app up --build   # with the local Postgres
+```
+
+The image is three stages: install, build, then a runtime holding only `dist/`,
+the production `node_modules` (`pnpm deploy --legacy --prod`, a handful of
+packages rather than the workspace's install) and the committed SQL. It runs as
+`node`, node is PID 1 so the graceful shutdown above gets its SIGTERM, and
+`HEALTHCHECK` polls `/ready`.
+
+### Migrations
+
+`drizzle-kit` is a devDependency and is not in the image. The migrator that is
+comes from `@repo/db` — `migrate()` from `drizzle-orm/node-postgres/migrator`,
+idempotent, recording what it applied in `drizzle.__drizzle_migrations`. Two
+ways to run it, same image:
+
+```sh
+node dist/migrate.mjs          # release step, before any replica starts
+RUN_MIGRATIONS_ON_BOOT=true    # or let the server do it before it listens
+```
+
+**Prefer the release step once there is more than one replica.** Drizzle takes
+no advisory lock, so N containers booting together migrate concurrently. On boot
+is the right choice for a single process, where one command starting a working
+app is worth more than the race it cannot have.
+
+A signal during an on-boot migration does not abort SQL in flight. The process
+waits for the migrator to close its own pool, skips `serve()`, closes the
+application pool and exits. This avoids reporting a clean shutdown after
+interrupting a schema change halfway.
+
+`DRIZZLE_MIGRATIONS_DIR` is what makes either work in the image. The SQL lives in
+`packages/db/drizzle`, and the bundle cannot resolve that: tsdown inlined
+`@repo/db`, so a path relative to the module resolves beside `dist/` instead. The
+image copies the folder to `/app/drizzle` and names it. Get it wrong and the
+migrator says so, with the path it looked in.
+
+### What the container must be given
+
+Under `NODE_ENV=production` every localhost default is dropped, so
+`DATABASE_URL`, `CORS_ORIGIN` and `PUBLIC_SERVER_URL` are required alongside
+`BETTER_AUTH_SECRET` — a missing one fails on the first line of the log rather
+than dialling a machine that is not there. There is no `.env` in the image and
+none is wanted: `@repo/env`'s dotenv step looks for a `pnpm-workspace.yaml` above
+the cwd, finds none, and does nothing. **Never set `SKIP_ENV_VALIDATION` at
+runtime** — it is a build-time escape hatch, and it would defeat exactly the
+check that makes a misconfigured deploy fail fast.
+
+Settle `TRUSTED_PROXY_HOPS` and `AUTH_COOKIE_SAME_SITE` before going live. Left
+at `0` behind a proxy, every visitor shares one rate limit bucket — in both
+limiters. See **Hardening** above, and `packages/auth/README.md` for the cookie.
+
+## Environment
+
+Read through `@repo/env/server`, from the single `.env` at the repo root.
+`SERVER_PORT`, `CORS_ORIGIN`, `TRUSTED_PROXY_HOPS` and `LOG_LEVEL` are used here; `DATABASE_URL`,
+`BETTER_AUTH_SECRET` and `PUBLIC_SERVER_URL` are used by
+the packages it pulls in. Validation runs at import time, so a missing `BETTER_AUTH_SECRET` fails on
+boot rather than on the first request.

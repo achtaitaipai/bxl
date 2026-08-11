@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Declared here rather than at the root: this app and apps/server are the
+    // only two that build, and a root task would put the other thirteen
+    // packages in the graph with nothing to run. No `dependsOn` for the same
+    // reason — every @repo/* package Vite pulls in ships source, so there is
+    // nothing upstream to order. See the note in the root turbo.json before
+    // adding one back.
+    //
+    // SERVER_PORT is in `env` because PUBLIC_SERVER_URL falls back to it
+    // outside production, and `vite.config.ts` bakes whatever it resolved into
+    // the bundle — so the port is part of the build's input either way.
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"],
+      "env": ["PUBLIC_SERVER_URL", "SERVER_PORT", "WEB_PORT"]
+    },
+    "dev": { "env": ["PUBLIC_SERVER_URL", "SERVER_PORT", "WEB_PORT"] }
+  }
+}

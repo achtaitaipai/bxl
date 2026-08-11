@@ -1,0 +1,38 @@
+import { createEnv } from '@t3-oss/env-core';
+import { z } from 'zod';
+
+// This package compiles with `types: ["node"]`, so it lacks `vite/client` types.
+const viteEnv = (
+  import.meta as unknown as { env: Record<string, string | undefined> }
+).env;
+
+// `vite build` sets MODE to production, `vite dev` to development.
+const isProduction = viteEnv.MODE === 'production';
+
+const serverUrl = z.url();
+
+// PUBLIC_ vars end up in the browser bundle — never put secrets here.
+export const env = createEnv({
+  clientPrefix: 'PUBLIC_',
+  client: {
+    // No default in a production build, for the reason BETTER_AUTH_SECRET has
+    // none at all: a value that is only ever right on a developer's machine is
+    // worse than nothing once it is baked into a bundle, where it points every
+    // visitor's browser at a localhost that is not there.
+    //
+    // `vite build` normally fails before this, on the same variable in
+    // `@repo/env/server` — `vite.config.ts` reads it. This is the net under
+    // that one: a build waved through with SKIP_ENV_VALIDATION refuses to boot
+    // in the browser instead of shipping the wrong URL.
+    //
+    // The default below is the last resort rather than the usual path:
+    // `vite.config.ts` injects whatever `@repo/env/server` resolved, so
+    // outside production this variable is already set — derived from
+    // SERVER_PORT when the root .env does not spell it out.
+    PUBLIC_SERVER_URL: isProduction
+      ? serverUrl
+      : serverUrl.default('http://localhost:3001'),
+  },
+  runtimeEnv: viteEnv,
+  emptyStringAsUndefined: true,
+});

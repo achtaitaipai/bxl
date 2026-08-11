@@ -1,0 +1,45 @@
+{
+  "name": "@repo/{{kebab}}",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#*": [
+      "./src/*.ts",
+      "./src/*.tsx",
+      "./src/*/index.ts",
+      "./src/*/index.tsx",
+      "./src/*"
+    ]
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "check-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+{{#if isNode}}
+    "@types/node": "catalog:",
+{{/if}}
+{{#if isReact}}
+    "@types/react": "catalog:",
+{{/if}}
+    "eslint": "catalog:",
+{{#if isReact}}
+    "react": "catalog:",
+{{/if}}
+    "typescript": "catalog:"
+  }{{#if isReact}},
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  }{{/if}}
+}

@@ -1,0 +1,47 @@
+# What the build context must not carry.
+#
+# The Dockerfile installs from the lockfile and builds from source, so anything
+# already-installed or already-built is both useless here and a cache buster:
+# COPY sees a changed mtime and invalidates every layer after it.
+
+# Secrets first. `.env` is gitignored, so it is the one file that exists on a
+# developer's machine, is absent from the repo, and would be baked into an image
+# layer without anyone reviewing it.
+.env
+.env.*
+!.env.example
+
+# Installed by the image itself, from pnpm-lock.yaml. Copying the host's tree in
+# would also bring host-built binaries and pnpm's symlink farm.
+node_modules
+**/node_modules
+
+# Built by the image itself.
+dist
+**/dist
+storybook-static
+**/storybook-static
+
+# Caches and history the build has no use for.
+.git
+.gitignore
+.turbo
+**/.turbo
+.vercel
+
+# Test output and browser caches.
+coverage
+test-results
+**/test-results
+playwright-report
+**/playwright-report
+blob-report
+playwright/.cache
+.playwright-cli
+
+# Editor and OS noise.
+.DS_Store
+*.pem
+npm-debug.log*
+.claude
+.agents

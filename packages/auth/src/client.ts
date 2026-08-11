@@ -1,0 +1,23 @@
+import { env } from '@repo/env/web';
+import { createAuthClient } from 'better-auth/react';
+
+// Browser entry. It must never import `#auth` — that would drag the server
+// runtime (@repo/db, pg) into the bundle. Client plugins added here have to
+// mirror the server plugins in `auth.ts`; keeping both in this package is what
+// makes a mismatch obvious.
+export const authClient = createAuthClient({
+  // The API lives on the server's origin; Better Auth appends its base path.
+  baseURL: env.PUBLIC_SERVER_URL,
+  // The web app is on another origin in dev, so the session cookie only travels
+  // if credentials are sent explicitly.
+  fetchOptions: { credentials: 'include' },
+});
+
+export const { signIn, signUp, signOut, useSession, getSession } = authClient;
+
+// The browser-side counterpart of the `Session` the server entry infers off
+// `auth.$Infer`. Deriving it from `getSession`'s return type instead widens to
+// `any` — the method is generic over its fetch options, so `ReturnType` has
+// nothing to instantiate it with.
+export type Session = typeof authClient.$Infer.Session;
+export type User = Session['user'];

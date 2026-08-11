@@ -1,0 +1,62 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+
+import { {{pascal}} } from '#components/{{kebab}}';
+
+const meta = {
+  title: 'Components/{{pascal}}',
+  component: {{pascal}},
+  parameters: { layout: 'centered' },
+  tags: ['autodocs'],
+  args: {
+{{#unless selfClosing}}
+    children: '{{pascal}}',
+{{/unless}}
+{{#each axes}}
+{{#if boolean}}
+    {{name}}: false,
+{{else}}
+    {{name}}: '{{first}}',
+{{/if}}
+{{/each}}
+  },
+{{#if hasArgTypes}}
+  argTypes: {
+{{#each axes}}
+{{#unless boolean}}
+    {{name}}: { control: 'inline-radio', options: [{{{options}}}] },
+{{/unless}}
+{{/each}}
+  },
+{{/if}}
+} satisfies Meta<typeof {{pascal}}>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = {};
+{{#each axes}}
+{{#if boolean}}
+
+export const {{pascal}}: Story = {
+  args: { {{name}}: true },
+};
+{{else}}
+
+export const {{pascal}}s: Story = {
+  render: (args) => (
+    <div className="flex flex-wrap items-center gap-3">
+{{#each cases}}
+{{#if @root.selfClosing}}
+      <{{@root.pascal}} {...args} {{{attr}}} />
+{{else}}
+      <{{@root.pascal}} {...args} {{{attr}}}>
+        {{label}}
+      </{{@root.pascal}}>
+{{/if}}
+{{/each}}
+    </div>
+  ),
+};
+{{/if}}
+{{/each}}

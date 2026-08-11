@@ -1,0 +1,18 @@
+{
+  "extends": "@repo/typescript-config/{{tsconfigBase}}",
+{{#if isReact}}
+{{else}}
+  "compilerOptions": {
+{{#if isNode}}
+    "lib": ["es2022"],
+    "types": ["node"]
+{{else}}
+    // No DOM lib: the package has to run in the browser *and* in Node, so it
+    // must not reach for anything only one of them has.
+    "lib": ["es2022"]
+{{/if}}
+  },
+{{/if}}
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

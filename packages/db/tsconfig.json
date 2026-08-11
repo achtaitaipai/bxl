@@ -1,0 +1,11 @@
+{
+  "extends": "@repo/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "types": ["node"]
+  },
+  // `drizzle.config.ts` can be type-checked now that nothing is emitted — there
+  // is no `rootDir` for it to escape from.
+  "include": ["src", "drizzle.config.ts"],
+  "exclude": ["node_modules"]
+}

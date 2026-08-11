@@ -1,0 +1,38 @@
+{
+  "name": "template",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "storybook": "turbo run dev --filter=@repo/ui",
+    "build-storybook": "turbo run build-storybook",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,json,yml,yaml,css,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,json,yml,yaml,css,md}\"",
+    "check-types": "turbo run check-types",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "gen": "turbo gen",
+    "worktree": "bash scripts/worktree.sh",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "db:test:up": "docker compose up -d --wait postgres-test",
+    "db:test:down": "docker compose rm -sfv postgres-test",
+    "auth:generate": "turbo run auth:generate",
+    "db:generate": "turbo run db:generate",
+    "db:migrate": "turbo run db:migrate",
+    "db:push": "turbo run db:push",
+    "db:seed": "turbo run db:seed",
+    "db:studio": "turbo run db:studio"
+  },
+  "devDependencies": {
+    "@turbo/gen": "^2.10.9",
+    "prettier": "^3.7.4",
+    "turbo": "^2.10.9",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=22.12"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Declared here rather than at the root: this app and apps/web are the only
+    // two that build, and a root task would put the other thirteen packages in
+    // the graph with nothing to run. No `dependsOn` for the same reason — every
+    // @repo/* package this bundles ships source, so there is nothing upstream
+    // to order. See the note in the root turbo.json before adding one back.
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": ["dist/**"],
+      "env": [
+        "SERVER_PORT",
+        // CORS_ORIGIN and PUBLIC_SERVER_URL fall back to these two outside
+        // production, so the ports are an input even when the URLs are unset.
+        "WEB_PORT",
+        "CORS_ORIGIN",
+        "PUBLIC_SERVER_URL",
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "TRUSTED_PROXY_HOPS",
+        "LOG_LEVEL"
+      ]
+    },
+    "dev": {
+      "env": [
+        "SERVER_PORT",
+        // CORS_ORIGIN and PUBLIC_SERVER_URL fall back to these two outside
+        // production, so the ports are an input even when the URLs are unset.
+        "WEB_PORT",
+        "CORS_ORIGIN",
+        "PUBLIC_SERVER_URL",
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "TRUSTED_PROXY_HOPS",
+        "LOG_LEVEL"
+      ]
+    }
+  }
+}

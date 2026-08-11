@@ -1,0 +1,87 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Button,
+  Menu,
+  MenuContent,
+  MenuIndicator,
+  MenuItem,
+  MenuPortal,
+  MenuPositioner,
+  MenuTrigger,
+} from '@repo/ui';
+import { useTranslations } from '@repo/i18n/react';
+
+import { useSession } from '#/features/auth/api/session';
+import { useSignOut } from '#/features/auth/api/sign-out';
+
+export function AppHeader() {
+  const navigate = useNavigate();
+  const { t } = useTranslations();
+  const session = useSession();
+  const signOut = useSignOut({ onSuccess: () => navigate({ to: '/' }) });
+
+  return (
+    <header className="bg-surface">
+      <div className="mx-auto grid w-full max-w-7xl grid-cols-12 px-4 sm:px-8">
+        <Link
+          to="/"
+          search={{}}
+          className="col-span-5 flex min-h-14 items-center gap-2 font-display text-lg font-bold tracking-[-0.03em] uppercase sm:col-span-4 sm:text-xl"
+        >
+          <span aria-hidden className="h-5 w-1.5 shrink-0 bg-accent" />
+          {t('app.name')}
+        </Link>
+
+        <nav className="col-span-7 flex min-h-14 items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
+          {session.isPending ? null : session.data ? (
+            <>
+              <Menu
+                aria-label={session.data.user.email}
+                positioning={{ placement: 'bottom-end', gutter: 8 }}
+              >
+                <MenuTrigger className="hidden max-w-48 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:flex">
+                  <span className="truncate">{session.data.user.email}</span>
+                  <MenuIndicator asChild>
+                    <svg
+                      aria-hidden
+                      className="size-3 shrink-0 transition-transform data-[state=open]:rotate-180"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    >
+                      <path d="m4 6 4 4 4-4" />
+                    </svg>
+                  </MenuIndicator>
+                </MenuTrigger>
+                <MenuPortal>
+                  <MenuPositioner>
+                    <MenuContent className="menu-content z-50 min-w-48 border border-foreground bg-surface p-1 outline-none">
+                      <MenuItem
+                        value="sign-out"
+                        disabled={signOut.isPending}
+                        onSelect={() => signOut.mutate()}
+                        className="flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+                      >
+                        {t('header.signOut')}
+                      </MenuItem>
+                    </MenuContent>
+                  </MenuPositioner>
+                </MenuPortal>
+              </Menu>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/sign-in">{t('header.signIn')}</Link>
+              </Button>
+              <Button size="sm" asChild>
+                <Link to="/sign-up">{t('header.signUp')}</Link>
+              </Button>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Button } from '@repo/ui';
+import { useTranslations } from '@repo/i18n/react';
+
+type DeleteJokeButtonProps = {
+  onConfirm: () => void;
+  pending: boolean;
+};
+
+/**
+ * Two-step delete: the first click arms the button, the second one deletes.
+ * Cheaper than a modal, and it keeps the destructive action one click away from
+ * an accidental tap.
+ */
+export function DeleteJokeButton({
+  onConfirm,
+  pending,
+}: DeleteJokeButtonProps) {
+  const { t } = useTranslations();
+  const [armed, setArmed] = useState(false);
+
+  if (!armed) {
+    return (
+      <Button variant="ghost" size="sm" onClick={() => setArmed(true)}>
+        {t('common.delete')}
+      </Button>
+    );
+  }
+
+  return (
+    <>
+      <Button
+        variant="destructive"
+        size="sm"
+        onClick={onConfirm}
+        disabled={pending}
+      >
+        {pending ? t('joke.form.deletePending') : t('joke.form.deleteConfirm')}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setArmed(false)}
+        disabled={pending}
+      >
+        {t('common.cancel')}
+      </Button>
+    </>
+  );
+}

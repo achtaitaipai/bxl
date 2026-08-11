@@ -1,0 +1,16 @@
+{
+  "extends": "@repo/typescript-config/react-library.json",
+  "compilerOptions": {
+    // There is no `paths` alias here on purpose: consumers pull these source
+    // files into *their own* program, and `paths` would be read from the app's
+    // tsconfig, not this one. The `#` alias works anyway because it lives in
+    // package.json `imports`, which TypeScript and Vite resolve against the
+    // package *containing* the file — Node semantics, consumer-independent.
+    "verbatimModuleSyntax": true
+  },
+  // `.storybook` is spelled out as a glob: a bare directory entry expands to
+  // `.storybook/**/*`, and TypeScript's wildcards skip dot-prefixed segments,
+  // so the two files in there ended up in no program at all.
+  "include": ["src", ".storybook/*.ts"],
+  "exclude": ["node_modules"]
+}

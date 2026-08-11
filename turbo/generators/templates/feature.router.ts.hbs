@@ -1,0 +1,11 @@
+import { list{{pluralPascal}}Input } from '@repo/contract/{{kebab}}';
+
+import { publicProcedure, router } from '#lib/trpc';
+import { list{{pluralPascal}} } from '#features/{{kebab}}/service';
+
+export const {{camel}}Router = router({
+  // TODO: `protectedProcedure` for anything that must not be readable signed out.
+  list: publicProcedure
+    .input(list{{pluralPascal}}Input)
+    .query(({ input }) => list{{pluralPascal}}(input)),
+});
