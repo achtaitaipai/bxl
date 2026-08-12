@@ -155,11 +155,7 @@ export function SpriteGallery({
             works.current[index] = node;
           }}
         >
-          <SpriteWork
-            sprite={sprite}
-            position={index + 1}
-            isSignedIn={isSignedIn}
-          />
+          <SpriteWork sprite={sprite} isSignedIn={isSignedIn} />
         </div>
       ))}
 

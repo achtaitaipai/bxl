@@ -138,7 +138,6 @@ export const fr = {
   'home.filterLabel': 'Filtrer les sprites',
   'home.filterAll': 'Tous',
   'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
-  'home.eyebrow': 'Sprite {{index}} — {{category}}',
   'home.counter': '{{index}} / {{total}}',
   'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",
   'home.openSprite': 'Voir la fiche',

@@ -9,8 +9,6 @@ import { LikeButton } from '#/features/sprite/components/like-button';
 
 type SpriteWorkProps = {
   sprite: SpriteListItem;
-  /** Its rank in the feed, counted from 1 — what the cartel announces. */
-  position: number;
   /** Drilled down to the like button — see the note on its own prop. */
   isSignedIn: boolean;
 };
@@ -24,7 +22,7 @@ type SpriteWorkProps = {
  * height subtracts the pinned chrome so the section is the space actually left
  * under it, and `scroll-padding-top` on the document lines the two up.
  */
-export function SpriteWork({ sprite, position, isSignedIn }: SpriteWorkProps) {
+export function SpriteWork({ sprite, isSignedIn }: SpriteWorkProps) {
   const { t } = useTranslations();
 
   return (
@@ -34,10 +32,7 @@ export function SpriteWork({ sprite, position, isSignedIn }: SpriteWorkProps) {
     <article className="grid min-h-[calc(100dvh-var(--app-chrome))] snap-start items-center gap-7 py-10 pr-14 pl-6 md:grid-cols-2 md:gap-14 md:py-16 md:pr-28 md:pl-12">
       <div className="max-w-[40ch]">
         <p className="font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
-          {t('home.eyebrow', {
-            index: String(position).padStart(2, '0'),
-            category: t(CATEGORY_KEYS[sprite.category]),
-          })}
+          {t(CATEGORY_KEYS[sprite.category])}
         </p>
 
         <h2 className="mt-3 font-display text-display tracking-[0.005em] text-balance uppercase">
