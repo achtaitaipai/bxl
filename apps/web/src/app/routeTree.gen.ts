@@ -10,16 +10,22 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as AuthenticatedMyJokesRouteImport } from './routes/_authenticated/my-jokes'
-import { Route as AuthenticatedJokesNewRouteImport } from './routes/_authenticated/jokes.new'
-import { Route as AuthenticatedJokesJokeIdEditRouteImport } from './routes/_authenticated/jokes.$jokeId.edit'
+import { Route as AuthenticatedMySpritesRouteImport } from './routes/_authenticated/my-sprites'
+import { Route as AuthenticatedSpritesNewRouteImport } from './routes/_authenticated/sprites.new'
+import { Route as AuthenticatedSpritesSpriteIdEditRouteImport } from './routes/_authenticated/sprites.$spriteId.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugRoute = SlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -36,79 +42,86 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedMyJokesRoute = AuthenticatedMyJokesRouteImport.update({
-  id: '/my-jokes',
-  path: '/my-jokes',
+const AuthenticatedMySpritesRoute = AuthenticatedMySpritesRouteImport.update({
+  id: '/my-sprites',
+  path: '/my-sprites',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedJokesNewRoute = AuthenticatedJokesNewRouteImport.update({
-  id: '/jokes/new',
-  path: '/jokes/new',
+const AuthenticatedSpritesNewRoute = AuthenticatedSpritesNewRouteImport.update({
+  id: '/sprites/new',
+  path: '/sprites/new',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedJokesJokeIdEditRoute =
-  AuthenticatedJokesJokeIdEditRouteImport.update({
-    id: '/jokes/$jokeId/edit',
-    path: '/jokes/$jokeId/edit',
+const AuthenticatedSpritesSpriteIdEditRoute =
+  AuthenticatedSpritesSpriteIdEditRouteImport.update({
+    id: '/sprites/$spriteId/edit',
+    path: '/sprites/$spriteId/edit',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/my-jokes': typeof AuthenticatedMyJokesRoute
-  '/jokes/new': typeof AuthenticatedJokesNewRoute
-  '/jokes/$jokeId/edit': typeof AuthenticatedJokesJokeIdEditRoute
+  '/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/sprites/new': typeof AuthenticatedSpritesNewRoute
+  '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/my-jokes': typeof AuthenticatedMyJokesRoute
-  '/jokes/new': typeof AuthenticatedJokesNewRoute
-  '/jokes/$jokeId/edit': typeof AuthenticatedJokesJokeIdEditRoute
+  '/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/sprites/new': typeof AuthenticatedSpritesNewRoute
+  '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/_authenticated/my-jokes': typeof AuthenticatedMyJokesRoute
-  '/_authenticated/jokes/new': typeof AuthenticatedJokesNewRoute
-  '/_authenticated/jokes/$jokeId/edit': typeof AuthenticatedJokesJokeIdEditRoute
+  '/_authenticated/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/_authenticated/sprites/new': typeof AuthenticatedSpritesNewRoute
+  '/_authenticated/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$slug'
     | '/sign-in'
     | '/sign-up'
-    | '/my-jokes'
-    | '/jokes/new'
-    | '/jokes/$jokeId/edit'
+    | '/my-sprites'
+    | '/sprites/new'
+    | '/sprites/$spriteId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$slug'
     | '/sign-in'
     | '/sign-up'
-    | '/my-jokes'
-    | '/jokes/new'
-    | '/jokes/$jokeId/edit'
+    | '/my-sprites'
+    | '/sprites/new'
+    | '/sprites/$spriteId/edit'
   id:
     | '__root__'
     | '/'
+    | '/$slug'
     | '/_authenticated'
     | '/sign-in'
     | '/sign-up'
-    | '/_authenticated/my-jokes'
-    | '/_authenticated/jokes/new'
-    | '/_authenticated/jokes/$jokeId/edit'
+    | '/_authenticated/my-sprites'
+    | '/_authenticated/sprites/new'
+    | '/_authenticated/sprites/$spriteId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRoute: typeof SlugRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
@@ -121,6 +134,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -144,40 +164,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/my-jokes': {
-      id: '/_authenticated/my-jokes'
-      path: '/my-jokes'
-      fullPath: '/my-jokes'
-      preLoaderRoute: typeof AuthenticatedMyJokesRouteImport
+    '/_authenticated/my-sprites': {
+      id: '/_authenticated/my-sprites'
+      path: '/my-sprites'
+      fullPath: '/my-sprites'
+      preLoaderRoute: typeof AuthenticatedMySpritesRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/jokes/new': {
-      id: '/_authenticated/jokes/new'
-      path: '/jokes/new'
-      fullPath: '/jokes/new'
-      preLoaderRoute: typeof AuthenticatedJokesNewRouteImport
+    '/_authenticated/sprites/new': {
+      id: '/_authenticated/sprites/new'
+      path: '/sprites/new'
+      fullPath: '/sprites/new'
+      preLoaderRoute: typeof AuthenticatedSpritesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/jokes/$jokeId/edit': {
-      id: '/_authenticated/jokes/$jokeId/edit'
-      path: '/jokes/$jokeId/edit'
-      fullPath: '/jokes/$jokeId/edit'
-      preLoaderRoute: typeof AuthenticatedJokesJokeIdEditRouteImport
+    '/_authenticated/sprites/$spriteId/edit': {
+      id: '/_authenticated/sprites/$spriteId/edit'
+      path: '/sprites/$spriteId/edit'
+      fullPath: '/sprites/$spriteId/edit'
+      preLoaderRoute: typeof AuthenticatedSpritesSpriteIdEditRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
   }
 }
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedMyJokesRoute: typeof AuthenticatedMyJokesRoute
-  AuthenticatedJokesNewRoute: typeof AuthenticatedJokesNewRoute
-  AuthenticatedJokesJokeIdEditRoute: typeof AuthenticatedJokesJokeIdEditRoute
+  AuthenticatedMySpritesRoute: typeof AuthenticatedMySpritesRoute
+  AuthenticatedSpritesNewRoute: typeof AuthenticatedSpritesNewRoute
+  AuthenticatedSpritesSpriteIdEditRoute: typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedMyJokesRoute: AuthenticatedMyJokesRoute,
-  AuthenticatedJokesNewRoute: AuthenticatedJokesNewRoute,
-  AuthenticatedJokesJokeIdEditRoute: AuthenticatedJokesJokeIdEditRoute,
+  AuthenticatedMySpritesRoute: AuthenticatedMySpritesRoute,
+  AuthenticatedSpritesNewRoute: AuthenticatedSpritesNewRoute,
+  AuthenticatedSpritesSpriteIdEditRoute: AuthenticatedSpritesSpriteIdEditRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -186,6 +206,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRoute: SlugRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,

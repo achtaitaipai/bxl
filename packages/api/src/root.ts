@@ -1,10 +1,10 @@
 import { router } from '#lib/trpc';
 import { healthRouter } from '#features/health/router';
-import { jokeRouter } from '#features/joke/router';
+import { spriteRouter } from '#features/sprite/router';
 
 export const appRouter = router({
   health: healthRouter,
-  joke: jokeRouter,
+  sprite: spriteRouter,
 });
 
 export type AppRouter = typeof appRouter;

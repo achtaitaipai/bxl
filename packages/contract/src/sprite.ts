@@ -1,0 +1,107 @@
+import { z } from 'zod';
+
+/**
+ * The category vocabulary. It lives here rather than in `@repo/db` because it
+ * is contract, not storage: `@repo/db` builds the column's check constraint
+ * from this tuple, and the browser renders its filter bar from the very same one.
+ */
+export const SPRITE_CATEGORIES = [
+  'travel-places',
+  'people',
+  'food-drink',
+  'animals-nature',
+  'objects',
+  'symbols',
+  'tiles',
+] as const;
+
+export type SpriteCategory = (typeof SPRITE_CATEGORIES)[number];
+
+export const TITLE_MIN_LENGTH = 3;
+export const TITLE_MAX_LENGTH = 120;
+
+// Longer than a readable address; the title it is derived from caps at 120
+// anyway. Here rather than next to the derivation in `@repo/api`, because the
+// public sprite page validates a slug on its way back in.
+export const SLUG_MAX_LENGTH = 120;
+
+/**
+ * The drawing's encoding, restated rather than imported.
+ *
+ * `@repo/ui` owns the format — `PIXEL_COUNT`, `TRANSPARENT_CHAR` and the ten
+ * palette digits all live in its `pixel-editor/palette.ts`. Importing it here
+ * would put React in the resolution graph of `env → db → auth → api`, which the
+ * dependency rules forbid, and would break `drizzle-kit generate`, which loads
+ * `@repo/db`'s schema — and so this file — in plain Node.
+ *
+ * So the two facts are written down twice. What catches a drift is executable:
+ * `packages/e2e/tests/publish.spec.ts` draws with the real editor and submits
+ * through the schema below.
+ */
+export const PIXEL_LENGTH = 64;
+export const TRANSPARENT_PIXEL = '-';
+
+// One page, for both sides: the server default and the size the client asks for.
+export const SPRITE_PAGE_SIZE = 20;
+
+export const spriteCategoryInput = z.enum(SPRITE_CATEGORIES);
+
+export const spritePixels = z
+  // Length first, so a truncated drawing reads as the length problem it is
+  // rather than as a stray character.
+  .string()
+  .length(PIXEL_LENGTH)
+  // The transparent character, plus one digit per palette colour.
+  .regex(/^[-0-9]+$/)
+  // An untouched canvas is syntactically fine and worth nothing. Refusing it
+  // here is what makes the editor a required field, since a drawing has no
+  // "empty" the way a text input does.
+  //
+  // Named through `params` rather than given a message: a schema here carries
+  // constraints only, and zod has no issue code of its own for this one — so
+  // without a marker it arrives as a bare `custom` and the form has nothing to
+  // say but « valeur invalide ». `zodErrorMap` in apps/web maps the name to the
+  // wording, which is where every other message it shows comes from too.
+  .refine((pixels) => pixels !== TRANSPARENT_PIXEL.repeat(PIXEL_LENGTH), {
+    params: { rule: 'spriteDrawn' },
+  });
+
+export const listSpritesInput = z.object({
+  category: spriteCategoryInput.optional(),
+  limit: z.number().int().min(1).max(50).default(SPRITE_PAGE_SIZE),
+  // Opaque `<likes>|<iso>|<uuid>` string rather than a structured cursor: this
+  // tRPC instance has no transformer, so a `Date` field would arrive back as a
+  // string and lie about its own type.
+  cursor: z.string().optional(),
+});
+
+// No `slug` here, deliberately: it never arrives from a client. The server
+// derives it from the title on create, and it is read-only from then on.
+export const createSpriteInput = z.object({
+  title: z.string().trim().min(TITLE_MIN_LENGTH).max(TITLE_MAX_LENGTH),
+  pixels: spritePixels,
+  category: spriteCategoryInput,
+});
+
+// Named on its own because two things validate an id: the procedures, through
+// the object below, and the feed's cursor, which carries one as its last field.
+export const spriteId = z.uuid();
+
+export const spriteIdInput = z.object({ id: spriteId });
+
+// The address a sprite is reachable at. The alphabet is exactly what `slugify`
+// in `@repo/api` produces, so anything the router's `$slug` segment picks up
+// that could not have been derived is refused before it becomes a query.
+export const spriteSlug = z
+  .string()
+  .min(1)
+  .max(SLUG_MAX_LENGTH)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
+export const spriteSlugInput = z.object({ slug: spriteSlug });
+
+export const updateSpriteInput = createSpriteInput.extend(spriteIdInput.shape);
+
+export type ListSpritesInput = z.infer<typeof listSpritesInput>;
+export type CreateSpriteInput = z.infer<typeof createSpriteInput>;
+export type UpdateSpriteInput = z.infer<typeof updateSpriteInput>;

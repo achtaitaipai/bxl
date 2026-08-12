@@ -5,4 +5,4 @@ export { createTRPCContext, type Context } from '#lib/trpc';
 // *value* from this package would pull the routers — and with them @repo/db and
 // the `pg` driver — into the browser bundle. Everything the browser needs as a
 // *value* — categories, limits, the input schemas — is in @repo/contract.
-export type { JokeListItem } from '#features/joke/service';
+export type { SpriteListItem } from '#features/sprite/service';

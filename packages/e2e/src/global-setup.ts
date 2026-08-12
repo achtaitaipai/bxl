@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@libsql/client';
+import { parseSqliteUrl } from '@repo/env/database-url';
 import { TEST_DATABASE_URL } from '@repo/env/test-database';
 // Imported for `stackEnv`, but also for the `assertTestDatabaseUrl` it runs on
 // the way — nothing below may touch the database before that check has passed.
@@ -11,7 +14,7 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 /**
  * Puts the test database back to migrations-plus-seed before the specs run.
  *
- * Emptied rather than deleted, which matters more than it looks: Playwright
+ * Dropped rather than deleted, which matters more than it looks: Playwright
  * starts `webServer` *before* this hook, so the server already has the file
  * open. Unlinking it would leave that process reading the old inode — a
  * database still holding whatever the previous run left, while everything here
@@ -19,7 +22,7 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
  * the state of the run before them.
  *
  * The reset is what lets them assume the seed's own feed: `@repo/seed` is
- * idempotent and skips its work as soon as one joke exists, and nothing empties
+ * idempotent and skips its work as soon as one sprite exists, and nothing empties
  * the database between specs.
  */
 export default async function globalSetup(): Promise<void> {
@@ -33,24 +36,36 @@ export default async function globalSetup(): Promise<void> {
     });
   };
 
-  // First, so that the tables the truncation reads exist even on a cold clone.
+  // Before the migrator, and taking drizzle's bookkeeping with it: the schema
+  // then comes from the committed migrations on every run, whatever the file
+  // held. Emptying it afterwards instead would leave the migrator to reconcile
+  // a database built by an earlier `drizzle/` with the one there now — and a
+  // migration edited in place, rather than added after, is a journal entry
+  // newer than the last one recorded, so it replays `create table` against
+  // tables that already exist and the run dies here.
+  await dropEveryTable();
   run('@repo/db', 'db:migrate');
-  await emptyEveryTable();
   run('@repo/seed', 'db:seed');
 }
 
-async function emptyEveryTable(): Promise<void> {
+async function dropEveryTable(): Promise<void> {
+  const target = parseSqliteUrl(TEST_DATABASE_URL);
+
+  // libsql creates the file but not the directory holding it, and `data/` is
+  // gitignored — so on a cold clone this is the first thing that has to make
+  // it. `@repo/db` does the same for the app's own connection; this tier cannot
+  // reuse it, since it depends on `@repo/env` and nothing else.
+  if (target?.kind === 'file') {
+    mkdirSync(dirname(target.path), { recursive: true });
+  }
+
   const client = createClient({ url: TEST_DATABASE_URL });
 
   try {
-    // `__drizzle_migrations` is excluded because SQLite has no schemas to keep
-    // drizzle's bookkeeping out of the way: emptying it would make the migrate
-    // above replay from scratch on the next run, against tables it just built.
     const { rows } = await client.execute(`
       select name from sqlite_master
       where type = 'table'
         and name not like 'sqlite_%'
-        and name != '__drizzle_migrations'
     `);
 
     // A libsql column is `Value`, which is anything a cell can hold; these are
@@ -59,12 +74,14 @@ async function emptyEveryTable(): Promise<void> {
       .map((row) => row.name)
       .filter((name): name is string => typeof name === 'string');
 
+    if (names.length === 0) return;
+
     // Foreign keys off for the duration, so the order the tables come back in
     // cannot decide whether this works.
     await client.execute('pragma foreign_keys = off');
     try {
       await client.batch(
-        names.map((name) => `delete from "${name}"`),
+        names.map((name) => `drop table "${name}"`),
         'write',
       );
     } finally {

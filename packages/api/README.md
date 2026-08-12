@@ -12,9 +12,9 @@ with one already in it. It does not define the input contract — that is
 
 A single entry, and it is type-only from the browser's side.
 
-| Import      | Contains                                                                 |
-| ----------- | ------------------------------------------------------------------------ |
-| `@repo/api` | `appRouter`, `AppRouter`, `createTRPCContext`, `Context`, `JokeListItem` |
+| Import      | Contains                                                                   |
+| ----------- | -------------------------------------------------------------------------- |
+| `@repo/api` | `appRouter`, `AppRouter`, `createTRPCContext`, `Context`, `SpriteListItem` |
 
 `apps/server` imports the values; `apps/web` must only ever write
 `import type { AppRouter } from '@repo/api'`. Pulling a _value_ out would drag
@@ -34,7 +34,7 @@ src/
     │   ├── router.ts
     │   ├── schema.ts        # only what the server alone needs
     │   └── service.ts
-    └── joke/
+    └── sprite/
         ├── router.ts
         └── service.ts
 ```
@@ -47,8 +47,8 @@ service.
 
 ```ts
 create: protectedProcedure
-  .input(createJokeInput)
-  .mutation(({ ctx, input }) => createJoke({ input, authorId: ctx.session.user.id })),
+  .input(createSpriteInput)
+  .mutation(({ ctx, input }) => createSprite({ input, authorId: ctx.session.user.id })),
 ```
 
 **`schema.ts` is the exception, not the rule.** An input the browser also needs
@@ -66,11 +66,40 @@ Both come from `src/lib/trpc.ts`:
 | `protectedProcedure` | `Session`         | throws `UNAUTHORIZED`     |
 
 The narrowing is the point: `ctx.session.user.id` in a protected resolver needs
-no null check. `joke.list` is public on purpose — the feed reads signed out, and
+no null check. `sprite.list` is public on purpose — the feed reads signed out, and
 the session is only what fills in `likedByMe`.
 
 The context also carries `locale` and a `t` bound to it, both built by
 `apps/server` from the request's `Accept-Language`.
+
+## The sprite slug
+
+`sprite.create` derives the slug from the title — accents folded, everything
+outside `[a-z0-9-]` collapsed to a separator — and suffixes it when the base is
+taken: `chateau-fort`, then `chateau-fort-2`. That scan and the insert share one
+transaction, and `sprite_slug_unique` in `@repo/db` is the backstop for a race
+rather than the mechanism: branching on `UNIQUE constraint failed: sprite.slug`
+would build control flow on the very driver string `lib/trpc.ts` exists to keep
+off a reader's screen.
+
+That the scan is inside the write lock and not merely inside a transaction is
+the driver's doing: `db.transaction` drops the config argument drizzle's other
+dialects take, and libsql opens in `write` mode — `begin immediate` — unless
+told otherwise. A deferred `begin` would take the lock at the insert and leave
+the scan racing. The other writer never reaches that lock in the first place:
+`@repo/db` queues transactions per process, for reasons of its own.
+
+`sprite.bySlug` is what the address leads to, and public like `sprite.list`: a
+slug is what an author hands around, so the page behind it opens with no session
+and reads one only to fill in `likedByMe`. `@repo/contract` validates the shape
+before it becomes a query — the browser's router hands over whatever the URL's
+first segment held.
+
+**A slug never moves.** `sprite.update` does not recompute it, because it is the
+sprite's address and re-deriving it from a corrected title would break every link
+already shared. Retitling stays free; if you do want the address to follow, call
+the same `claimSlug` from inside `updateSprite`'s transaction — the cost is that
+`updateSprite` stops being the one-statement example it is today.
 
 ## Errors and wording
 
@@ -82,13 +111,13 @@ message means a new `error.*` key rather than a string inlined next to the
 ```ts
 // router.ts
 remove: protectedProcedure
-  .input(jokeIdInput)
+  .input(spriteIdInput)
   .mutation(({ ctx, input }) =>
-    deleteJoke({ id: input.id, userId: ctx.session.user.id, t: ctx.t }),
+    deleteSprite({ id: input.id, userId: ctx.session.user.id, t: ctx.t }),
   ),
 
 // service.ts
-throw new TRPCError({ code: 'NOT_FOUND', message: t('error.joke.notFound') });
+throw new TRPCError({ code: 'NOT_FOUND', message: t('error.sprite.notFound') });
 ```
 
 **Not the `t` exported by `@repo/i18n` directly.** That one reads a locale held
@@ -109,8 +138,8 @@ fields are already there:
 ```ts
 import { logger } from '@repo/logger';
 
-logger.debug({ cursor }, 'listing jokes');
-// requestId:"bafee119…"  userId:"kdMVW…"  procedure:"joke.list"  cursor:null
+logger.debug({ cursor }, 'listing sprites');
+// requestId:"bafee119…"  userId:"kdMVW…"  procedure:"sprite.list"  cursor:null
 ```
 
 That is why the logger is _not_ on the context, where `t` is. Both are
@@ -125,9 +154,9 @@ Every procedure also logs itself, from the `observed` middleware in
 `src/lib/trpc.ts`, at `debug`:
 
 ```
-DEBUG procedure  procedure:"joke.list"  type:"query"  ms:28  ok:true
-DEBUG procedure  procedure:"joke.mine"  type:"query"  ms:0   ok:false  code:"UNAUTHORIZED"
-INFO  request    path:"/trpc/joke.list,joke.mine"  status:207  ms:37
+DEBUG procedure  procedure:"sprite.list"  type:"query"  ms:28  ok:true
+DEBUG procedure  procedure:"sprite.mine"  type:"query"  ms:0   ok:false  code:"UNAUTHORIZED"
+INFO  request    path:"/trpc/sprite.list,sprite.mine"  status:207  ms:37
 ```
 
 The client batches, so that one request line covers both procedures and can only
@@ -136,7 +165,7 @@ visible. Run with `LOG_LEVEL=debug` to see them.
 
 The procedure name is stamped into a **nested** store, not the request's own.
 A batch resolves its procedures concurrently inside the one store the server
-opened, so writing to that store would have `joke.mine` overwrite `joke.list`
+opened, so writing to that store would have `sprite.mine` overwrite `sprite.list`
 half way through the line above.
 
 ## Tests
@@ -154,7 +183,7 @@ tests/
 ├── setup.ts          # empty it before each test, close it after each file
 ├── helpers/
 │   ├── caller.ts     # caller(session), sessionFor(userRow)
-│   └── db.ts         # resetDb(), createUser(), createJokeRow()
+│   └── db.ts         # resetDb(), createUser(), createSpriteRow()
 └── *.test.ts
 ```
 
@@ -180,7 +209,7 @@ still carries its English source message rather than the French one a browser
 would be shown, and pinning either one couples the test to wording.
 
 ```ts
-await expect(caller().joke.mine({ limit: 10 })).rejects.toMatchObject({
+await expect(caller().sprite.mine({ limit: 10 })).rejects.toMatchObject({
   code: 'UNAUTHORIZED',
 });
 ```

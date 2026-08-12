@@ -1,5 +1,5 @@
 /**
- * Fills a fresh database with demo accounts and enough jokes for the home feed
+ * Fills a fresh database with demo accounts and enough sprites for the home feed
  * to actually scroll.
  *
  * It lives in its own package rather than in @repo/db because the accounts have
@@ -9,9 +9,9 @@
  */
 import { auth } from '@repo/auth';
 import { closeDb, db } from '@repo/db';
-import { joke, jokeLike, user } from '@repo/db/schema';
+import { sprite, spriteLike, user } from '@repo/db/schema';
 import { env } from '@repo/env/server';
-import { JOKES } from '#data/jokes';
+import { SPRITES } from '#data/sprites';
 import { DEMO_PASSWORD, DEMO_USERS } from '#data/users';
 import { eq } from 'drizzle-orm';
 
@@ -43,10 +43,20 @@ async function seed() {
     authorIds.push(await ensureUser(demoUser));
   }
 
-  const [alreadyThere] = await db.select({ id: joke.id }).from(joke).limit(1);
+  const [alreadyThere] = await db
+    .select({ id: sprite.id })
+    .from(sprite)
+    .limit(1);
   if (alreadyThere) {
-    console.log('Jokes already present — nothing to insert.');
+    console.log('Sprites already present — nothing to insert.');
     return;
+  }
+
+  // The column is unique, so a copy-pasted slug would surface halfway through
+  // the insert as a constraint violation rather than as the typo it is.
+  const slugs = new Set(SPRITES.map((entry) => entry.slug));
+  if (slugs.size !== SPRITES.length) {
+    throw new Error('Two seed sprites share a slug.');
   }
 
   // Spread over the past few days so the feed has a believable order; the array
@@ -54,7 +64,7 @@ async function seed() {
   const now = Date.now();
   const ONE_HOUR = 60 * 60 * 1000;
 
-  // Which demo accounts like the joke at a given index. A deterministic spread,
+  // Which demo accounts like the sprite at a given index. A deterministic spread,
   // because the feed is ranked by the like count and a wall of zeros would make
   // it look broken. Each account has its own stride, so the counts vary.
   const likersFor = (index: number) =>
@@ -62,12 +72,12 @@ async function seed() {
 
   // Minted here rather than read back from a RETURNING clause, whose order
   // SQLite does not promise to follow: the likes below have to be matched to
-  // the joke they were computed for, and an id chosen up front is the only way
+  // the sprite they were computed for, and an id chosen up front is the only way
   // to say which that is.
-  const rows = JOKES.map((entry, index) => {
+  const rows = SPRITES.map((entry, index) => {
     const authorId = authorIds[index % authorIds.length];
     if (!authorId) {
-      throw new Error('No demo user to attribute the jokes to.');
+      throw new Error('No demo user to attribute the sprites to.');
     }
 
     const createdAt = new Date(now - index * ONE_HOUR);
@@ -77,21 +87,21 @@ async function seed() {
       authorId,
       createdAt,
       updatedAt: createdAt,
-      // The counter is a cache of `joke_like`; both come from the spread
+      // The counter is a cache of `sprite_like`; both come from the spread
       // above, so they agree without a recount pass.
       likeCount: likersFor(index).length,
     };
   });
 
-  await db.insert(joke).values(rows);
+  await db.insert(sprite).values(rows);
 
   const likes = rows.flatMap((row, index) =>
-    likersFor(index).map((userId) => ({ jokeId: row.id, userId })),
+    likersFor(index).map((userId) => ({ spriteId: row.id, userId })),
   );
 
-  await db.insert(jokeLike).values(likes);
+  await db.insert(spriteLike).values(likes);
 
-  console.log(`Inserted ${JOKES.length} jokes and ${likes.length} likes.`);
+  console.log(`Inserted ${SPRITES.length} sprites and ${likes.length} likes.`);
   console.log(`Sign in with demo@example.com / ${DEMO_PASSWORD}`);
 }
 

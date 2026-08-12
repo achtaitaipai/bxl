@@ -52,10 +52,11 @@ src/
 │   ├── auth/
 │   │   ├── api/            # session, sign-in, sign-up, sign-out
 │   │   └── components/
-│   └── joke/
+│   └── sprite/
 │       ├── api/            # one file per operation
 │       ├── components/
-│       └── constants.ts
+│       ├── constants.ts    # the wording key of each category and colour
+│       └── format.ts       # the byline's date, shared by the card and the page
 ├── hooks/                  # shared hooks
 ├── lib/                    # third-party seams only: trpc, query-client
 └── utils/                  # pure helpers: document-title, form-validation, internal-path
@@ -84,7 +85,7 @@ about a feature belongs to `app/`, not to a shared bucket.
 **No barrel files.** There is no `features/<name>/index.ts`. Import the file:
 
 ```ts
-import { useJokeListQuery } from '#/features/joke/api/get-jokes';
+import { useSpriteListQuery } from '#/features/sprite/api/get-sprites';
 ```
 
 A barrel would make every route pull its whole feature, which defeats the
@@ -114,11 +115,11 @@ the same proxy they build the same key — the loader warms exactly the entry
 `useQuery` is about to ask for:
 
 ```ts
-export const jokeQueryOptions = (id: string) =>
-  trpc.joke.byId.queryOptions({ id });
+export const spriteQueryOptions = (id: string) =>
+  trpc.sprite.byId.queryOptions({ id });
 
-export function useJokeQuery(id: string) {
-  return useQuery(jokeQueryOptions(id));
+export function useSpriteQuery(id: string) {
+  return useQuery(spriteQueryOptions(id));
 }
 ```
 
@@ -127,8 +128,8 @@ waterfall — chunk, then render, then fetch — and `defaultPreload: 'intent'`
 only ever warms the chunk. With one, hovering the link starts the request too:
 
 ```ts
-loader: ({ context: { queryClient }, params: { jokeId } }) => {
-  void queryClient.prefetchQuery(jokeQueryOptions(jokeId));
+loader: ({ context: { queryClient }, params: { spriteId } }) => {
+  void queryClient.prefetchQuery(spriteQueryOptions(spriteId));
 },
 ```
 
@@ -138,6 +139,14 @@ component and into the router's `pendingComponent` / `errorComponent` — and th
 components here already render both, down to the edit screen's own not-found
 page. Prefetching keeps them where they are and still removes the wait. A route
 with a search param needs `loaderDeps` for the loader to re-run when it changes.
+
+`$slug` is the one route that awaits instead, and both reasons are things a
+component cannot do. Its `head` names the tab after the sprite, and a `head` is
+evaluated from `loaderData` before anything renders; and an address nobody
+claimed has to become the app's own 404, which means `throw notFound()` — from
+the loader, since by the time the component runs the route has already been
+matched. So it catches the query's rejection, turns a `NOT_FOUND` into that
+throw, and re-throws everything else for the error boundary.
 
 The `staleTime` in `#/lib/query-client` is what makes any of this count. At
 TanStack Query's default of `0`, warmed data is stale the instant it lands, so
@@ -150,8 +159,8 @@ wraps the whole `useMutation` call, owns its cache invalidation, and takes an
 `onSuccess` for whatever the caller wants to do next:
 
 ```ts
-const create = useCreateJoke({
-  onSuccess: () => router.navigate({ to: '/my-jokes' }),
+const create = useCreateSprite({
+  onSuccess: () => router.navigate({ to: '/my-sprites' }),
 });
 ```
 
@@ -162,9 +171,9 @@ round-trip.
 
 ```ts
 const form = useForm({
-  defaultValues: defaultValues ?? EMPTY_JOKE,
-  validators: { onSubmit: zodValidator(createJokeInput, t) },
-  onSubmit: ({ value }) => onSubmit(createJokeInput.parse(value)),
+  defaultValues: defaultValues ?? EMPTY_SPRITE,
+  validators: { onSubmit: zodValidator(createSpriteInput, t) },
+  onSubmit: ({ value }) => onSubmit(createSpriteInput.parse(value)),
 });
 ```
 
@@ -181,18 +190,27 @@ A new field message means a new `common.*` key, not a string in the schema.
 server regenerates on save; `pnpm --filter @repo/web generate-routes` does it by
 hand.
 
-| Path                  | File                                    |
-| --------------------- | --------------------------------------- |
-| `/`                   | `index.tsx`                             |
-| `/sign-in`            | `sign-in.tsx`                           |
-| `/sign-up`            | `sign-up.tsx`                           |
-| `/my-jokes`           | `_authenticated/my-jokes.tsx`           |
-| `/jokes/new`          | `_authenticated/jokes.new.tsx`          |
-| `/jokes/$jokeId/edit` | `_authenticated/jokes.$jokeId.edit.tsx` |
+| Path                      | File                                        |
+| ------------------------- | ------------------------------------------- |
+| `/`                       | `index.tsx`                                 |
+| `/sign-in`                | `sign-in.tsx`                               |
+| `/sign-up`                | `sign-up.tsx`                               |
+| `/my-sprites`             | `_authenticated/my-sprites.tsx`             |
+| `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
+| `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
+| `/$slug`                  | `$slug.tsx`                                 |
 
 `_authenticated.tsx` is a pathless layout route: everything under
 `_authenticated/` inherits its guard, so a protected page never renders for a
 signed-out visitor.
+
+`$slug` is last on purpose, and the only route that has to be read with the
+others in mind: a single dynamic segment at the root matches every one-segment
+URL. TanStack ranks static segments above dynamic ones, so `/sign-in` and
+`/my-sprites` are still themselves — but everything that used to fall off the
+tree now lands here, which is why its loader turns a `NOT_FOUND` from the server
+back into `notFound()`. Adding a one-segment static route needs no ceremony;
+adding a _second_ one-segment dynamic route would be ambiguous.
 
 ## Wording and the document title
 

@@ -1,2 +1,2 @@
 export * from '#schema/auth';
-export * from '#schema/joke';
+export * from '#schema/sprite';

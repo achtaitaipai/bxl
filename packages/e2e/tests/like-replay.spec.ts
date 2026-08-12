@@ -13,7 +13,7 @@ test('a like clicked while signed out is pushed after signing in', async ({
   await page
     .getByRole('article')
     .first()
-    .getByTitle(t('joke.like.signIn'))
+    .getByTitle(t('sprite.like.signIn'))
     .click();
   await expect(page).toHaveURL(/\/sign-in/);
 
@@ -40,7 +40,7 @@ test('the like survives switching from sign-in to sign-up', async ({
   await page
     .getByRole('article')
     .first()
-    .getByTitle(t('joke.like.signIn'))
+    .getByTitle(t('sprite.like.signIn'))
     .click();
 
   // Choosing to sign up instead must carry the return address along — the
@@ -57,7 +57,7 @@ test('the like survives switching from sign-in to sign-up', async ({
   await page.getByLabel(t('auth.field.password')).fill('e2e-password');
   await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
 
-  // With a redirect in hand the sign-up bypasses its /my-jokes default and
+  // With a redirect in hand the sign-up bypasses its /my-sprites default and
   // honours the interrupted action instead.
   const like = page.getByRole('article').first().getByRole('button').first();
   await expect(like).toHaveAttribute('aria-pressed', 'true');

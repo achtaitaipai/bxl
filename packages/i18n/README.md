@@ -19,7 +19,7 @@ import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 
 // Plain function — current locale, no React involved.
-button.setAttribute('aria-label', t('joke.like.add'));
+button.setAttribute('aria-label', t('sprite.like.add'));
 
 // Hook — same `t`, but the component re-renders when the locale changes.
 function Title() {
@@ -31,7 +31,7 @@ function Title() {
 ## Wording
 
 All of it lives in [`src/locales/fr.ts`](src/locales/fr.ts), as a flat map of
-dotted keys (`joke.form.title`, `auth.signIn.submit`). Flat because a key is then
+dotted keys (`sprite.form.title`, `auth.signIn.submit`). Flat because a key is then
 a single greppable string that can be passed around; `as const` because the
 literal types are what the type-checking below is built on.
 
@@ -45,7 +45,7 @@ t('nope'); // ✗ compile error: unknown key
 ```
 
 Keys can be built dynamically as long as they stay a union of known keys —
-``t(`joke.category.${category}`)`` type-checks, and adding a category to the
+``t(`sprite.category.${category}`)`` type-checks, and adding a category to the
 database without adding its label fails the build.
 
 ## Adding a key

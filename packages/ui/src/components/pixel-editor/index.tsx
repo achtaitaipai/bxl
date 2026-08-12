@@ -167,6 +167,16 @@ export type PixelEditorProps = Omit<
   transparentLabel?: string;
   /** Index-aligned with `PIXEL_PALETTE` — ten names, in palette order. */
   colorLabels?: readonly string[];
+  /**
+   * Names one cell of the artboard, which is all a screen reader has to place
+   * itself in the grid. A function rather than a template string because word
+   * order is not the same in every language. Row and column are 1-based.
+   */
+  cellLabel?: (position: {
+    row: number;
+    column: number;
+    color: string;
+  }) => string;
 };
 
 export function PixelEditor({
@@ -174,6 +184,13 @@ export function PixelEditor({
   defaultValue,
   onValueChange,
   disabled,
+  // Pulled out of `props` rather than spread with it: these describe the
+  // control, and the control here is the artboard — the frame around it is a
+  // plain `div` a screen reader has no reason to stop on. `Field` hands them
+  // over directly, having no Ark part to wire this one through.
+  'aria-describedby': describedBy,
+  'aria-invalid': invalid,
+  'aria-errormessage': errorMessageId,
   canvasLabel = 'Sprite',
   paletteLabel = 'Color',
   clearLabel = 'Clear',
@@ -181,6 +198,8 @@ export function PixelEditor({
   fullscreenLabel = 'Fullscreen',
   transparentLabel = 'Transparent',
   colorLabels = PIXEL_COLOR_NAMES,
+  cellLabel = ({ row, column, color }) =>
+    `Row ${row}, column ${column}, ${color}`,
   className,
   style,
   ...props
@@ -347,8 +366,12 @@ export function PixelEditor({
           disabled={disabled}
           rules={rules}
           label={canvasLabel}
+          describedBy={describedBy}
+          invalid={invalid}
+          errorMessageId={errorMessageId}
           colorLabels={colorLabels}
           transparentLabel={transparentLabel}
+          cellLabel={cellLabel}
           className={slots.canvas()}
           cellClassName={slots.cell()}
           rulesClassName={slots.rules()}

@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { joke, user } from '@repo/db/schema';
+import { sprite, user } from '@repo/db/schema';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -70,28 +70,43 @@ export async function createUser(
   return row;
 }
 
+/** A legal drawing: a diagonal, so it is neither empty nor all one colour. */
+export const TEST_PIXELS =
+  '0-------' +
+  '-0------' +
+  '--0-----' +
+  '---0----' +
+  '----0---' +
+  '-----0--' +
+  '------0-' +
+  '-------0';
+
 /**
- * A joke, inserted directly so the test owns `likeCount` and `createdAt` — the
+ * A sprite, inserted directly so the test owns `likeCount` and `createdAt` — the
  * two columns the feed's keyset is built on, and neither of which the `create`
  * procedure lets a caller choose.
+ *
+ * The slug comes from the sequence rather than from the title: this bypasses the
+ * service that derives one, and the column is unique.
  */
-export async function createJokeRow(
-  values: Partial<typeof joke.$inferInsert> & { authorId: string },
+export async function createSpriteRow(
+  values: Partial<typeof sprite.$inferInsert> & { authorId: string },
 ) {
   sequence += 1;
 
   const [row] = await db
-    .insert(joke)
+    .insert(sprite)
     .values({
-      title: `Blague ${sequence}`,
-      content: `Contenu ${sequence}`,
-      category: 'autre',
+      title: `Sprite ${sequence}`,
+      slug: `sprite-${sequence}`,
+      pixels: TEST_PIXELS,
+      category: 'objects',
       ...values,
     })
     .returning();
 
   if (!row) {
-    throw new Error('The joke insert returned no row.');
+    throw new Error('The sprite insert returned no row.');
   }
 
   return row;

@@ -33,7 +33,7 @@ return createTRPCContext({ headers, session });
 
 In `@repo/api`, `publicProcedure` sees `ctx.session` as `Session | null`, while
 `protectedProcedure` rejects with `UNAUTHORIZED` and narrows it to non-null — both
-are defined in `packages/api/src/lib/trpc.ts`, and the joke router is where the
+are defined in `packages/api/src/lib/trpc.ts`, and the sprite router is where the
 narrowing pays off (`ctx.session.user.id` without a null check).
 
 That `getSession` runs on **every** tRPC request, which is why

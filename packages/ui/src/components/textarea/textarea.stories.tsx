@@ -9,7 +9,7 @@ const meta = {
   parameters: { layout: 'centered' },
   tags: ['autodocs'],
   args: {
-    placeholder: 'Racontez votre blague…',
+    placeholder: 'Décrivez votre sprite…',
     size: 'md',
     disabled: false,
     invalid: false,

@@ -42,6 +42,32 @@ was requested. `pingDb()` is one `select 1`, for the readiness probe — the
 driver itself is not exported, because a probe needs to know the database
 answers, not what is answering.
 
+## Writing
+
+**`db.transaction` is queued, one at a time per process.** SQLite admits a
+single writer, and the local driver is synchronous — so two overlapping
+transactions in one process do not merely wait for each other, they deadlock:
+the second blocks the thread on a lock the first can only release by resuming
+on that same thread. Measured, it waits out the full busy timeout and then
+fails with `SQLITE_BUSY` anyway, having frozen the server for the duration.
+
+`src/client.ts` therefore wraps the method on the instance, so the waiting
+happens in the event loop instead. Nothing is given up — the database was going
+to serialise these writes regardless. It is wrapped rather than offered as a
+helper beside `db` because a call site reaching for `db.transaction` directly
+would leave the queue with nothing to notice.
+
+The `timeout` in `connect()` is the other half, and only the other half: it is
+libsql's busy timeout, and it is there for a **second process** — `db:seed`
+against a running dev server, `db:studio`, a migration on boot. It is a client
+option and not `pragma busy_timeout` because the pragma would not survive:
+`transaction()` hands its connection to the transaction and the client opens a
+fresh one for everything else, so a pragma run at connect time would cover
+exactly one connection.
+
+`packages/api`'s `sprite.create` test races two publishes of the same title;
+remove either half and it fails.
+
 ## Local database
 
 Nothing to start. `pnpm db:migrate` creates the file if it is not there, and
@@ -90,8 +116,22 @@ standalone `dist/migrate.mjs`; see `apps/server/README.md`.
 
 That bookkeeping table lives beside the application's own, SQLite having no
 schemas to separate them — which is why anything that empties the database by
-reading `sqlite_master` has to exclude it by name. `packages/api`'s `resetDb()`
-is the one place that matters.
+reading `sqlite_master` has to decide what to do with it. `packages/api`'s
+`resetDb()` excludes it by name, so the migrations it just applied are not
+replayed on the next run; `@repo/e2e`'s global setup drops it with everything
+else, and migrates from nothing every time.
+
+**A committed migration is append-only.** `migrate()` applies every journal
+entry newer than the last one it recorded, so editing an existing `.sql` in
+place — or regenerating the whole folder rather than adding an `NNNN` on top —
+means a database that already ran the old file replays the new one and fails on
+a table that is already there. When the baseline really is rewritten, which is
+a thing to do only before anyone depends on it, every existing database has to
+go:
+
+```sh
+rm -f data/baxel.db && pnpm db:migrate && pnpm db:seed
+```
 
 `MIGRATIONS_FOLDER` defaults to `drizzle/` next to this source, which is right
 everywhere the workspace is consumed as source. It is wrong inside
@@ -102,7 +142,7 @@ sets it.
 ## Seeding
 
 ```sh
-pnpm db:seed       # demo accounts + demo jokes and their likes; safe to re-run
+pnpm db:seed       # demo accounts + demo sprites and their likes; safe to re-run
 ```
 
 The script itself lives in `@repo/seed`, not here: it creates its accounts
@@ -119,7 +159,7 @@ Then `pnpm db:generate && pnpm db:migrate`.
 overwritten by `pnpm auth:generate`. Change the config in `@repo/auth` instead of
 editing it.
 
-Three things SQLite does not give you, and what `src/schema/joke.ts` does instead:
+Three things SQLite does not give you, and what `src/schema/sprite.ts` does instead:
 
 ### Timestamps
 

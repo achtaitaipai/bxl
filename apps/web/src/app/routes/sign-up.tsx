@@ -33,10 +33,12 @@ function SignUp() {
 
   return (
     <SignUpForm
-      // /my-jokes only when nothing asked to come back somewhere: a new account
+      // /my-sprites only when nothing asked to come back somewhere: a new account
       // with no history is best greeted by its own empty page, but a visitor
       // interrupted mid-action gets the page — and the intent — they came from.
-      onSuccess={() => router.navigate({ to: search.redirect ?? '/my-jokes' })}
+      onSuccess={() =>
+        router.navigate({ to: search.redirect ?? '/my-sprites' })
+      }
       redirect={search.redirect}
     />
   );

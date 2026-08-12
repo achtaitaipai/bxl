@@ -5,10 +5,10 @@ import { Select } from '#components/select';
 
 const options = (
   <>
-    <option value="dad-joke">Blague de papa</option>
-    <option value="carambar">Carambar</option>
-    <option value="humour-noir">Humour noir</option>
-    <option value="jeu-de-mots">Jeu de mots</option>
+    <option value="travel-places">Voyages &amp; lieux</option>
+    <option value="people">Personnes</option>
+    <option value="animals-nature">Animaux &amp; nature</option>
+    <option value="tiles">Tuiles</option>
   </>
 );
 

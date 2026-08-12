@@ -42,11 +42,11 @@ export const auth = betterAuth({
   trustedOrigins: [env.CORS_ORIGIN],
   plugins: [
     anonymous({
-      // The default is "Anonymous", and `name` is user-visible — the joke
+      // The default is "Anonymous", and `name` is user-visible — the sprite
       // byline would print English into a French UI.
       generateName: () => 'Invité',
       // No `onLinkAccount` on purpose: when a guest later signs up (or in),
-      // the plugin deletes the anonymous user, and jokes/likes cascade away
+      // the plugin deletes the anonymous user, and sprites/likes cascade away
       // with it. Accepted — a guest's content is not meant to survive them.
     }),
   ],

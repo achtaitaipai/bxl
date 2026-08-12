@@ -4,21 +4,21 @@ import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
-  JOKE_CATEGORIES,
-  jokeCategoryInput,
-  jokeId,
-} from '@repo/contract/joke';
-import type { JokeCategory } from '@repo/contract/joke';
+  SPRITE_CATEGORIES,
+  spriteCategoryInput,
+  spriteId,
+} from '@repo/contract/sprite';
+import type { SpriteCategory } from '@repo/contract/sprite';
 import { z } from 'zod';
 
 import { useSession } from '#/features/auth/api/session';
 import {
-  jokeListQueryOptions,
-  useJokeListQuery,
-} from '#/features/joke/api/get-jokes';
-import { useToggleJokeLike } from '#/features/joke/api/like-joke';
-import { JokeList } from '#/features/joke/components/joke-list';
-import { CATEGORY_KEYS } from '#/features/joke/constants';
+  spriteListQueryOptions,
+  useSpriteListQuery,
+} from '#/features/sprite/api/get-sprites';
+import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
+import { SpriteList } from '#/features/sprite/components/sprite-list';
+import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { pageTitle } from '#/utils/document-title';
 
 // The filter lives in the URL, so it survives a reload and can be shared —
@@ -28,12 +28,12 @@ import { pageTitle } from '#/utils/document-title';
 // makes an unknown category fall back to "all" instead of throwing; the server
 // still rejects one outright, this only spares the round-trip.
 const searchInput = z.object({
-  category: jokeCategoryInput.optional().catch(undefined),
+  category: spriteCategoryInput.optional().catch(undefined),
   mine: z.boolean().optional().catch(undefined),
   // A like clicked while signed out, carried through `/sign-in?redirect=` and
   // pushed on return — see the effect in `Home`. Validated as an id so a
   // forged value falls away here rather than reaching the server.
-  like: jokeId.optional().catch(undefined),
+  like: spriteId.optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/')({
@@ -44,7 +44,7 @@ export const Route = createFileRoute('/')({
   loader: ({ context: { queryClient }, deps: { category, mine } }) => {
     if (mine) return;
 
-    void queryClient.prefetchInfiniteQuery(jokeListQueryOptions(category));
+    void queryClient.prefetchInfiniteQuery(spriteListQueryOptions(category));
   },
   head: () => ({ meta: pageTitle(t('home.title')) }),
   component: Home,
@@ -54,11 +54,11 @@ function Home() {
   const { category, mine, like } = Route.useSearch();
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
-  // The shell reads the session; `features/joke` is not allowed to.
+  // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
   const showingMine = Boolean(mine && session);
-  const query = useJokeListQuery(category, showingMine);
-  const toggle = useToggleJokeLike();
+  const query = useSpriteListQuery(category, showingMine);
+  const toggle = useToggleSpriteLike();
 
   // The like the visitor clicked before signing in, pushed now that they can.
   // Gated on `session`: right after sign-in the cache still holds the signed-out
@@ -79,7 +79,7 @@ function Home() {
     });
   }, [like, session, toggle, navigate]);
 
-  const jokes = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const sprites = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-10">
@@ -94,7 +94,7 @@ function Home() {
         </div>
         {session && (
           <Button size="sm" asChild>
-            <Link to="/jokes/new">{t('header.newJoke')}</Link>
+            <Link to="/sprites/new">{t('header.newSprite')}</Link>
           </Button>
         )}
       </div>
@@ -108,9 +108,9 @@ function Home() {
           active={!category && !showingMine}
         />
         {session && (
-          <FilterLink label={t('header.myJokes')} mine active={showingMine} />
+          <FilterLink label={t('header.mySprites')} mine active={showingMine} />
         )}
-        {JOKE_CATEGORIES.map((value) => (
+        {SPRITE_CATEGORIES.map((value) => (
           <FilterLink
             key={value}
             label={t(CATEGORY_KEYS[value])}
@@ -121,8 +121,8 @@ function Home() {
       </nav>
 
       <div className="mt-8">
-        <JokeList
-          jokes={jokes}
+        <SpriteList
+          sprites={sprites}
           isSignedIn={Boolean(session)}
           isPending={query.isPending}
           error={query.error}
@@ -143,7 +143,7 @@ function FilterLink({
   active,
 }: {
   label: string;
-  category?: JokeCategory;
+  category?: SpriteCategory;
   mine?: boolean;
   active: boolean;
 }) {

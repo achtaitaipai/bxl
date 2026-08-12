@@ -1,4 +1,9 @@
-import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
+import type {
+  AriaAttributes,
+  FocusEvent,
+  KeyboardEvent,
+  PointerEvent,
+} from 'react';
 import { useRef, useState } from 'react';
 
 import type { Sprite } from '#components/pixel-editor/palette';
@@ -78,9 +83,22 @@ export type PixelCanvasProps = {
   /** Whether the guide overlay is drawn over the cells. */
   rules?: boolean;
   label: string;
+  /**
+   * The grid is the control a surrounding field describes, so its hint and its
+   * error attach here rather than to the frame around it.
+   */
+  describedBy?: string;
+  invalid?: AriaAttributes['aria-invalid'];
+  errorMessageId?: string;
   /** Index-aligned with `PIXEL_PALETTE`; anything outside it is transparent. */
   colorLabels: readonly string[];
   transparentLabel: string;
+  /** Names one cell. Row and column are 1-based, as they are read aloud. */
+  cellLabel: (position: {
+    row: number;
+    column: number;
+    color: string;
+  }) => string;
   className?: string;
   cellClassName?: string;
   /** The overlay that carries the rules; a sibling of the cells, above them. */
@@ -95,8 +113,12 @@ export function PixelCanvas({
   disabled,
   rules = true,
   label,
+  describedBy,
+  invalid,
+  errorMessageId,
   colorLabels,
   transparentLabel,
+  cellLabel,
   className,
   cellClassName,
   rulesClassName,
@@ -219,6 +241,9 @@ export function PixelCanvas({
       ref={gridRef}
       role="grid"
       aria-label={label}
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
+      aria-errormessage={errorMessageId}
       aria-disabled={disabled || undefined}
       className={className}
       onPointerDown={handlePointerDown}
@@ -249,10 +274,14 @@ export function PixelCanvas({
                 tabIndex={position === focused ? 0 : -1}
                 // The colour is named, not numbered: `color 4` tells a screen
                 // reader user nothing they can act on, and the name is the one
-                // the palette announces for the same swatch.
-                aria-label={`Row ${row + 1}, column ${column + 1}, ${
-                  colorLabels[index] ?? transparentLabel
-                }`}
+                // the palette announces for the same swatch. The sentence
+                // around it comes from the caller, because sixty-four cells
+                // announced half in English is worse than none of them named.
+                aria-label={cellLabel({
+                  row: row + 1,
+                  column: column + 1,
+                  color: colorLabels[index] ?? transparentLabel,
+                })}
                 // A palette colour is a value, not a class — Tailwind has no way
                 // to generate the ten of them. A transparent pixel sets none,
                 // and the artboard's checkerboard shows through.

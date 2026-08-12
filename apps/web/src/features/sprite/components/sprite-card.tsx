@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import type { SpriteListItem } from '@repo/api';
+import { Badge, SpriteView } from '@repo/ui';
+import { useTranslations } from '@repo/i18n/react';
+
+import { CATEGORY_KEYS } from '#/features/sprite/constants';
+import { formatSpriteDate } from '#/features/sprite/format';
+import { LikeButton } from '#/features/sprite/components/like-button';
+
+type SpriteCardProps = {
+  sprite: SpriteListItem;
+  /** Drilled down to the like button — see the note on its own prop. */
+  isSignedIn: boolean;
+  /** Owner-only controls, rendered under the sprite when provided. */
+  actions?: ReactNode;
+};
+
+export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
+  const { t } = useTranslations();
+
+  return (
+    <article className="rounded-field border border-border p-5">
+      <header className="flex items-start gap-4">
+        {/* A thumbnail rather than the full width: eight pixels blown up to a
+            column is a blur, and the feed reads as a list of drawings this way. */}
+        <SpriteView
+          value={sprite.pixels}
+          label={sprite.title}
+          className="w-24 shrink-0"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-tight font-semibold">
+            {/* The title is the way in, and the address below is the same
+                destination written out — that is what a slug is for. */}
+            <Link
+              to="/$slug"
+              params={{ slug: sprite.slug }}
+              className="hover:underline"
+            >
+              {sprite.title}
+            </Link>
+          </h2>
+          <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+            {t('sprite.card.slug', { slug: sprite.slug })}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t('sprite.card.byline', {
+              author: sprite.author.name,
+              date: formatSpriteDate(sprite.createdAt),
+            })}
+          </p>
+        </div>
+        <Badge className="shrink-0">{t(CATEGORY_KEYS[sprite.category])}</Badge>
+      </header>
+
+      <footer className="mt-4 flex items-center gap-2">
+        <LikeButton
+          spriteId={sprite.id}
+          likeCount={sprite.likeCount}
+          likedByMe={sprite.likedByMe}
+          isSignedIn={isSignedIn}
+        />
+        {actions && (
+          <div className="ml-auto flex items-center gap-2">{actions}</div>
+        )}
+      </footer>
+    </article>
+  );
+}

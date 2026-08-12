@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d022188d-359b-4245-a9d8-9f64e0038cdf",
+  "id": "83d6d118-f12d-4b30-b4d5-163c60dd8bdf",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "account": {
@@ -410,8 +410,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "joke": {
-      "name": "joke",
+    "sprite": {
+      "name": "sprite",
       "columns": {
         "id": {
           "name": "id",
@@ -427,8 +427,15 @@
           "notNull": true,
           "autoincrement": false
         },
-        "content": {
-          "name": "content",
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pixels": {
+          "name": "pixels",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -474,15 +481,15 @@
         }
       },
       "indexes": {
-        "joke_author_id_idx": {
-          "name": "joke_author_id_idx",
+        "sprite_author_id_idx": {
+          "name": "sprite_author_id_idx",
           "columns": [
             "author_id"
           ],
           "isUnique": false
         },
-        "joke_like_count_created_at_id_idx": {
-          "name": "joke_like_count_created_at_id_idx",
+        "sprite_like_count_created_at_id_idx": {
+          "name": "sprite_like_count_created_at_id_idx",
           "columns": [
             "like_count",
             "created_at",
@@ -490,18 +497,25 @@
           ],
           "isUnique": false
         },
-        "joke_category_idx": {
-          "name": "joke_category_idx",
+        "sprite_category_idx": {
+          "name": "sprite_category_idx",
           "columns": [
             "category"
           ],
           "isUnique": false
+        },
+        "sprite_slug_unique": {
+          "name": "sprite_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {
-        "joke_author_id_user_id_fk": {
-          "name": "joke_author_id_user_id_fk",
-          "tableFrom": "joke",
+        "sprite_author_id_user_id_fk": {
+          "name": "sprite_author_id_user_id_fk",
+          "tableFrom": "sprite",
           "tableTo": "user",
           "columnsFrom": [
             "author_id"
@@ -516,17 +530,17 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "joke_category_check": {
-          "name": "joke_category_check",
-          "value": "\"category\" in ('dad-joke', 'carambar', 'humour-noir', 'jeu-de-mots', 'absurde', 'autre')"
+        "sprite_category_check": {
+          "name": "sprite_category_check",
+          "value": "\"category\" in ('travel-places', 'people', 'food-drink', 'animals-nature', 'objects', 'symbols', 'tiles')"
         }
       }
     },
-    "joke_like": {
-      "name": "joke_like",
+    "sprite_like": {
+      "name": "sprite_like",
       "columns": {
-        "joke_id": {
-          "name": "joke_id",
+        "sprite_id": {
+          "name": "sprite_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -549,8 +563,8 @@
         }
       },
       "indexes": {
-        "joke_like_user_id_idx": {
-          "name": "joke_like_user_id_idx",
+        "sprite_like_user_id_idx": {
+          "name": "sprite_like_user_id_idx",
           "columns": [
             "user_id"
           ],
@@ -558,12 +572,12 @@
         }
       },
       "foreignKeys": {
-        "joke_like_joke_id_joke_id_fk": {
-          "name": "joke_like_joke_id_joke_id_fk",
-          "tableFrom": "joke_like",
-          "tableTo": "joke",
+        "sprite_like_sprite_id_sprite_id_fk": {
+          "name": "sprite_like_sprite_id_sprite_id_fk",
+          "tableFrom": "sprite_like",
+          "tableTo": "sprite",
           "columnsFrom": [
-            "joke_id"
+            "sprite_id"
           ],
           "columnsTo": [
             "id"
@@ -571,9 +585,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "joke_like_user_id_user_id_fk": {
-          "name": "joke_like_user_id_user_id_fk",
-          "tableFrom": "joke_like",
+        "sprite_like_user_id_user_id_fk": {
+          "name": "sprite_like_user_id_user_id_fk",
+          "tableFrom": "sprite_like",
           "tableTo": "user",
           "columnsFrom": [
             "user_id"
@@ -586,12 +600,12 @@
         }
       },
       "compositePrimaryKeys": {
-        "joke_like_joke_id_user_id_pk": {
+        "sprite_like_sprite_id_user_id_pk": {
           "columns": [
-            "joke_id",
+            "sprite_id",
             "user_id"
           ],
-          "name": "joke_like_joke_id_user_id_pk"
+          "name": "sprite_like_sprite_id_user_id_pk"
         }
       },
       "uniqueConstraints": {},

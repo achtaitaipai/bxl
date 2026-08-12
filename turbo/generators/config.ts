@@ -158,10 +158,10 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       {
         type: 'input',
         name: 'key',
-        message: 'Dotted key (e.g. joke.form.title)',
+        message: 'Dotted key (e.g. sprite.form.title)',
         validate: (input: string) =>
           DOTTED_KEY.test(input.trim()) ||
-          'A dotted key, e.g. `joke.form.title`.',
+          'A dotted key, e.g. `sprite.form.title`.',
       },
       {
         type: 'input',
@@ -268,7 +268,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       {
         type: 'input',
         name: 'name',
-        message: 'Feature name, singular and kebab-case (e.g. joke)',
+        message: 'Feature name, singular and kebab-case (e.g. sprite)',
         validate: (input: string) =>
           KEBAB.test(input.trim()) || 'kebab-case, letters and digits only.',
       },

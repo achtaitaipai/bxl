@@ -16,9 +16,9 @@ import { getClientBucket } from '#/client-ip';
  * The largest body a tRPC call may carry, batch included.
  *
  * Nothing this app accepts comes close — the longest field in `@repo/contract`
- * is a joke — so the number is not a product limit but the point past which a
- * request stops being one: without it a single caller can make the process
- * buffer as much memory as they care to send.
+ * is a 120-character title — so the number is not a product limit but the point
+ * past which a request stops being one: without it a single caller can make the
+ * process buffer as much memory as they care to send.
  */
 const MAX_BODY_BYTES = 1024 * 1024;
 

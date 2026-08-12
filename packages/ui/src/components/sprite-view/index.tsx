@@ -1,0 +1,86 @@
+import type { ComponentProps } from 'react';
+
+import {
+  colorAt,
+  normalizeSprite,
+  PIXEL_COUNT,
+  PIXEL_GRID_SIZE,
+  type Sprite,
+} from '#components/pixel-editor/palette';
+import { cn } from '#lib/tv';
+
+export type SpriteViewProps = Omit<
+  ComponentProps<'svg'>,
+  'children' | 'viewBox'
+> & {
+  /** A 64-character sprite. Anything shorter, longer or stranger is coerced. */
+  value: Sprite;
+  /** The sprite's title. An empty one renders the drawing as decoration. */
+  label: string;
+  /**
+   * Draws the checkerboard behind the transparent pixels. Off by default: on a
+   * card, the surface underneath should show through.
+   */
+  checkerboard?: boolean;
+};
+
+/**
+ * The read-only half of `PixelEditor` — one drawing, no controls.
+ *
+ * An `<svg>` with one `<rect>` per *opaque* pixel, rather than a grid of 64
+ * elements: a feed renders twenty of these at once, the palette colours cannot
+ * be Tailwind classes, and sixty-four inline `style` objects per card is a lot
+ * of diffing for a picture that never changes. The viewBox also means the
+ * browser rasterises once at whatever size the parent gives it, instead of
+ * laying out cells that grow hairline seams at fractional sizes.
+ *
+ * No size prop, like the editor: the parent sets a width and the square follows.
+ */
+export function SpriteView({
+  value,
+  label,
+  checkerboard,
+  className,
+  ...props
+}: SpriteViewProps) {
+  const sprite = normalizeSprite(value);
+  const pixels = [];
+
+  for (let position = 0; position < PIXEL_COUNT; position += 1) {
+    const color = colorAt(sprite, position);
+
+    // A transparent pixel draws nothing, so it costs no node either.
+    if (!color) continue;
+
+    pixels.push(
+      <rect
+        key={position}
+        x={position % PIXEL_GRID_SIZE}
+        y={Math.floor(position / PIXEL_GRID_SIZE)}
+        width={1}
+        height={1}
+        fill={color}
+      />,
+    );
+  }
+
+  return (
+    <svg
+      viewBox={`0 0 ${PIXEL_GRID_SIZE} ${PIXEL_GRID_SIZE}`}
+      // Hard edges at any scale. Without it the browser antialiases each rect's
+      // border and an 8× upscale grows a seam between every pixel.
+      shapeRendering="crispEdges"
+      role={label ? 'img' : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
+      className={cn(
+        'block aspect-square w-full',
+        checkerboard && 'pixel-checkerboard',
+        className,
+      )}
+      {...props}
+    >
+      {pixels}
+    </svg>
+  );
+}

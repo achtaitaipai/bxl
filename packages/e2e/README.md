@@ -29,18 +29,25 @@ database `pnpm dev` uses, and it does not fight a `pnpm dev` already holding
 `strictPort`, so a busy port makes it quietly serve on the next one.
 
 `src/global-setup.ts` puts that database back to migrations-plus-seed, by
-shelling out to `db:migrate` and `db:seed` rather than reimplementing them, with
-a truncation of its own in between — the seed skips its work as soon as one joke
-exists, so without it the specs would run against whatever the previous run
-left. Before any of that, `assertTestDatabaseUrl()` requires a standalone `test`
-marker in the file name and verifies that the path it resolves to is not
-`DATABASE_URL`'s.
+shelling out to `db:migrate` and `db:seed` rather than reimplementing them,
+after dropping every table it finds — the seed skips its work as soon as one
+sprite exists, so without that the specs would run against whatever the
+previous run left. Before any of it, `assertTestDatabaseUrl()` requires a
+standalone `test` marker in the file name and verifies that the path it
+resolves to is not `DATABASE_URL`'s.
 
-**It empties the database; it must never delete the file.** Playwright starts
+**It drops the tables; it must never delete the file.** Playwright starts
 `webServer` _before_ global setup, so `apps/server` already has that file open.
 Unlinking it would leave the server reading the old inode — the previous run's
 rows — while the seed writes to a new file nobody is reading, and the specs
 would then pass or fail on the state of the run before them.
+
+**`__drizzle_migrations` goes with them**, unlike in the api tier, which keeps
+it. This database is the one persistent thing the suite has, and dropping
+drizzle's bookkeeping is what makes the schema come from the committed
+migrations on every run — including after a baseline that was regenerated
+rather than added to, which the migrator would otherwise replay against tables
+that already exist.
 
 ## Two constraints on new specs
 
@@ -61,6 +68,6 @@ enough, reach for the accessible attributes the components already set —
 
 1. Write it under `tests/`, named for the flow rather than the page.
 2. Take the state you find rather than the state you assume: `like.spec.ts`
-   reads `aria-pressed` before toggling, because which of the seeded jokes the
+   reads `aria-pressed` before toggling, because which of the seeded sprites the
    demo account already likes is the seed's business.
 3. Leave the database as you found it, so the next run starts where this one did.

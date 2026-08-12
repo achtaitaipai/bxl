@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     "./auth": "./src/auth.ts",
-    "./joke": "./src/joke.ts"
+    "./sprite": "./src/sprite.ts"
   },
   "imports": {
     "#*": [

@@ -1,7 +1,7 @@
 # Baxel
 
 A full-stack TypeScript starter: a typed API and a React SPA in a pnpm +
-Turborepo monorepo, with an end-to-end example feature (a joke feed) showing
+Turborepo monorepo, with an end-to-end example feature (a pixel-art sprite feed) showing
 where each kind of code belongs.
 
 ## Stack
@@ -26,13 +26,18 @@ under `data/`, created by the migration below.
 cp .env.example .env        # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 pnpm install
 pnpm db:migrate
-pnpm db:seed                # demo accounts, enough jokes to scroll, some likes
+pnpm db:seed                # demo accounts, enough sprites to scroll, some likes
 pnpm dev
 ```
 
 The web app runs on [http://localhost:3000](http://localhost:3000), the API on
 [http://localhost:3001](http://localhost:3001). Sign in with
 `demo@example.com` / `demo1234`.
+
+`pnpm db:migrate` failing on a table that already exists means the migration
+history moved under a database you already had — the baseline was regenerated
+rather than added to. Throw it away and rebuild: `rm -f data/baxel.db` and run
+the two commands above again. See `packages/db/README.md`.
 
 Any of those ports already taken? Change it in `.env` and nothing else: the
 URLs that point at them — `CORS_ORIGIN`, `PUBLIC_SERVER_URL`, `DATABASE_URL`,
@@ -42,7 +47,7 @@ compose reads the same ones. See `packages/env/README.md`.
 ## Working on two branches at once
 
 ```sh
-pnpm worktree feat/jokes    # -> ../baxel-feat-jokes, ready to pnpm dev
+pnpm worktree feat/sprites  # -> ../baxel-feat-sprites, ready to pnpm dev
 ```
 
 A worktree is a second checkout of the same repository, and the two things it
@@ -60,7 +65,7 @@ run. A migration on one branch cannot reach the other's data. `pnpm test:e2e`
 machine.
 
 ```sh
-git worktree remove ../baxel-feat-jokes
+git worktree remove ../baxel-feat-sprites
 ```
 
 ## Layout
@@ -77,7 +82,7 @@ packages/
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
   logger/     Pino logs + request correlation context
-  seed/       Demo accounts and demo jokes, run by pnpm db:seed
+  seed/       Demo accounts and demo sprites, run by pnpm db:seed
   ui/         Design system (Ark UI + tailwind-variants)
   eslint-config/, typescript-config/
 ```
@@ -128,9 +133,9 @@ pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
    `docker-compose.yml` (container + volume), the database file name in
    `packages/env/src/database-url.ts`, `appName` in
    `packages/auth/src/auth.ts`, `app.name` in `packages/i18n/src/locales/fr.ts`.
-2. Replace the example: the `joke` feature exists once per tier —
-   `packages/contract/src/joke.ts`, `packages/db/src/schema/joke.ts`,
-   `packages/api/src/features/joke/`, `apps/web/src/features/joke/`. Copy its
+2. Replace the example: the `sprite` feature exists once per tier —
+   `packages/contract/src/sprite.ts`, `packages/db/src/schema/sprite.ts`,
+   `packages/api/src/features/sprite/`, `apps/web/src/features/sprite/`. Copy its
    shape for your first real feature, then delete it (and the seed data in
    `packages/seed/src/data/`).
 3. Wire a real email provider in `packages/auth/src/email.ts` — the default

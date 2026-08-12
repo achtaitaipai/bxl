@@ -22,8 +22,8 @@ is the point of having a store.
 ```ts
 import { logger } from '@repo/logger';
 
-logger.info({ jokeId }, 'joke published');
-// {"level":30,"time":...,"requestId":"7f3c…","userId":"aVx…","jokeId":"…","msg":"joke published"}
+logger.info({ spriteId }, 'sprite published');
+// {"level":30,"time":...,"requestId":"7f3c…","userId":"aVx…","spriteId":"…","msg":"sprite published"}
 ```
 
 `level` is pino's numeric level on the wire — `10` trace through `60` fatal,

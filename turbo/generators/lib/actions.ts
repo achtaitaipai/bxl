@@ -100,7 +100,7 @@ function entryEnd(lines: string[], start: number): number {
 /**
  * Where the new key belongs: right after the last key sharing the longest
  * dotted prefix. `fr.ts` groups its keys by screen rather than sorting them, so
- * following the prefix is what keeps `joke.form.*` together without asking the
+ * following the prefix is what keeps `sprite.form.*` together without asking the
  * caller to name a section.
  */
 function insertionPoint(lines: string[], key: string, file: string): number {

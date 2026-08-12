@@ -42,6 +42,9 @@ export type { Sprite } from '#components/pixel-editor/palette';
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';
 
+export { SpriteView } from '#components/sprite-view';
+export type { SpriteViewProps } from '#components/sprite-view';
+
 export { Textarea, textareaVariants } from '#components/textarea';
 export type { TextareaProps } from '#components/textarea';
 

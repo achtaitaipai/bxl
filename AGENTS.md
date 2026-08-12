@@ -33,7 +33,7 @@ packages/
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
   logger/     Pino logger + the AsyncLocalStorage store that correlates it
-  seed/       Demo accounts and demo jokes, run by pnpm db:seed
+  seed/       Demo accounts and demo sprites, run by pnpm db:seed
   ui/         Design system (Ark UI + tailwind-variants)
   eslint-config/, typescript-config/
 ```
@@ -61,7 +61,7 @@ rather than importing it, and takes only `@repo/i18n` and `@repo/env`.
 - **`apps/web` mirrors that split** — `app/` shell, `features/<name>/{api,components}`,
   then a shared tier. See `apps/web/README.md` for the rules that go with it.
 - **Internal imports use the `#` alias**: `#/lib/trpc` in the apps,
-  `#features/joke/service` in the packages. Never relative. The alias is
+  `#features/sprite/service` in the packages. Never relative. The alias is
   declared in each package.json `imports` map, so every consumer — tsc, Vite,
   tsx, drizzle-kit, the Better Auth CLI — resolves it the same way.
 - **Packages ship TypeScript source — there is no build step.** Vite and tsx
@@ -152,6 +152,11 @@ seeds or empties anything, `assertTestDatabaseUrl()` requires a standalone
   assertion pins `@repo/i18n` wording into a server test.
 - **e2e selectors come from `t()`**, so a copy change breaks the spec at the
   same commit it breaks the page.
+
+**A committed migration is append-only** — `migrate()` replays any journal entry
+newer than the last it recorded, so editing one in place breaks every database
+that already ran it. `pnpm db:migrate` failing on a table that exists means
+exactly that: `rm -f data/baxel.db`, then migrate and seed again.
 
 `pnpm worktree <branch>` adds a sibling checkout at `../baxel-<branch>` and
 gives it the two things a worktree cannot inherit: a `.env` — copied from the

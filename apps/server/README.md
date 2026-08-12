@@ -82,7 +82,7 @@ it. Most of Hono's defaults are kept; three are not, and the reasons matter:
   here. Add it once every host under the domain is HTTPS.
 
 **Body size.** `/trpc/*` is capped at 1 MB. Nothing this app accepts comes close
-— the longest field in `@repo/contract` is a joke — so the number is not a
+— the longest field in `@repo/contract` is a 120-character title — so the number is not a
 product limit but the point past which a request stops being one: without it a
 single caller can make the process buffer as much memory as they care to send.
 

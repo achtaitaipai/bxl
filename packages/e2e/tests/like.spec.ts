@@ -7,7 +7,7 @@ const DEMO_EMAIL = 'demo@example.com';
 const DEMO_PASSWORD = 'demo1234';
 
 // The one sign-in of the run; the limit is ten a minute for the whole process.
-test('a signed-in reader can like and unlike a joke', async ({ page }) => {
+test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
   await page.getByLabel(t('auth.field.password')).fill(DEMO_PASSWORD);
@@ -29,7 +29,7 @@ test('a signed-in reader can like and unlike a joke', async ({ page }) => {
   await expect(like).toHaveAttribute('aria-pressed', String(!wasPressed));
   await expect(like).toHaveAttribute(
     'title',
-    wasPressed ? t('joke.like.add') : t('joke.like.remove'),
+    wasPressed ? t('sprite.like.add') : t('sprite.like.remove'),
   );
 
   // Back to where it started, so the next run finds the same fixture.
@@ -37,6 +37,6 @@ test('a signed-in reader can like and unlike a joke', async ({ page }) => {
   await expect(like).toHaveAttribute('aria-pressed', String(wasPressed));
   await expect(like).toHaveAttribute(
     'title',
-    wasPressed ? t('joke.like.remove') : t('joke.like.add'),
+    wasPressed ? t('sprite.like.remove') : t('sprite.like.add'),
   );
 });

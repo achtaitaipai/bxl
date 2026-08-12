@@ -1,5 +1,30 @@
-import type { TranslateFn } from '@repo/i18n';
+import type { TranslationKey, TranslateFn } from '@repo/i18n';
 import type { z } from 'zod';
+
+/**
+ * The wording for the rules zod has no issue code of its own for.
+ *
+ * A `.refine()` in `@repo/contract` marks itself with `params: { rule }` and
+ * stops there — the schemas carry constraints, never messages. The name it
+ * marks itself with is matched here, so an unnamed refinement still falls back
+ * to the generic sentence rather than showing a key.
+ */
+const RULE_KEYS = {
+  spriteDrawn: 'sprite.form.pixelsRequired',
+} as const satisfies Record<string, TranslationKey>;
+
+// The literal union rather than `TranslationKey`: `t()` reads a message's
+// `{{placeholders}}` off the key it is given, and the whole union has some — so
+// widening here would make every call below demand parameters.
+type RuleKey = (typeof RULE_KEYS)[keyof typeof RULE_KEYS];
+
+function ruleKey(issue: { params?: unknown }): RuleKey | undefined {
+  const rule = (issue.params as { rule?: unknown } | undefined)?.rule;
+
+  return typeof rule === 'string' && rule in RULE_KEYS
+    ? RULE_KEYS[rule as keyof typeof RULE_KEYS]
+    : undefined;
+}
 
 /**
  * Turns zod's issues into wording from `@repo/i18n`.
@@ -27,6 +52,11 @@ export function zodErrorMap(t: TranslateFn): z.core.$ZodErrorMap {
         return issue.format === 'email'
           ? t('common.invalidEmail')
           : t('common.invalid');
+      case 'custom': {
+        const key = ruleKey(issue);
+
+        return key ? t(key) : t('common.invalid');
+      }
       default:
         return t('common.invalid');
     }
@@ -42,7 +72,7 @@ export function zodErrorMap(t: TranslateFn): z.core.$ZodErrorMap {
  * object, and the issues are dispatched back to the fields they came from.
  *
  * ```ts
- * validators: { onSubmit: zodValidator(createJokeInput, t) }
+ * validators: { onSubmit: zodValidator(createSpriteInput, t) }
  * ```
  */
 export function zodValidator(schema: z.ZodType, t: TranslateFn) {

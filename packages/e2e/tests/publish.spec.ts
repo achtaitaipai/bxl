@@ -4,16 +4,16 @@ import { t } from '@repo/i18n';
 // One of the run's two sign-ups (like-replay.spec.ts has the other) — Better
 // Auth allows five a minute, per IP, and locally every client shares the same
 // bucket. The whole lifecycle rides on it rather than signing in again: the
-// joke it publishes is the only one this account owns, so editing and deleting
+// sprite it publishes is the only one this account owns, so editing and deleting
 // it needs no fixture of its own and leaves the database as it was found.
-test('a new account can sign up, publish, edit and delete a joke', async ({
+test('a new account can sign up, publish, edit and delete a sprite', async ({
   page,
 }) => {
   // Unique per run: the account outlives the test, and a second run must not
   // collide with the first on the email.
   const stamp = Date.now();
   const email = `e2e-${stamp}@example.test`;
-  const title = `Blague e2e ${stamp}`;
+  const title = `Sprite e2e ${stamp}`;
 
   await page.goto('/sign-up');
   // Substring matching, which is `getByLabel`'s default: Ark appends a required
@@ -23,10 +23,10 @@ test('a new account can sign up, publish, edit and delete a joke', async ({
   await page.getByLabel(t('auth.field.password')).fill('e2e-password');
   await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
 
-  // Sign-up lands on /my-jokes, and the header only grows its account menu once
+  // Sign-up lands on /my-sprites, and the header only grows its account menu once
   // there is a session. The trigger is named after the signed-in address, so
   // asserting on it says whose session it is and not merely that there is one.
-  await expect(page).toHaveURL(/\/my-jokes$/);
+  await expect(page).toHaveURL(/\/my-sprites$/);
   const account = page.getByRole('navigation').getByRole('button', {
     name: email,
   });
@@ -41,19 +41,30 @@ test('a new account can sign up, publish, edit and delete a joke', async ({
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.getByRole('link', { name: t('header.newJoke') }).click();
-  await expect(page).toHaveURL(/\/jokes\/new$/);
+  await page.getByRole('link', { name: t('header.newSprite') }).click();
+  await expect(page).toHaveURL(/\/sprites\/new$/);
 
-  await page.getByLabel(t('joke.form.title')).fill(title);
-  await page
-    .getByLabel(t('joke.form.content'))
-    .fill('Pourquoi écrire des tests e2e ? Parce que le reste ment.');
-  await page.getByRole('button', { name: t('newJoke.submit') }).click();
+  await page.getByLabel(t('sprite.form.title')).fill(title);
 
-  await expect(page).toHaveURL(/\/my-jokes$/);
+  // The drawing. `spritePixels` refuses an untouched canvas, so these two
+  // clicks are load-bearing: remove them and the submit below fails validation.
+  //
+  // Addressed by coordinates rather than by name — a cell's accessible name
+  // carries the colour it currently holds, so it changes under the click. And
+  // `getByLabel` does not reach it either: the canvas is a `div` with
+  // `role="grid"`, which is not a labelable control.
+  await page.getByRole('radio', { name: t('sprite.color.red') }).click();
+  const canvas = page.getByRole('grid', { name: t('sprite.form.canvas') });
+  const row = canvas.getByRole('row').nth(3);
+  await row.getByRole('gridcell').nth(2).click();
+  await row.getByRole('gridcell').nth(3).click();
+
+  await page.getByRole('button', { name: t('newSprite.submit') }).click();
+
+  await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-  // The card for the joke just published. The account is one run old, so it
+  // The card for the sprite just published. The account is one run old, so it
   // owns nothing else, but scoping says what the clicks are aimed at.
   const card = (name: string) =>
     page.getByRole('article').filter({ hasText: name });
@@ -61,29 +72,29 @@ test('a new account can sign up, publish, edit and delete a joke', async ({
   await card(title)
     .getByRole('link', { name: t('common.edit') })
     .click();
-  await expect(page).toHaveURL(/\/jokes\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
   const editedTitle = `${title} (corrigée)`;
-  await page.getByLabel(t('joke.form.title')).fill(editedTitle);
-  await page.getByRole('button', { name: t('editJoke.submit') }).click();
+  await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
+  await page.getByRole('button', { name: t('editSprite.submit') }).click();
 
-  await expect(page).toHaveURL(/\/my-jokes$/);
+  await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
 
   await card(editedTitle)
     .getByRole('link', { name: t('common.edit') })
     .click();
-  await expect(page).toHaveURL(/\/jokes\/[^/]+\/edit$/);
+  await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
   // Deleted from the edit page on purpose: there the control sits inside the
   // form, and arming it must not submit the form it is nested in. A button
-  // with no explicit type does, which saves the joke and navigates away — the
+  // with no explicit type does, which saves the sprite and navigates away — the
   // confirmation below would then never be there to click.
   await page.getByRole('button', { name: t('common.delete') }).click();
   await page
-    .getByRole('button', { name: t('joke.form.deleteConfirm') })
+    .getByRole('button', { name: t('sprite.form.deleteConfirm') })
     .click();
 
-  await expect(page).toHaveURL(/\/my-jokes$/);
+  await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeHidden();
 });

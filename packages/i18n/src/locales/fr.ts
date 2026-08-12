@@ -17,8 +17,8 @@ export const fr = {
   'app.documentTitle': '{{page}} · {{app}}',
 
   // Header
-  'header.myJokes': 'Mes blagues',
-  'header.newJoke': 'Ajouter une blague',
+  'header.mySprites': 'Mes sprites',
+  'header.newSprite': 'Dessiner un sprite',
   'header.signIn': 'Se connecter',
   'header.signUp': 'Créer un compte',
   'header.signOut': 'Se déconnecter',
@@ -75,62 +75,89 @@ export const fr = {
   'auth.error.invalidCredentials': 'Adresse e-mail ou mot de passe incorrect.',
   'auth.error.emailTaken': 'Un compte existe déjà avec cette adresse e-mail.',
 
-  // Joke categories — keyed by the `JOKE_CATEGORIES` enum values
-  'joke.category.dad-joke': 'Blague de papa',
-  'joke.category.carambar': 'Carambar',
-  'joke.category.humour-noir': 'Humour noir',
-  'joke.category.jeu-de-mots': 'Jeu de mots',
-  'joke.category.absurde': 'Absurde',
-  'joke.category.autre': 'Autre',
+  // Sprite categories — keyed by the `SPRITE_CATEGORIES` enum values
+  'sprite.category.travel-places': 'Voyages & lieux',
+  'sprite.category.people': 'Personnes',
+  'sprite.category.food-drink': 'Nourriture & boissons',
+  'sprite.category.animals-nature': 'Animaux & nature',
+  'sprite.category.objects': 'Objets',
+  'sprite.category.symbols': 'Symboles',
+  'sprite.category.tiles': 'Tuiles',
 
-  // Joke card and list
-  'joke.card.byline': 'par {{author}} · {{date}}',
-  'joke.list.error': 'Impossible de charger les blagues : {{message}}',
-  'joke.list.end': 'Vous avez tout lu. Bravo.',
-  'joke.list.moreError': 'Impossible de charger la suite : {{message}}',
+  // Sprite card and list
+  'sprite.card.byline': 'par {{author}} · {{date}}',
+  'sprite.card.slug': '/{{slug}}',
+  'sprite.list.error': 'Impossible de charger les sprites : {{message}}',
+  'sprite.list.end': 'Vous avez tout vu. Bravo.',
+  'sprite.list.moreError': 'Impossible de charger la suite : {{message}}',
 
-  // Joke form
-  'joke.form.title': 'Titre',
-  'joke.form.titlePlaceholder': 'Le pull pressé',
-  'joke.form.content': 'La blague',
-  'joke.form.contentHint': 'Chute comprise, sinon ça ne compte pas.',
-  'joke.form.contentPlaceholder':
-    'Comment appelle-t-on un pull qui a raté son train ?…',
-  'joke.form.category': 'Catégorie',
-  'joke.form.deleteConfirm': 'Confirmer la suppression',
-  'joke.form.deletePending': 'Suppression…',
-  'joke.like.add': "J'aime",
-  'joke.like.remove': "Je n'aime plus",
-  'joke.like.count': "{{count}} j'aime",
-  'joke.like.signIn': 'Connectez-vous pour aimer cette blague',
-  'joke.like.error': 'Vote impossible : {{message}}',
+  // Sprite form
+  'sprite.form.title': 'Titre',
+  'sprite.form.titlePlaceholder': 'Château fort',
+  'sprite.form.pixels': 'Le dessin',
+  'sprite.form.pixelsHint':
+    'Huit pixels sur huit. Choisissez une couleur, puis dessinez.',
+  // An untouched artboard, which the schema refuses. Zod has no vocabulary for
+  // that rule, so the wording is reached through the `rule` marker on it — see
+  // `zodErrorMap` in apps/web.
+  'sprite.form.pixelsRequired': 'Dessinez au moins un pixel.',
+  'sprite.form.canvas': 'Grille de dessin',
+  'sprite.form.palette': 'Couleur',
+  'sprite.form.clear': 'Effacer le dessin',
+  'sprite.form.grid': 'Repères',
+  'sprite.form.fullscreen': 'Plein écran',
+  'sprite.form.transparent': 'Transparent',
+  // One of the sixty-four cells of the artboard, as a screen reader reads it.
+  'sprite.form.cell': 'Ligne {{row}}, colonne {{column}}, {{color}}',
+  'sprite.form.category': 'Catégorie',
+  'sprite.form.deleteConfirm': 'Confirmer la suppression',
+  'sprite.form.deletePending': 'Suppression…',
+  'sprite.like.add': "J'aime",
+  'sprite.like.remove': "Je n'aime plus",
+  'sprite.like.count': "{{count}} j'aime",
+  'sprite.like.signIn': 'Connectez-vous pour aimer ce sprite',
+  'sprite.like.error': 'Vote impossible : {{message}}',
+
+  // The palette, index-aligned with `PIXEL_COLOR_NAMES` in @repo/ui: a swatch
+  // is a button with no text, so this is all a screen reader has to go on.
+  'sprite.color.black': 'Noir',
+  'sprite.color.white': 'Blanc',
+  'sprite.color.grey': 'Gris',
+  'sprite.color.blue': 'Bleu',
+  'sprite.color.red': 'Rouge',
+  'sprite.color.yellow': 'Jaune',
+  'sprite.color.orange': 'Orange',
+  'sprite.color.green': 'Vert',
+  'sprite.color.pink': 'Rose',
+  'sprite.color.brown': 'Marron',
 
   // Home — the public feed
-  'home.title': 'Toutes les blagues',
+  'home.title': 'Tous les sprites',
   'home.subtitle':
-    "Les plus aimées d'abord. Faites défiler, il y en a toujours une de plus.",
+    "Les plus aimés d'abord. Faites défiler, il y en a toujours un de plus.",
   'home.filterLabel': 'Filtrer par catégorie',
-  'home.filterAll': 'Toutes',
-  'home.empty': "Aucune blague dans cette catégorie pour l'instant.",
+  'home.filterAll': 'Tous',
+  'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
 
-  // My jokes
-  'myJokes.title': 'Mes blagues',
-  'myJokes.subtitle': 'Vous seul pouvez les modifier ou les supprimer.',
-  'myJokes.empty': "Vous n'avez encore rien publié. À vous de jouer.",
-  'myJokes.deleteError': 'Suppression impossible : {{message}}',
+  // My sprites
+  'mySprites.title': 'Mes sprites',
+  'mySprites.subtitle': 'Vous seul pouvez les modifier ou les supprimer.',
+  'mySprites.empty': "Vous n'avez encore rien dessiné. À vous de jouer.",
+  'mySprites.deleteError': 'Suppression impossible : {{message}}',
 
-  // New joke
-  'newJoke.title': 'Ajouter une blague',
-  'newJoke.subtitle': "Elle grimpera dans le classement à chaque j'aime.",
-  'newJoke.submit': 'Publier',
+  // New sprite
+  'newSprite.title': 'Dessiner un sprite',
+  'newSprite.subtitle': "Il grimpera dans le classement à chaque j'aime.",
+  'newSprite.submit': 'Publier',
 
-  // Edit joke
-  'editJoke.title': 'Modifier la blague',
-  'editJoke.submit': 'Enregistrer',
-  'editJoke.notFoundTitle': 'Blague introuvable',
-  'editJoke.notFound':
-    'Cette blague est introuvable, ou elle ne vous appartient pas.',
-  'editJoke.back': 'Retour à mes blagues',
+  // Edit sprite
+  'editSprite.title': 'Modifier le sprite',
+  'editSprite.slug': 'Adresse : /{{slug}}',
+  'editSprite.submit': 'Enregistrer',
+  'editSprite.notFoundTitle': 'Sprite introuvable',
+  'editSprite.notFound':
+    'Ce sprite est introuvable, ou il ne vous appartient pas.',
+  'editSprite.back': 'Retour à mes sprites',
 
   // Not found — an unknown URL, or a notFound() thrown by a route
   'notFound.title': 'Page introuvable',
@@ -144,8 +171,8 @@ export const fr = {
   'appError.retry': 'Réessayer',
 
   // Server-side errors, surfaced as-is by the client
-  'error.joke.notFound': 'Cette blague est introuvable.',
-  'error.joke.malformedCursor': 'Curseur de pagination invalide.',
+  'error.sprite.notFound': 'Ce sprite est introuvable.',
+  'error.sprite.malformedCursor': 'Curseur de pagination invalide.',
   'error.internal': 'Une erreur inattendue est survenue. Réessayez plus tard.',
   'error.rateLimited':
     'Trop de requêtes. Patientez un instant avant de réessayer.',
