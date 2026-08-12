@@ -7,7 +7,43 @@ import * as schema from '#schema/index';
 // makes the pragmas in `connect()` apply before any query can be issued.
 const client = await connect(env.DATABASE_URL);
 
-export const db = drizzle({ client, schema });
+const database = drizzle({ client, schema });
+
+/**
+ * The queue every transaction of this process passes through.
+ *
+ * SQLite admits one writer at a time, and the local driver is synchronous — so
+ * two overlapping transactions in one process are not slow, they deadlock: the
+ * second blocks the thread waiting for a lock the first can only release by
+ * resuming on that same thread. It waits out the whole busy timeout and fails
+ * anyway, having frozen the server for the duration.
+ *
+ * So they are queued rather than allowed to collide. Nothing is given up: the
+ * database was going to serialise them either way, and this only moves the
+ * waiting into the event loop — where the process can still answer a read —
+ * instead of onto a blocked thread. The busy timeout in `connect()` is then
+ * left for the contention it can actually help with, which is another process.
+ *
+ * Chained on the *settled* promise: a transaction that throws is still one that
+ * released the lock, and the next writer must not inherit its rejection.
+ */
+let writes: Promise<unknown> = Promise.resolve();
+
+// Bound before the assignment below replaces it, so this is the real one.
+const openTransaction = database.transaction.bind(database);
+
+// Wrapped on the instance rather than offered as a helper beside it: a call
+// site reaching for `db.transaction` directly would leave the queue silently,
+// and there would be nothing to notice.
+database.transaction = (callback, config) => {
+  const run = writes.then(() => openTransaction(callback, config));
+
+  writes = run.catch(() => undefined);
+
+  return run;
+};
+
+export const db = database;
 
 export type Db = typeof db;
 
