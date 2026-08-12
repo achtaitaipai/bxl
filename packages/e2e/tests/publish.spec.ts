@@ -69,6 +69,31 @@ test('a new account can sign up, publish, edit and delete a sprite', async ({
   const card = (name: string) =>
     page.getByRole('article').filter({ hasText: name });
 
+  // The detour through the public page: its « repartir de ce dessin » hands the
+  // drawing to the editor through the URL, and the session in hand is what lets
+  // this spec assert the artboard on the other side rather than the sign-in it
+  // would otherwise be sent to. The two red pixels above are what identifies
+  // the drawing as this one and not an empty canvas.
+  await card(title).getByRole('link', { name: title }).click();
+  await page.getByRole('link', { name: t('sprite.detail.duplicate') }).click();
+  await expect(page).toHaveURL(/\/sprites\/new\?sprite=/);
+
+  const copied = page.getByRole('grid', { name: t('sprite.form.canvas') });
+  await expect(
+    copied.getByRole('row').nth(3).getByRole('gridcell').nth(2),
+  ).toHaveAccessibleName(
+    t('sprite.form.cell', {
+      row: 4,
+      column: 3,
+      color: t('sprite.color.red'),
+    }),
+  );
+  // The title is not copied — the author names their own version.
+  await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue('');
+
+  await page.getByRole('link', { name: t('common.cancel') }).click();
+  await expect(page).toHaveURL(/\/my-sprites$/);
+
   await card(title)
     .getByRole('link', { name: t('common.edit') })
     .click();

@@ -45,6 +45,38 @@ test.describe('a sprite at its own address', () => {
     await expect(page.getByTitle(t('sprite.like.signIn'))).toBeVisible();
   });
 
+  test('hands its drawing to the editor, through sign-in if need be', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page
+      .getByRole('article')
+      .first()
+      .getByRole('link', { name: t('home.openSprite') })
+      .click();
+
+    // The drawing travels in the URL rather than as an id, so the editor opens
+    // on it without a second read — 64 characters of palette digits and
+    // transparency, which is the format `spritePixels` accepts.
+    const start = page.getByRole('link', {
+      name: t('sprite.detail.duplicate'),
+    });
+    await expect(start).toHaveAttribute(
+      'href',
+      /^\/sprites\/new\?sprite=[-0-9]{64}$/,
+    );
+    const address = (await start.getAttribute('href')) ?? '';
+
+    await start.click();
+
+    // Signed out, so the guard on `_authenticated` steps in — and what it hands
+    // sign-in has to be the whole address, drawing included, or the visitor
+    // comes back to an empty artboard.
+    await expect(page).toHaveURL(
+      `/sign-in?redirect=${encodeURIComponent(address)}`,
+    );
+  });
+
   test('is the app’s own 404 when nobody claimed the address', async ({
     page,
   }) => {

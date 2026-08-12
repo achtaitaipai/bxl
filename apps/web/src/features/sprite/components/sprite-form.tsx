@@ -34,7 +34,12 @@ type SpriteFormProps = {
   actions?: ReactNode;
 };
 
-const EMPTY_SPRITE: SpriteFormValues = {
+/**
+ * What the form starts on when nothing is handed to it. Exported because the
+ * new-sprite route builds on it: a drawing copied from another sprite is this,
+ * with its `pixels` replaced.
+ */
+export const EMPTY_SPRITE: SpriteFormValues = {
   title: '',
   // An untouched canvas, which `spritePixels` refuses — so the drawing is a
   // required field without the form having to say so twice.

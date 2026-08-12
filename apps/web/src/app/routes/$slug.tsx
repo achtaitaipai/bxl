@@ -1,5 +1,5 @@
 import { Link, createFileRoute, notFound } from '@tanstack/react-router';
-import { Badge, Button, SpriteView } from '@repo/ui';
+import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 
@@ -8,9 +8,7 @@ import {
   spriteBySlugQueryOptions,
   useSpriteBySlugQuery,
 } from '#/features/sprite/api/get-sprite-by-slug';
-import { LikeButton } from '#/features/sprite/components/like-button';
-import { CATEGORY_KEYS } from '#/features/sprite/constants';
-import { formatSpriteDate } from '#/features/sprite/format';
+import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { MessageScreen } from '#/app/components/message-screen';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
@@ -78,54 +76,15 @@ function SpritePage() {
     );
   }
 
-  if (!sprite.data) {
-    return (
-      <main className="mx-auto w-full max-w-2xl px-4 py-10">
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      </main>
-    );
-  }
-
-  const { title, pixels, category, author, createdAt } = sprite.data;
-
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      {/* The whole point of the page: the drawing at a size the feed's
-          thumbnail cannot give it. Checkerboarded, because at this scale the
-          transparent pixels are part of what there is to look at. */}
-      <SpriteView
-        value={pixels}
-        label={title}
-        checkerboard
-        className="mx-auto max-w-sm border border-border"
-      />
-
-      <div className="mt-8 flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-bold">{title}</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('sprite.card.byline', {
-              author: author.name,
-              date: formatSpriteDate(createdAt),
-            })}
-          </p>
-        </div>
-        <Badge className="shrink-0">{t(CATEGORY_KEYS[category])}</Badge>
-      </div>
-
-      <div className="mt-6 flex items-center gap-3">
-        <LikeButton
-          spriteId={sprite.data.id}
-          likeCount={sprite.data.likeCount}
-          likedByMe={sprite.data.likedByMe}
-          isSignedIn={Boolean(session)}
-        />
-        <Button variant="ghost" asChild className="ml-auto">
-          <Link to="/" search={{}}>
-            {t('common.backHome')}
-          </Link>
-        </Button>
-      </div>
+    // The gutters are the route's rather than the specimen's, so the message
+    // below sits exactly where the page it is waiting for will.
+    <main className="mx-auto w-full max-w-6xl px-6 py-8 md:px-12 md:py-12">
+      {sprite.data ? (
+        <SpriteSpecimen sprite={sprite.data} isSignedIn={Boolean(session)} />
+      ) : (
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      )}
     </main>
   );
 }
