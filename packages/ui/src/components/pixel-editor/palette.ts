@@ -91,6 +91,51 @@ export function colorAt(sprite: Sprite, position: number): string | null {
   return PIXEL_PALETTE[decodePixel(sprite[position])] ?? null;
 }
 
+/** One colour of the palette, and how much of a sprite it accounts for. */
+export type ColorUsage = {
+  /** Its index in `PIXEL_PALETTE`, which is also the character that encodes it. */
+  index: number;
+  color: (typeof PIXEL_PALETTE)[number];
+  name: (typeof PIXEL_COLOR_NAMES)[number];
+  /** Between 1 and `PIXEL_COUNT` — a colour that paints nothing is left out. */
+  count: number;
+};
+
+/**
+ * The colours a sprite is made of, most used first.
+ *
+ * Here rather than in the app that shows it, for the reason at the top of this
+ * file: counting the colours means decoding the format, and this is the module
+ * that owns the encoding. Transparency is not one of the entries — it is what
+ * the 64 pixels have left over, and a caller that wants to show it can subtract
+ * the counts from `PIXEL_COUNT`.
+ *
+ * Ties keep palette order: `Array.prototype.sort` is stable, and the entries go
+ * in index by index.
+ */
+export function colorUsage(sprite: Sprite): ColorUsage[] {
+  const counts = new Array<number>(PIXEL_PALETTE.length).fill(0);
+
+  for (let position = 0; position < PIXEL_COUNT; position += 1) {
+    const index = decodePixel(sprite[position]);
+    // Transparent, and — through `decodePixel` — anything the alphabet does not
+    // cover, which is the same -1.
+    if (index === TRANSPARENT_INDEX) continue;
+
+    counts[index] = (counts[index] ?? 0) + 1;
+  }
+
+  return PIXEL_PALETTE.map((color, index) => ({
+    index,
+    color,
+    // Index-aligned by construction — see the note on `PIXEL_COLOR_NAMES`.
+    name: PIXEL_COLOR_NAMES[index] as (typeof PIXEL_COLOR_NAMES)[number],
+    count: counts[index] ?? 0,
+  }))
+    .filter((usage) => usage.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
 /**
  * Coerces anything into a renderable sprite: pads, truncates, and turns every
  * character outside the alphabet transparent. Applied to the incoming value, so

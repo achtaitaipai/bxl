@@ -28,6 +28,7 @@ export type { PixelEditorProps } from '#components/pixel-editor';
 // The sprite format, for the consumers that only ever *render* one.
 export {
   colorAt,
+  colorUsage,
   createEmptySprite,
   normalizeSprite,
   PIXEL_COLOR_NAMES,
@@ -37,7 +38,7 @@ export {
   TRANSPARENT_CHAR,
   TRANSPARENT_INDEX,
 } from '#components/pixel-editor/palette';
-export type { Sprite } from '#components/pixel-editor/palette';
+export type { ColorUsage, Sprite } from '#components/pixel-editor/palette';
 
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';
