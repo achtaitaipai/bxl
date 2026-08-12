@@ -21,18 +21,24 @@ export function AppHeader() {
   const signOut = useSignOut({ onSuccess: () => navigate({ to: '/' }) });
 
   return (
-    <header className="bg-surface">
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-12 px-4 sm:px-8">
+    // Pinned: the gallery scrolls a full screen at a time, and a header that
+    // scrolls away with the first sprite takes the way out with it.
+    <header className="sticky top-0 z-30 h-[var(--app-header)] border-b border-foreground bg-background">
+      {/* Full width rather than centred on a measure: the page under it is
+          edge-to-edge, and the two bars have to start on the same line. */}
+      <div className="grid h-full w-full grid-cols-12 px-4 sm:px-8">
         <Link
           to="/"
           search={{}}
-          className="col-span-5 flex min-h-14 items-center gap-2 font-display text-lg font-bold tracking-[-0.03em] uppercase sm:col-span-4 sm:text-xl"
+          // `font-display` has one weight and is set in capitals — see the note
+          // on the token. Its own tracking is tight enough.
+          className="col-span-5 flex h-full items-center gap-2 font-display text-xl tracking-[0.02em] uppercase sm:col-span-4 sm:text-2xl"
         >
           <span aria-hidden className="h-5 w-1.5 shrink-0 bg-accent" />
           {t('app.name')}
         </Link>
 
-        <nav className="col-span-7 flex min-h-14 items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
+        <nav className="col-span-7 flex h-full items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
           {session.isPending ? null : session.data ? (
             <>
               <Menu

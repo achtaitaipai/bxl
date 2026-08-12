@@ -1,5 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { Button } from '@repo/ui';
+import { Button, type ButtonProps } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
@@ -14,6 +14,14 @@ type LikeButtonProps = {
    * `features/auth` itself — see the dependency rules in the app README.
    */
   isSignedIn: boolean;
+  /**
+   * Spells the count out — « 39 j'aime » rather than a heart and a number.
+   * For the gallery, where the control is one of two on a whole screen and has
+   * the room; the feed's rows keep the compact face.
+   */
+  labelled?: boolean;
+  variant?: ButtonProps['variant'];
+  size?: ButtonProps['size'];
 };
 
 /**
@@ -27,6 +35,9 @@ export function LikeButton({
   likeCount,
   likedByMe,
   isSignedIn,
+  labelled,
+  variant = 'ghost',
+  size = 'sm',
 }: LikeButtonProps) {
   const { t } = useTranslations();
   // Where to return after signing in — the same contract `_authenticated`
@@ -52,13 +63,13 @@ export function LikeButton({
   const face = (
     <>
       <Heart filled={isSignedIn && likedByMe} />
-      <span aria-hidden>{likeCount}</span>
+      <span aria-hidden>{labelled ? label : likeCount}</span>
     </>
   );
 
   if (!isSignedIn) {
     return (
-      <Button variant="ghost" size="sm" asChild>
+      <Button variant={variant} size={size} asChild>
         <Link
           to="/sign-in"
           search={{ redirect: href }}
@@ -74,8 +85,8 @@ export function LikeButton({
   return (
     <div className="flex items-center gap-2">
       <Button
-        variant="ghost"
-        size="sm"
+        variant={variant}
+        size={size}
         // Pressed, not checked: this is a toggle, not a form control.
         aria-pressed={likedByMe}
         aria-label={label}
@@ -84,7 +95,9 @@ export function LikeButton({
         // showing, so a second click would only race it.
         disabled={toggle.isPending}
         onClick={() => toggle.mutate({ id: spriteId, liked: !likedByMe })}
-        className={likedByMe ? 'text-destructive' : undefined}
+        // The accent marks what the reader has acted on; `destructive` is kept
+        // for the failure below.
+        className={likedByMe ? 'text-accent' : undefined}
       >
         {face}
       </Button>

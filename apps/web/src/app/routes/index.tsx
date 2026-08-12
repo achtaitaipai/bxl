@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { Button } from '@repo/ui';
+import { Button, Select } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
@@ -17,7 +17,7 @@ import {
   useSpriteListQuery,
 } from '#/features/sprite/api/get-sprites';
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
-import { SpriteList } from '#/features/sprite/components/sprite-list';
+import { SpriteGallery } from '#/features/sprite/components/sprite-gallery';
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { pageTitle } from '#/utils/document-title';
 
@@ -82,84 +82,78 @@ function Home() {
   const sprites = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display text-h1 font-bold tracking-[-0.02em]">
-            {t('home.title')}
-          </h1>
-          <p className="mt-1 text-body text-muted-foreground">
-            {t('home.subtitle')}
-          </p>
+    <main className="w-full">
+      {/* The page's own heading. Nothing shows it — every screen is one sprite,
+          and its title is the display line — but the document still needs to
+          say what it is. */}
+      <h1 className="sr-only">{t('home.title')}</h1>
+
+      {/* The filter bar the feed used to carry above the cards has nowhere to
+          sit once a sprite takes the whole screen, so it becomes a strip of
+          utilities pinned under the header — one line, everything it had. */}
+      <div className="sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center gap-3 border-b border-border bg-background px-4 sm:px-8">
+        <div className="flex items-center gap-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+          <span aria-hidden className="hidden sm:inline">
+            {t('home.filterLabel')}
+          </span>
+          <Select
+            // Named here rather than by the label beside it, which is hidden on
+            // a narrow screen — the control keeps its name at every width.
+            aria-label={t('home.filterLabel')}
+            size="sm"
+            value={showingMine ? MINE_VALUE : (category ?? '')}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+
+              void navigate({
+                // An absent key clears the filter, rather than encoding
+                // `category=`; picking one drops `mine`, and the other way round.
+                search:
+                  value === MINE_VALUE
+                    ? { mine: true }
+                    : value
+                      ? { category: value as SpriteCategory }
+                      : {},
+              });
+            }}
+            className="w-auto min-w-40 font-sans tracking-normal normal-case"
+          >
+            <option value="">{t('home.filterAll')}</option>
+            {session && (
+              <option value={MINE_VALUE}>{t('header.mySprites')}</option>
+            )}
+            {SPRITE_CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {t(CATEGORY_KEYS[value])}
+              </option>
+            ))}
+          </Select>
         </div>
+
         {session && (
-          <Button size="sm" asChild>
+          <Button size="sm" className="ml-auto" asChild>
             <Link to="/sprites/new">{t('header.newSprite')}</Link>
           </Button>
         )}
       </div>
 
-      <nav
-        aria-label={t('home.filterLabel')}
-        className="mt-6 flex flex-wrap gap-2"
-      >
-        <FilterLink
-          label={t('home.filterAll')}
-          active={!category && !showingMine}
-        />
-        {session && (
-          <FilterLink label={t('header.mySprites')} mine active={showingMine} />
-        )}
-        {SPRITE_CATEGORIES.map((value) => (
-          <FilterLink
-            key={value}
-            label={t(CATEGORY_KEYS[value])}
-            category={value}
-            active={category === value}
-          />
-        ))}
-      </nav>
-
-      <div className="mt-8">
-        <SpriteList
-          sprites={sprites}
-          isSignedIn={Boolean(session)}
-          isPending={query.isPending}
-          error={query.error}
-          emptyMessage={t('home.empty')}
-          hasNextPage={query.hasNextPage}
-          isFetchingNextPage={query.isFetchingNextPage}
-          fetchNextPage={query.fetchNextPage}
-        />
-      </div>
+      <SpriteGallery
+        sprites={sprites}
+        isSignedIn={Boolean(session)}
+        isPending={query.isPending}
+        error={query.error}
+        emptyMessage={t('home.empty')}
+        hasNextPage={query.hasNextPage}
+        isFetchingNextPage={query.isFetchingNextPage}
+        fetchNextPage={query.fetchNextPage}
+      />
     </main>
   );
 }
 
-function FilterLink({
-  label,
-  category,
-  mine,
-  active,
-}: {
-  label: string;
-  category?: SpriteCategory;
-  mine?: boolean;
-  active: boolean;
-}) {
-  return (
-    <Link
-      to="/"
-      // An absent key clears the filter, rather than encoding `category=`.
-      search={category ? { category } : mine ? { mine: true } : {}}
-      aria-current={active ? 'page' : undefined}
-      className={
-        active
-          ? 'bg-foreground px-3 py-1 text-label font-medium tracking-[0.02em] text-primary-foreground'
-          : 'border border-border bg-surface px-3 py-1 text-label font-medium tracking-[0.02em] text-muted-foreground hover:bg-muted'
-      }
-    >
-      {label}
-    </Link>
-  );
-}
+/**
+ * The one option of the filter that is not a category. A sentinel rather than
+ * an empty-ish value, because « mes sprites » and « tous » are both the absence
+ * of a category and have to be told apart.
+ */
+const MINE_VALUE = 'mine';

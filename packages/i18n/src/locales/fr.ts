@@ -133,11 +133,16 @@ export const fr = {
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
-  'home.subtitle':
-    "Les plus aimés d'abord. Faites défiler, il y en a toujours un de plus.",
-  'home.filterLabel': 'Filtrer par catégorie',
+  // Not « par catégorie » — the same control also holds « mes sprites », which
+  // is not one.
+  'home.filterLabel': 'Filtrer les sprites',
   'home.filterAll': 'Tous',
   'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
+  'home.eyebrow': 'Sprite {{index}} — {{category}}',
+  'home.counter': '{{index}} / {{total}}',
+  'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",
+  'home.openSprite': 'Voir la fiche',
+  'home.indexLabel': 'Index des sprites',
 
   // My sprites
   'mySprites.title': 'Mes sprites',

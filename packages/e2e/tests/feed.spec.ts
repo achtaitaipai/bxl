@@ -7,10 +7,12 @@ test.describe('the public feed', () => {
   test('renders the seeded sprites signed out', async ({ page }) => {
     await page.goto('/');
 
+    // The gallery gives every screen to one sprite, so the page's own heading
+    // is there for the document rather than for the eye.
     await expect(
       page.getByRole('heading', { level: 1, name: t('home.title') }),
-    ).toBeVisible();
-    // A sprite card is an <article> with the title as its heading.
+    ).toBeAttached();
+    // A sprite is an <article> with the title as its heading.
     const card = page.getByRole('article').first();
     await expect(card).toBeVisible();
     // …and the drawing itself, which `SpriteView` renders as an <svg role="img">
@@ -22,14 +24,15 @@ test.describe('the public feed', () => {
   test('filters by category through the URL', async ({ page }) => {
     await page.goto('/');
 
-    const tiles = page.getByRole('link', {
-      name: t('sprite.category.tiles'),
-      exact: true,
-    });
-    await tiles.click();
+    // One control for the whole filter, pinned under the header: a chip bar has
+    // nowhere to live once a sprite takes the screen.
+    const filter = page.getByLabel(t('home.filterLabel'));
+    await filter.selectOption({ label: t('sprite.category.tiles') });
 
     await expect(page).toHaveURL(/[?&]category=tiles/);
-    await expect(tiles).toHaveAttribute('aria-current', 'page');
+    // Chosen, and still chosen after the navigation it caused: the value is
+    // read back from the URL rather than kept beside it.
+    await expect(filter).toHaveValue('tiles');
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 

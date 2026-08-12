@@ -19,3 +19,36 @@ body {
   font-size: var(--text-body);
   line-height: var(--text-body--line-height);
 }
+
+/*
+ * The height of the sticky chrome: the header, plus the toolbar the home adds
+ * under it. A page sizing itself to "the viewport minus what is pinned over it"
+ * needs the number, and so does the scroll padding below.
+ */
+:root {
+  --app-header: 3.5rem;
+  --app-toolbar: 0rem;
+  --app-chrome: calc(var(--app-header) + var(--app-toolbar));
+}
+
+/*
+ * The gallery scrolls the document — one sprite per screen, snapped.
+ *
+ * The property has to sit on the scroller, which is the document itself, so it
+ * is switched on by the attribute `SpriteGallery` sets on <html> while it is
+ * mounted rather than declared once for every page. `scroll-padding-top` is
+ * what keeps a snapped section from landing under the sticky chrome.
+ */
+html[data-gallery] {
+  /* The home pins a toolbar of its own under the header. */
+  --app-toolbar: 2.75rem;
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: var(--app-chrome);
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-gallery] {
+    scroll-behavior: auto;
+  }
+}

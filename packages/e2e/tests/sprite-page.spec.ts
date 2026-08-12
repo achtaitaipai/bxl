@@ -5,17 +5,21 @@ import { t } from '@repo/i18n';
 // which is the point of the page as much as it is a convenience: a slug is what
 // an author hands around, and whoever follows it has no session.
 test.describe('a sprite at its own address', () => {
-  test('is reached by following a card from the feed', async ({ page }) => {
+  test('is reached by following a sprite from the feed', async ({ page }) => {
     await page.goto('/');
 
-    const card = page.getByRole('article').first();
-    const title = await card.getByRole('heading', { level: 2 }).innerText();
-    // The card prints the address it links to; the two have to be the same one.
-    const slug = (await card.getByText(/^\//).innerText()).replace(/^\//, '');
+    const work = page.getByRole('article').first();
+    const title = await work.getByRole('heading', { level: 2 }).innerText();
 
-    await card.getByRole('link', { name: title }).click();
+    // The gallery shows the drawing, not the address, so the address is read
+    // off the cartel's own link — and asserted as itself rather than as the
+    // shape of a slug, which any page of the app would satisfy.
+    const link = work.getByRole('link', { name: t('home.openSprite') });
+    const address = (await link.getAttribute('href')) ?? '';
 
-    await expect(page).toHaveURL(`/${slug}`);
+    await link.click();
+
+    await expect(page).toHaveURL(address);
     await expect(
       page.getByRole('heading', { level: 1, name: title }),
     ).toBeVisible();
@@ -25,14 +29,17 @@ test.describe('a sprite at its own address', () => {
 
   test('opens straight from a typed address', async ({ page }) => {
     await page.goto('/');
+    await page
+      .getByRole('article')
+      .first()
+      .getByRole('link', { name: t('home.openSprite') })
+      .click();
 
-    const slug = (
-      await page.getByRole('article').first().getByText(/^\//).innerText()
-    ).replace(/^\//, '');
+    const address = new URL(page.url()).pathname;
 
     // A fresh load rather than a client-side navigation: a shared link arrives
     // with no router state behind it, and the loader is what has to answer.
-    await page.goto(`/${slug}`);
+    await page.goto(address);
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTitle(t('sprite.like.signIn'))).toBeVisible();

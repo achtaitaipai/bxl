@@ -102,6 +102,16 @@ way to write a path.
 `beforeLoad`, `loader`, `head`, and navigation. Data fetching goes in
 `features/<name>/api/`, rendering in `features/<name>/components/`.
 
+**The home scrolls the document, one sprite per screen.** `SpriteGallery`
+gives each sprite a section as tall as the viewport minus the pinned chrome,
+and the snapping that goes with it is a property of the scroller — which is the
+document, not a box inside the page. So the component switches it on with a
+`data-gallery` attribute on `<html>` while it is mounted, and the rules live in
+`src/styles.css` alongside `--app-header` / `--app-toolbar`, the two heights
+everything else measures against. Keeping the viewport as the scroller is what
+lets `useInfiniteScroll` observe the sentinel the same way it does on
+`/my-sprites`, which still renders the compact `SpriteList`.
+
 **The tRPC proxy is a module singleton, not a hook.** `#/lib/trpc` exports
 `trpc` — built with `createTRPCOptionsProxy`, tRPC's documented setup for an SPA
 with a single client — rather than a `useTRPC()` behind a `TRPCProvider`. There
