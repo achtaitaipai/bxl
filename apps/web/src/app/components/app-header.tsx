@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Button,
@@ -8,6 +9,8 @@ import {
   MenuPortal,
   MenuPositioner,
   MenuTrigger,
+  PIXEL_COLOR_NAMES,
+  PIXEL_PALETTE,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
@@ -21,7 +24,36 @@ import { useSignOut } from '#/features/auth/api/sign-out';
 const MENU_ITEM_CLASS =
   'flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground';
 
+/*
+ * The mark beside the wordmark is a pixel, drawn in one of the colours a sprite
+ * is drawn with — the palette is what the app is about, so the header picks
+ * from it rather than from the accent.
+ *
+ * The three neutrals are out: the page is a cool concrete and its ink is nearly
+ * black, so black, white and grey read as part of the chrome rather than as a
+ * colour. Excluded by name rather than by index, so reordering the palette in
+ * @repo/ui cannot silently let one back in.
+ */
+const NEUTRALS: ReadonlySet<string> = new Set(['Black', 'White', 'Grey']);
+const MARK_COLORS = PIXEL_PALETTE.filter(
+  (_, index) => !NEUTRALS.has(PIXEL_COLOR_NAMES[index] ?? ''),
+);
+
+/** Any mark colour but the one showing, so a click always visibly lands. */
+function pickMarkColor(current?: string): string {
+  const choices = MARK_COLORS.filter((color) => color !== current);
+  // The `??` is for the type-checker alone: `choices` is never empty, since
+  // `current` removes at most one of the seven.
+  return (
+    choices[Math.floor(Math.random() * choices.length)] ?? PIXEL_PALETTE[4]
+  );
+}
+
 export function AppHeader() {
+  // Drawn in the initialiser rather than on every render: a colour that changed
+  // under a menu opening would read as a glitch. It holds until the tab is
+  // reloaded, or until someone clicks it.
+  const [markColor, setMarkColor] = useState(() => pickMarkColor());
   const navigate = useNavigate();
   const { t } = useTranslations();
   const session = useSession();
@@ -40,16 +72,26 @@ export function AppHeader() {
       {/* Full width rather than centred on a measure: the page under it is
           edge-to-edge, and the two bars have to start on the same line. */}
       <div className="grid h-full w-full grid-cols-12 px-4 sm:px-8">
-        <Link
-          to="/"
-          search={{}}
-          // `font-display` has one weight and is set in capitals — see the note
-          // on the token. Its own tracking is tight enough.
-          className="col-span-5 flex h-full items-center gap-2 font-display text-xl tracking-[0.02em] uppercase sm:col-span-4 sm:text-2xl"
-        >
-          <span aria-hidden className="h-5 w-1.5 shrink-0 bg-accent" />
-          {t('app.name')}
-        </Link>
+        {/* The mark is a button, so it sits beside the wordmark rather than
+            inside it: nested in the link, a click on it would navigate home. */}
+        <div className="col-span-5 flex h-full items-center gap-2 sm:col-span-4">
+          <button
+            type="button"
+            aria-label={t('header.markColor')}
+            onClick={() => setMarkColor(pickMarkColor)}
+            className="size-4 shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:size-5"
+            style={{ backgroundColor: markColor }}
+          />
+          <Link
+            to="/"
+            search={{}}
+            // `font-display` has one weight and is set in capitals — see the
+            // note on the token. Its own tracking is tight enough.
+            className="flex h-full items-center font-display text-xl tracking-[0.02em] uppercase sm:text-2xl"
+          >
+            {t('app.name')}
+          </Link>
+        </div>
 
         <nav className="col-span-7 flex h-full items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
           {session.isPending ? null : account ? (

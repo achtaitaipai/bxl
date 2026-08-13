@@ -22,6 +22,7 @@ export const fr = {
   'header.signIn': 'Se connecter',
   'header.signUp': 'Créer un compte',
   'header.signOut': 'Se déconnecter',
+  'header.markColor': 'Changer la couleur du carré',
 
   // Shared wording, reused across screens
   'common.loading': 'Chargement…',
