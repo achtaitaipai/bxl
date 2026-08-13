@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 
-// One of the run's two sign-ups (like-replay.spec.ts has the other) — Better
-// Auth allows five a minute, per IP, and locally every client shares the same
-// bucket. The whole lifecycle rides on it rather than signing in again: the
+// The whole lifecycle rides on one sign-up rather than signing in again: the
 // sprite it publishes is the only one this account owns, so editing and deleting
 // it needs no fixture of its own and leaves the database as it was found.
 test('a new account can sign up, publish, edit and delete a sprite', async ({

@@ -2,12 +2,13 @@
 
 Playwright smoke tests: the flows that must never break.
 
-Five specs, deliberately. This is not the place to cover a feature's edge cases
-— that is what `packages/api`'s suite is for, where a case costs milliseconds
-instead of a browser. What lives here is the handful of paths that span every
-tier at once, and whose breakage no unit test would catch: the feed renders,
-validation and sign-in errors surface, an account can sign up and publish, and a
-like round-trips.
+A handful of specs, deliberately. This is not the place to cover a feature's
+edge cases — that is what `packages/api`'s suite is for, where a case costs
+milliseconds instead of a browser. What lives here is the paths that span every
+tier at once, and whose breakage no unit test would catch: the feed renders, a
+sprite has its own address, validation and sign-in errors surface, an account can
+sign up and publish, a like round-trips and replays after signing in, and a guest
+keeps what they drew when they open an account.
 
 ```sh
 pnpm --filter @repo/e2e exec playwright install chromium   # once
@@ -52,10 +53,26 @@ that already exist.
 ## Two constraints on new specs
 
 **The rate limiter is a per-run budget, not a per-test one.** Better Auth allows
-five sign-ups and ten sign-ins a minute, per IP — and locally every client is
-the same loopback address, so they all share one bucket. The suite spends exactly one of each,
-which is also why `workers: 1`. A spec that signs up needs a unique email, and a
-fourth one that signs up is a spec too many.
+five sign-ups, five anonymous sign-ins and ten email sign-ins a minute, per IP —
+and locally every client is the same loopback address, so they all share one
+bucket. The whole suite runs in seconds, well inside one window, so what it
+spends is what the limiter sees at once:
+
+| Endpoint             | Allowed | Spent | By                                        |
+| -------------------- | ------: | ----: | ----------------------------------------- |
+| `/sign-up/email`     |       5 |     3 | `publish`, `like-replay`, `guest-upgrade` |
+| `/sign-in/anonymous` |       5 |     3 | `guest`, `like-replay`, `guest-upgrade`   |
+| `/sign-in/email`     |      10 |     2 | `like`, `sign-in-error`                   |
+
+Two spare sign-ups and two spare guest sign-ins, and that is the whole margin —
+which is also why `workers: 1`. **The table is the only tally: update it with the
+spec**, and where a new flow needs a session it does not itself test, prefer
+signing in over signing up — that column is the one with room. A spec that signs
+up needs a unique email, since the account outlives the run.
+
+The specs themselves say nothing about the budget on purpose. A count written
+next to a `test()` is a count that goes stale the day another spec is added, and
+it went stale here more than once before this table existed.
 
 **Selectors come from `t()`, never from a literal.** The app is French and has no
 `data-testid`; the wording lives in `@repo/i18n`, so importing it is what makes a

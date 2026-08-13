@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 
-// The second and last sign-in of the run; the limit is ten a minute for the
-// whole process.
 test('a rejected sign-in is worded in French', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByLabel(t('auth.field.email')).fill('demo@example.com');

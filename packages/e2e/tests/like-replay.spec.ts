@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 
-// One of the run's two guest sign-ins; /sign-in/anonymous allows five a
-// minute for the whole process.
 test('a like clicked while signed out is pushed after signing in', async ({
   page,
 }) => {
@@ -27,8 +25,6 @@ test('a like clicked while signed out is pushed after signing in', async ({
   await expect(page).toHaveURL('/');
 });
 
-// One of the run's two sign-ups (publish.spec.ts has the other); the limit is
-// five a minute, per IP, and locally every client shares the same bucket.
 test('the like survives switching from sign-in to sign-up', async ({
   page,
 }) => {

@@ -6,7 +6,6 @@ import { t } from '@repo/i18n';
 const DEMO_EMAIL = 'demo@example.com';
 const DEMO_PASSWORD = 'demo1234';
 
-// The one sign-in of the run; the limit is ten a minute for the whole process.
 test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
