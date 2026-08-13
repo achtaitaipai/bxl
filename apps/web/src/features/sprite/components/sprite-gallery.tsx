@@ -213,9 +213,14 @@ function GalleryIndex({
       // Not `home.title`, which the page's own heading already carries: two
       // landmarks under the same name are two things to tell apart by guess.
       aria-label={t('home.indexLabel')}
+      // Centred in what the pinned chrome leaves rather than in the viewport:
+      // `top`/`bottom` bound the band and `my-auto` centres inside it, so a
+      // toolbar that grows a second line pushes the column down instead of
+      // sliding its first thumbnails underneath.
+      //
       // Scrolls once the feed is longer than the column, without a bar of its
       // own: it is an index, and a scrollbar beside the page's own reads as one.
-      className="fixed top-1/2 right-2.5 z-20 flex max-h-[68dvh] -translate-y-1/2 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] md:right-5 [&::-webkit-scrollbar]:hidden"
+      className="fixed top-[var(--app-chrome)] right-2.5 bottom-0 z-20 my-auto flex h-fit max-h-[68dvh] flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] md:right-5 [&::-webkit-scrollbar]:hidden"
     >
       <p className="pb-1 font-mono text-[0.6rem] tracking-[0.14em] text-muted-foreground tabular-nums">
         {/* The total is what is loaded, not what exists: the feed is paginated,

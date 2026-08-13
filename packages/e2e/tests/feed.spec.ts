@@ -68,6 +68,41 @@ test.describe('the public feed', () => {
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
+  test('searches by title through the URL, accents aside', async ({ page }) => {
+    await page.goto('/');
+
+    // By role rather than by label, unlike the two selects above: the label
+    // names the popup listbox as well as the input, so `getByLabel` finds both.
+    const search = page.getByRole('combobox', {
+      name: t('home.searchLabel'),
+      exact: true,
+    });
+    // « Fantôme » is one of the seeded sprites — see `packages/seed`. The title
+    // is data rather than wording, which is why it is written out here and not
+    // read from `@repo/i18n` like every selector around it.
+    await search.fill('fantome');
+
+    // The field is a debounce behind the address on purpose, so this is also
+    // what says the debounce lands.
+    await expect(page).toHaveURL(/[?&]q=fantome/);
+    // Typed without its circumflex and found anyway: the query and the column
+    // it is compared against are folded the same way.
+    await expect(
+      page.getByRole('option').filter({ hasText: 'Fantôme' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: 'Fantôme' }),
+    ).toBeVisible();
+
+    // Cleared through the button the reader actually has, and the filter leaves
+    // nothing behind — not even an empty `q=`.
+    await page.getByRole('button', { name: t('home.searchClear') }).click();
+
+    await expect(search).toHaveValue('');
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
   test('sends a signed-out reader to sign-in, and back again', async ({
     page,
   }) => {

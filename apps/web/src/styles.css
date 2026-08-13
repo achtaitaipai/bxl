@@ -40,11 +40,23 @@ body {
  * what keeps a snapped section from landing under the sticky chrome.
  */
 html[data-gallery] {
-  /* The home pins a toolbar of its own under the header. */
-  --app-toolbar: 2.75rem;
+  /*
+   * The home pins a toolbar of its own under the header. Two lines of it until
+   * there is room for the search field beside the filters — the toolbar wraps,
+   * and this is the one number that has to know it did: the gallery sizes its
+   * sections against `--app-chrome`, and the scroll padding below reads it too.
+   */
+  --app-toolbar: 5rem;
   scroll-snap-type: y mandatory;
   scroll-padding-top: var(--app-chrome);
   scroll-behavior: smooth;
+}
+
+/* Tailwind's `sm`, where the toolbar stops wrapping. */
+@media (width >= 40rem) {
+  html[data-gallery] {
+    --app-toolbar: 2.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

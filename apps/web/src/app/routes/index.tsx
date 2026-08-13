@@ -10,6 +10,7 @@ import {
   SPRITE_SORTS,
   spriteCategoryInput,
   spriteId,
+  spriteSearchInput,
   spriteSeedInput,
   spriteSortInput,
 } from '@repo/contract/sprite';
@@ -23,6 +24,7 @@ import {
 } from '#/features/sprite/api/get-sprites';
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteGallery } from '#/features/sprite/components/sprite-gallery';
+import { SpriteSearch } from '#/features/sprite/components/sprite-search';
 import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import { pageTitle } from '#/utils/document-title';
 
@@ -35,6 +37,10 @@ import { pageTitle } from '#/utils/document-title';
 // round-trip.
 const searchInput = z.object({
   category: spriteCategoryInput.optional().catch(undefined),
+  // What the search field is narrowed by, in the URL for the same reasons the
+  // filter is — a search worth doing is worth sharing, and worth surviving a
+  // reload. The field itself is a debounce behind it; see `SpriteSearch`.
+  q: spriteSearchInput.optional().catch(undefined),
   sort: spriteSortInput.optional().catch(undefined),
   // Which shuffle « au hasard » is showing. It is in the URL for the same
   // reason the sort is, and for one more: the feed is paginated, and a seed
@@ -50,8 +56,9 @@ export const Route = createFileRoute('/')({
   validateSearch: searchInput,
   // The loader is keyed on the feed, so switching category or ordering re-runs
   // it rather than serving the previous one's warm entry.
-  loaderDeps: ({ search: { category, sort, seed } }) => ({
+  loaderDeps: ({ search: { category, q, sort, seed } }) => ({
     category,
+    q,
     sort,
     seed,
   }),
@@ -63,12 +70,12 @@ export const Route = createFileRoute('/')({
 });
 
 function Home() {
-  const { category, sort, seed, like } = Route.useSearch();
+  const { category, q, sort, seed, like } = Route.useSearch();
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
   // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
-  const query = useSpriteListQuery({ category, sort, seed });
+  const query = useSpriteListQuery({ category, q, sort, seed });
   const toggle = useToggleSpriteLike();
 
   // The like the visitor clicked before signing in, pushed now that they can.
@@ -102,7 +109,25 @@ function Home() {
       {/* The filter bar the feed used to carry above the cards has nowhere to
           sit once a sprite takes the whole screen, so it becomes a strip of
           utilities pinned under the header — one line, everything it had. */}
-      <div className="sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center gap-3 border-b border-border bg-background px-4 sm:px-8">
+      <div className="sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] flex-wrap content-center items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 sm:flex-nowrap sm:px-8">
+        {/* First, and on a line of its own until there is room for it beside
+            the rest — three controls and a button do not fit on 375px. The
+            toolbar's own height follows, `--app-toolbar` being where every
+            other measurement of this page comes from. */}
+        <SpriteSearch
+          value={q ?? ''}
+          onSearch={(next) => {
+            void navigate({
+              // Merged like the others, and replacing rather than stacking: the
+              // field writes here every time it settles, and a search typed one
+              // letter at a time must not cost as many trips back.
+              search: (previous) => ({ ...previous, q: next }),
+              replace: true,
+            });
+          }}
+          className="w-full sm:w-auto sm:min-w-36 sm:flex-1"
+        />
+
         {/* Two controls on one line, and a line that has to hold the « draw »
             button too: each select takes an equal share of what is left on a
             narrow screen, and its own width from there on. */}
@@ -214,7 +239,9 @@ function Home() {
         isSignedIn={Boolean(session)}
         isPending={query.isPending}
         error={query.error}
-        emptyMessage={t('home.empty')}
+        // A feed narrowed to nothing by a search says which search, so the
+        // reader can tell « rien sous ce mot » from « rien du tout ».
+        emptyMessage={q ? t('home.searchEmpty', { query: q }) : t('home.empty')}
         hasNextPage={query.hasNextPage}
         isFetchingNextPage={query.isFetchingNextPage}
         fetchNextPage={query.fetchNextPage}

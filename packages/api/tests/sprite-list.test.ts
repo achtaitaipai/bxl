@@ -142,6 +142,113 @@ describe('sprite.list', () => {
   });
 });
 
+describe('sprite.list search', () => {
+  /** A sprite under the two names it really has: its title, and its address. */
+  const titled = (authorId: string, title: string, slug: string) =>
+    createSpriteRow({ authorId, title, slug });
+
+  it('finds an accented title through an unaccented query', async () => {
+    const author = await createUser();
+    const castle = await titled(author.id, 'Château fort', 'chateau-fort');
+    await titled(author.id, 'Chat noir', 'chat-noir');
+
+    // Neither the accent nor the case survives on either side — which is the
+    // whole reason the match is made against the slug rather than the title.
+    const { items } = await caller().sprite.list({
+      limit: 50,
+      q: 'CHATEAU',
+    });
+
+    expect(items.map((item) => item.id)).toEqual([castle.id]);
+  });
+
+  it('matches anywhere in the title, not only at its start', async () => {
+    const author = await createUser();
+    const castle = await titled(author.id, 'Château fort', 'chateau-fort');
+
+    const { items } = await caller().sprite.list({ limit: 50, q: 'fort' });
+
+    expect(items.map((item) => item.id)).toEqual([castle.id]);
+  });
+
+  it('answers an empty feed when nothing matches', async () => {
+    const author = await createUser();
+    await titled(author.id, 'Château fort', 'chateau-fort');
+
+    await expect(
+      caller().sprite.list({ limit: 50, q: 'licorne' }),
+    ).resolves.toEqual({ items: [], nextCursor: null });
+  });
+
+  it('narrows within the category rather than replacing it', async () => {
+    const author = await createUser();
+    const tile = await createSpriteRow({
+      authorId: author.id,
+      title: 'Mur de pierre',
+      slug: 'mur-de-pierre',
+      category: 'tiles',
+    });
+    // Same word, other category: the two filters have to compose.
+    await createSpriteRow({
+      authorId: author.id,
+      title: 'Mur du son',
+      slug: 'mur-du-son',
+      category: 'objects',
+    });
+
+    const { items } = await caller().sprite.list({
+      limit: 50,
+      q: 'mur',
+      category: 'tiles',
+    });
+
+    expect(items.map((item) => item.id)).toEqual([tile.id]);
+  });
+
+  it('filters on nothing when the query folds away to nothing', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    // `slugify` would answer `sprite` here — its fallback for a title that is
+    // not an address — and every seeded slug contains that word, so a search
+    // built on it would look like it worked while matching by accident.
+    const { items } = await caller().sprite.list({ limit: 50, q: '!!!' });
+
+    expect(items.map((item) => item.id).sort()).toEqual(
+      rows.map((row) => row.id).sort(),
+    );
+  });
+
+  it('refuses a query longer than any title', async () => {
+    await expect(
+      caller().sprite.list({ limit: 10, q: 'a'.repeat(121) }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('walks a narrowed feed exactly once when paginated', async () => {
+    const author = await createUser();
+    const matching = [
+      await titled(author.id, 'Chat un', 'chat-un'),
+      await titled(author.id, 'Chat deux', 'chat-deux'),
+      await titled(author.id, 'Chat trois', 'chat-trois'),
+    ];
+    await titled(author.id, 'Licorne', 'licorne');
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+
+    do {
+      const page = await caller().sprite.list({ limit: 2, q: 'chat', cursor });
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor ?? undefined;
+      expect(seen.length).toBeLessThanOrEqual(matching.length);
+    } while (cursor);
+
+    // The filter narrows the feed; the cursor still walks what is left of it.
+    expect([...seen].sort()).toEqual(matching.map((row) => row.id).sort());
+  });
+});
+
 /**
  * Every page of one feed, walked to the end through its own cursors.
  *

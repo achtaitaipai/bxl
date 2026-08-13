@@ -303,6 +303,26 @@ function toSpriteItem(row: SpriteRow) {
 export type SpriteListItem = ReturnType<typeof toSpriteItem>;
 
 /**
+ * « The title contains this », compared on the slug.
+ *
+ * Not on `title`: SQLite's LIKE folds ASCII case and nothing else — no accents,
+ * no collation to borrow — so « chateau » would not find « Château » there. The
+ * slug is the title already folded, and `fold` is the very function that
+ * produced it, so both sides of the comparison speak one alphabet. Neither `%`
+ * nor `_` survives `fold`, so the pattern has nothing to escape against — the
+ * same reason `claimSlug` gives further down.
+ *
+ * A query that folds away to nothing — punctuation, emoji, a script this strips
+ * — filters on nothing rather than on the empty string, which every slug
+ * contains.
+ */
+function matchesQuery(q: string | undefined) {
+  const folded = q ? fold(q) : '';
+
+  return folded ? like(sprite.slug, `%${folded}%`) : undefined;
+}
+
+/**
  * Keyset pagination over the ordering key the sort names — all of them read
  * DESC. Unlike an offset, it stays correct when rows are inserted while the
  * reader is scrolling: the page after the cursor is always the page after the
@@ -318,6 +338,7 @@ export type SpriteListItem = ReturnType<typeof toSpriteItem>;
  */
 async function querySprites({
   category,
+  q,
   sort,
   seed = DEFAULT_SHUFFLE_SEED,
   limit,
@@ -342,6 +363,9 @@ async function querySprites({
     .where(
       and(
         category ? eq(sprite.category, category) : undefined,
+        // A filter like the category, not an ordering: the cursor is cut from
+        // the sort's own key either way, so all three still paginate.
+        matchesQuery(q),
         authorId ? eq(sprite.authorId, authorId) : undefined,
         after,
       ),
@@ -444,33 +468,44 @@ export async function getOwnedSprite({
 const FALLBACK_SLUG = 'sprite';
 
 /**
- * The title, reduced to `[a-z0-9-]`.
+ * A title reduced to `[a-z0-9-]` — lowercase, unaccented, ASCII.
+ *
+ * Split out of `slugify` because the search below needs the folding without the
+ * fallback: a query that reduces to nothing has to stay nothing, where an
+ * address has to be something.
+ */
+export function fold(title: string): string {
+  return (
+    title
+      // Neither ligature decomposes under NFD, and the wording is French: « cœur »
+      // has to become « coeur » rather than « c-ur ».
+      .replace(/œ/g, 'oe')
+      .replace(/æ/g, 'ae')
+      // NFD splits an accented letter into its base plus a combining mark, and
+      // `Mn` — nonspacing mark — is exactly what that split produces. « château »
+      // becomes « chateau ».
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, SLUG_MAX_LENGTH)
+      // The truncation above can land in the middle of a separator.
+      .replace(/-+$/g, '')
+  );
+}
+
+/**
+ * The address a title gets.
  *
  * Exported for the tests, which is also the honest description of it: the rule
  * is worth pinning down, and nothing else calls it.
  */
 export function slugify(title: string): string {
-  const slug = title
-    // Neither ligature decomposes under NFD, and the wording is French: « cœur »
-    // has to become « coeur » rather than « c-ur ».
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    // NFD splits an accented letter into its base plus a combining mark, and
-    // `Mn` — nonspacing mark — is exactly what that split produces. « château »
-    // becomes « chateau ».
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, SLUG_MAX_LENGTH)
-    // The truncation above can land in the middle of a separator.
-    .replace(/-+$/g, '');
-
-  // A title of nothing but emoji, or of a script this strips entirely, reduces
-  // to the empty string — which is not an address. The suffixing below turns
-  // the second such title into `sprite-2`.
-  return slug || FALLBACK_SLUG;
+  // A title of nothing but emoji, or of a script `fold` strips entirely, reduces
+  // to the empty string — which is not an address. The suffixing in `claimSlug`
+  // turns the second such title into `sprite-2`.
+  return fold(title) || FALLBACK_SLUG;
 }
 
 /**

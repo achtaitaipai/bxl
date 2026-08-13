@@ -162,6 +162,11 @@ export const fr = {
   'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",
   'home.openSprite': 'Voir la fiche',
   'home.indexLabel': 'Index des sprites',
+  'home.searchLabel': 'Recherche',
+  'home.searchPlaceholder': 'Rechercher un sprite…',
+  'home.searchClear': 'Effacer la recherche',
+  'home.searchNoSuggestion': 'Aucune suggestion',
+  'home.searchEmpty': 'Aucun sprite ne correspond à « {{query}} ».',
 
   // My sprites
   'mySprites.title': 'Mes sprites',

@@ -94,8 +94,27 @@ export const SPRITE_SEED_MAX = 2_147_483_646;
 
 export const spriteSeedInput = z.number().int().min(1).max(SPRITE_SEED_MAX);
 
+/**
+ * What the reader typed into the search field.
+ *
+ * Capped at the title's own length, because that is what it is compared
+ * against: a query longer than any title could ever be is not a narrower
+ * search, only a longer scan. No alphabet is imposed — the server folds the
+ * query the same way it folded the titles before matching.
+ */
+export const SEARCH_MAX_LENGTH = TITLE_MAX_LENGTH;
+
+export const spriteSearchInput = z
+  .string()
+  .trim()
+  .min(1)
+  .max(SEARCH_MAX_LENGTH);
+
 export const listSpritesInput = z.object({
   category: spriteCategoryInput.optional(),
+  // Absent rather than empty when the field is cleared: `q=` in an address
+  // would be a search for nothing, and this is a filter that simply is not on.
+  q: spriteSearchInput.optional(),
   sort: spriteSortInput.default(DEFAULT_SPRITE_SORT),
   // Read by `random` alone, and optional even there: without one the feed still
   // comes back shuffled, only always the same way.
