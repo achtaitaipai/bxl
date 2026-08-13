@@ -14,11 +14,24 @@ import { useTranslations } from '@repo/i18n/react';
 import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
 
+// Shared by the three items of the account menu, so a highlight or a padding
+// tweak lands on all of them. `data-highlighted` is what Ark sets on the item
+// the keyboard or the pointer is on — the CSS `:hover` alone would light up a
+// second item while the keyboard is elsewhere.
+const MENU_ITEM_CLASS =
+  'flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground';
+
 export function AppHeader() {
   const navigate = useNavigate();
   const { t } = useTranslations();
   const session = useSession();
   const signOut = useSignOut({ onSuccess: () => navigate({ to: '/' }) });
+
+  const account = session.data?.user;
+  // A guest has no address of their own — Better Auth mints them a
+  // `temp@<uuid>.com` — so the menu is named after them rather than after it,
+  // and offers the one thing that turns their sprites into someone's.
+  const isGuest = Boolean(account?.isAnonymous);
 
   return (
     // Pinned: the gallery scrolls a full screen at a time, and a header that
@@ -39,17 +52,19 @@ export function AppHeader() {
         </Link>
 
         <nav className="col-span-7 flex h-full items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
-          {session.isPending ? null : session.data ? (
+          {session.isPending ? null : account ? (
             <>
               <Menu
-                aria-label={session.data.user.email}
+                aria-label={isGuest ? account.name : account.email}
                 positioning={{ placement: 'bottom-end', gutter: 8 }}
               >
                 {/* Shown at every width, unlike the email it is named after:
                     this menu is the only way to « mes sprites », so a narrow
                     screen cannot be the one that hides it. */}
                 <MenuTrigger className="flex max-w-32 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:max-w-48">
-                  <span className="truncate">{session.data.user.email}</span>
+                  <span className="truncate">
+                    {isGuest ? account.name : account.email}
+                  </span>
                   <MenuIndicator asChild>
                     <svg
                       aria-hidden
@@ -66,14 +81,23 @@ export function AppHeader() {
                 <MenuPortal>
                   <MenuPositioner>
                     <MenuContent className="menu-content z-50 min-w-48 border border-foreground bg-surface p-1 outline-none">
+                      {/* First, and only for a guest: signing up from their
+                          session is what keeps their sprites — Better Auth
+                          hands them to the new account and retires the
+                          anonymous one. Signing out instead loses them, and
+                          that item sits right below. */}
+                      {isGuest && (
+                        <MenuItem value="sign-up" asChild>
+                          <Link to="/sign-up" className={MENU_ITEM_CLASS}>
+                            {t('header.signUp')}
+                          </Link>
+                        </MenuItem>
+                      )}
                       {/* A link rather than a `onSelect` navigation: the way to
                           one's own sprites is an address, and this keeps it one
                           — hoverable, openable in a tab, preloaded like the rest. */}
                       <MenuItem value="my-sprites" asChild>
-                        <Link
-                          to="/my-sprites"
-                          className="flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground"
-                        >
+                        <Link to="/my-sprites" className={MENU_ITEM_CLASS}>
                           {t('header.mySprites')}
                         </Link>
                       </MenuItem>
@@ -81,7 +105,9 @@ export function AppHeader() {
                         value="sign-out"
                         disabled={signOut.isPending}
                         onSelect={() => signOut.mutate()}
-                        className="flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+                        // The only item that can be busy: signing out is a
+                        // mutation, the other two are addresses.
+                        className={`${MENU_ITEM_CLASS} data-disabled:pointer-events-none data-disabled:opacity-50`}
                       >
                         {t('header.signOut')}
                       </MenuItem>

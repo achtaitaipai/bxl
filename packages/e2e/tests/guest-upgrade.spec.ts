@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { t } from '@repo/i18n';
+
+test('a guest keeps their sprites when they open an account', async ({
+  page,
+}) => {
+  // Unique per run: the account outlives the test — same convention as
+  // publish.spec.ts.
+  const stamp = Date.now();
+  const email = `e2e-guest-${stamp}@example.test`;
+  const title = `Sprite invité ${stamp}`;
+
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: t('auth.signIn.guest') }).click();
+  await expect(page).toHaveURL('/');
+
+  // Named after the guest and not after the `temp@<uuid>.com` Better Auth
+  // minted for them — an address they never chose has no business in the header.
+  // The name comes from the same key `generateName` words it with.
+  const account = page
+    .getByRole('navigation')
+    .getByRole('button', { name: t('auth.guest.name') });
+  await expect(account).toBeVisible();
+
+  await page.goto('/my-sprites');
+  await page.getByRole('link', { name: t('header.newSprite') }).click();
+  await page.getByLabel(t('sprite.form.title')).fill(title);
+
+  // The same two clicks publish.spec.ts explains: `spritePixels` refuses an
+  // untouched canvas, and a cell's accessible name changes under the click, so
+  // the cells are addressed by coordinates.
+  await page.getByRole('radio', { name: t('sprite.color.red') }).click();
+  const canvas = page.getByRole('grid', { name: t('sprite.form.canvas') });
+  const row = canvas.getByRole('row').nth(3);
+  await row.getByRole('gridcell').nth(2).click();
+  await row.getByRole('gridcell').nth(3).click();
+
+  await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  // The way out of a guest session that keeps what it drew, and the only entrance
+  // to it: /sign-up is reachable from the menu alone once there is a session.
+  await account.click();
+  await page.getByRole('menuitem', { name: t('header.signUp') }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+
+  await page.getByLabel(t('auth.field.name')).fill('Ada invitée');
+  await page.getByLabel(t('auth.field.email')).fill(email);
+  await page.getByLabel(t('auth.field.password')).fill('e2e-password');
+  await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
+
+  // Signed up, the anonymous user retired — and the sprite still on the page
+  // that lists what this session owns. Nothing but `onLinkAccount` puts it here:
+  // its author id was the one Better Auth just deleted.
+  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(
+    page.getByRole('navigation').getByRole('button', { name: email }),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+});

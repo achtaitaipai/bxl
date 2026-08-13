@@ -5,10 +5,10 @@ through `@repo/db` with the Drizzle adapter. Email and password only for now.
 
 ## Exports
 
-| Import              | Runs in | Contains                                                                                                      |
-| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
-| `@repo/auth`        | Node    | `auth`, `sendEmail`, and the `Session` / `User` types                                                         |
-| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signUp` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types |
+| Import              | Runs in | Contains                                                                                                        |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `@repo/auth`        | Node    | `auth`, `sendEmail`, `transferGuestContent` (for its test alone — see Guests), and the `Session` / `User` types |
+| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signUp` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types   |
 
 The two entries are deliberately separate: `src/client.ts` must never import
 `#auth`, or the server runtime (`@repo/db`, `@libsql/client`) would end up in the browser
@@ -44,6 +44,71 @@ that nothing consults the table while the copy is valid, so
 `revokeSessionsOnPasswordReset` takes up to `maxAge` — five minutes — to bite.
 Shorten it if that window matters more than the reads; the web app re-reads its
 own session on the same cadence, and that read is what refreshes the cookie.
+
+## Guests
+
+The `anonymous` plugin is on, so « continuer en invité » opens a real session
+against a real `user` row — one with `is_anonymous` set, a generated
+`temp@<uuid>.com` address and the name « Invité ». Nothing else distinguishes it:
+`protectedProcedure` narrows a guest's session like any other, so a guest draws,
+publishes and likes exactly as a signed-up reader does.
+
+That name comes from `@repo/i18n` (`auth.guest.name`) like every other string a
+reader sees, through a translator bound to the default locale rather than to the
+request's: it is written to `user.name`, and that row is what everyone reads the
+byline from — one visitor's `Accept-Language` does not get to word it for the
+rest. Selecting the guest in a spec goes through the same key.
+
+**The session cookie is the only thing tying a browser to its guest.** No
+fingerprint, no address — `session.ip_address` and `session.user_agent` are
+metadata, and the IP is read for rate-limit counters alone. A cleared cookie, a
+private window closed, or the seven days of `expiresIn` and the guest is
+unreachable for good.
+
+When that guest signs up or signs in for real, the plugin retires the anonymous
+user: the request still carries its cookie, so Better Auth pairs the old session
+with the new one, calls `onLinkAccount`, and then deletes the row. Everything
+still pointing at it goes with it — `sprite.author_id` and `sprite_like.user_id`
+both cascade.
+
+`src/link-account.ts` is what runs in that window. It re-points the guest's
+sprites and likes at the new account, inside one transaction, and it is the one
+piece of business logic that cannot live in `@repo/api`: that package sits above
+this one in the dependency graph, so it talks to `@repo/db` directly.
+
+Two rules it inherits from `packages/api/src/features/sprite/service.ts`, which
+owns those tables:
+
+- **`sprite.like_count` is a cache of the `spriteLike` rows.** A like both
+  accounts held becomes one row, so the counter comes down by one — and a like
+  merely left behind would have been deleted by the cascade with no counter
+  moving at all, which is the drift this closes.
+- **Neither the slug nor `updated_at` moves.** A slug is an address already
+  shared, and changing hands is not an edit.
+
+It throws rather than swallows. A sign-up that fails loudly leaves the anonymous
+user alive and its content reachable; one that half-transferred would not.
+
+**What that failure costs is the address, not the sprites.** `onLinkAccount` is
+an _after_ hook: the account and its session already exist by the time it runs,
+so a throw returns an error to a browser that still holds its guest cookie — the
+sprites are still there, still the guest's. The new row survives too, though, and
+the plugin's matcher only fires while the caller's session is anonymous: signing
+in as that half-made account later would come from a session that is no longer a
+guest's, so nothing would re-run the transfer. The way out is to sign up again
+with another address, from the same guest session. Worth knowing before adding a
+step to this hook that can fail on ordinary input rather than on a database that
+is down.
+
+`packages/api/tests/guest-link.test.ts` pins what it moves — that suite being the
+only tier with a database behind it — and
+`packages/e2e/tests/guest-upgrade.spec.ts` proves Better Auth actually calls it.
+
+In `apps/web`, `/sign-in` and `/sign-up` both carve out guests in `beforeLoad`
+(a live session normally redirects away, and signing up _from_ a guest session is
+the whole mechanism), and the header menu offers them « Créer un compte ». There
+is no second « continuer en invité » button once a guest has one — the endpoint
+answers a second anonymous sign-in with a 400.
 
 ## Cookies across sites
 

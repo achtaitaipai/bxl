@@ -1,11 +1,13 @@
 import { db } from '@repo/db';
 import { env } from '@repo/env/server';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@repo/contract/auth';
+import { createTranslator, DEFAULT_LOCALE } from '@repo/i18n';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { anonymous } from 'better-auth/plugins/anonymous';
 import { authLogger } from '#auth-logger';
 import { sendEmail } from '#email';
+import { transferGuestContent } from '#link-account';
 
 /**
  * The header Better Auth reads the caller's address from, and the contract
@@ -22,6 +24,15 @@ import { sendEmail } from '#email';
  * is exactly the one this closes. `apps/server` does; see its `client-ip.ts`.
  */
 export const CLIENT_IP_HEADER = 'x-client-ip';
+
+/**
+ * Bound to the default locale rather than to the request's: the name it words is
+ * written to `user.name`, and that row is read by everyone who sees the byline —
+ * one visitor's `Accept-Language` has no business deciding what the rest of them
+ * read. Everything else Better Auth words is a message, and messages are worded
+ * per request, in `apps/server`.
+ */
+const t = createTranslator(DEFAULT_LOCALE);
 
 const SECONDS = 1;
 const MINUTES = 60 * SECONDS;
@@ -43,11 +54,20 @@ export const auth = betterAuth({
   plugins: [
     anonymous({
       // The default is "Anonymous", and `name` is user-visible — the sprite
-      // byline would print English into a French UI.
-      generateName: () => 'Invité',
-      // No `onLinkAccount` on purpose: when a guest later signs up (or in),
-      // the plugin deletes the anonymous user, and sprites/likes cascade away
-      // with it. Accepted — a guest's content is not meant to survive them.
+      // byline and the header menu would print English into a French UI. Worded
+      // from `@repo/i18n` like the rest of it, so the e2e specs can select the
+      // guest by the same key rather than by a literal that drifts.
+      generateName: () => t('auth.guest.name'),
+      // The one window in which the two ids exist side by side. The plugin
+      // deletes the anonymous user immediately after this returns, and the
+      // `on delete cascade` on `sprite.author_id` and `sprite_like.user_id`
+      // takes whatever is still pointing at it — so anything not moved here is
+      // moved nowhere. See `#link-account` for what that means for the counter.
+      onLinkAccount: ({ anonymousUser, newUser }) =>
+        transferGuestContent({
+          guestId: anonymousUser.user.id,
+          accountId: newUser.user.id,
+        }),
     }),
   ],
   emailAndPassword: {

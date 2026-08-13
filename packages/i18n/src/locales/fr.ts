@@ -74,6 +74,7 @@ export const fr = {
     'Trop de tentatives. Réessayez dans {{seconds}} secondes.',
   'auth.error.invalidCredentials': 'Adresse e-mail ou mot de passe incorrect.',
   'auth.error.emailTaken': 'Un compte existe déjà avec cette adresse e-mail.',
+  'auth.guest.name': 'Invité',
 
   // Sprite categories — keyed by the `SPRITE_CATEGORIES` enum values
   'sprite.category.travel-places': 'Voyages & lieux',
