@@ -14,7 +14,7 @@
     "test:e2e": "turbo run test:e2e",
     "gen": "turbo gen",
     "worktree": "bash scripts/worktree.sh",
-    "auth:generate": "turbo run auth:generate",
+    "auth:generate": "better-auth generate --config packages/auth/src/auth.ts --output packages/db/src/schema/auth.ts --yes",
     "db:generate": "turbo run db:generate",
     "db:migrate": "turbo run db:migrate",
     "db:push": "turbo run db:push",
@@ -22,6 +22,7 @@
     "db:studio": "turbo run db:studio"
   },
   "devDependencies": {
+    "@better-auth/cli": "1.4.22",
     "@turbo/gen": "^2.10.9",
     "prettier": "^3.7.4",
     "turbo": "^2.10.9",

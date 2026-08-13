@@ -60,10 +60,14 @@
     "build-storybook": {
       "outputs": ["storybook-static/**"]
     },
-    "auth:generate": {
-      "cache": false,
-      "env": ["DATABASE_URL", "BETTER_AUTH_SECRET"]
-    },
+    // No `auth:generate` here: the Better Auth CLI is a root devDependency and
+    // the root script calls it directly, because a workspace package that
+    // depends on it resolves a different `kysely` than the runtime does — and
+    // pnpm keys `drizzle-orm`'s peer-resolved variant on that, which handed
+    // `@repo/auth` a second physical copy of the ORM to type-check against.
+    // `packages/auth/README.md` tells the whole story. Nothing is lost: the
+    // task ran in one package and had no `dependsOn`, so turbo was only ever
+    // forwarding the call.
     "db:generate": {
       "cache": false,
       "env": ["DATABASE_URL"]

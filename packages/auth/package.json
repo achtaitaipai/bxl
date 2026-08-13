@@ -18,18 +18,18 @@
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "check-types": "tsc --noEmit",
-    "auth:generate": "better-auth generate --config src/auth.ts --output ../db/src/schema/auth.ts --yes"
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@repo/db": "workspace:*",
     "@repo/env": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/contract": "workspace:*",
-    "better-auth": "catalog:"
+    "@repo/i18n": "workspace:*",
+    "better-auth": "catalog:",
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/cli": "1.4.22",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",

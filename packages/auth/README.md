@@ -181,24 +181,41 @@ reformats it afterwards, which is only cosmetic.
 
 CI re-runs both generators and fails on any diff, so the committed schema and the
 config cannot drift apart. That check is only meaningful if the generator is
-reproducible, which is why `@better-auth/cli` is an exact-versioned
-devDependency: an `npx` call would have left its own dependency tree — including
-the `prettier` that formats the emitted file — floating outside
-`pnpm-lock.yaml`, so a patch release upstream could move the generated schema
-under a check whose whole job is to notice movement. Bump it deliberately, and
-commit the regenerated file with the bump.
+reproducible, which is why `@better-auth/cli` is an exact-versioned dependency:
+an `npx` call would have left its own dependency tree — including the `prettier`
+that formats the emitted file — floating outside `pnpm-lock.yaml`, so a patch
+release upstream could move the generated schema under a check whose whole job is
+to notice movement. Bump it deliberately, and commit the regenerated file with
+the bump.
 
-The price is ~90 packages in the workspace, since the CLI carries an adapter for
-every database it supports. `@prisma/client` and `better-sqlite3` are among them
-and both want a build script; `pnpm-workspace.yaml` denies both in `allowBuilds`
-— nothing here loads them, and an undecided build script fails
-`pnpm install --frozen-lockfile`.
+**The CLI is a devDependency of the workspace root, not of this package**, and
+`pnpm auth:generate` is a plain root script rather than a turbo task. It reads
+`--config packages/auth/src/auth.ts`, so it still loads the config object from
+here — `#` imports and all, since subpath imports resolve from the file's own
+package.
+
+That distance is the point. The pinned 1.4 CLI wants `kysely@^0.28.5` where the
+1.6 runtime wants `^0.29.4`, and pnpm keys a package's peer-resolved variant on
+what is resolvable around it: with the CLI in this package's devDependencies,
+`packages/auth` got a physical copy of `drizzle-orm@0.45.2` of its very own, and
+`src/link-account.ts` type-checked its queries against a different one than
+`@repo/db` built the tables with. The symptom is `SQL<unknown> is not assignable
+to SQL<unknown>` over a private field, and it reads as nonsense until you notice
+the two paths inside it. **Adding an import of `drizzle-orm` to a package that
+also carries a Better Auth CLI is what brings it back** — the two are only
+compatible while nothing here touches the ORM directly.
+
+The price of the CLI is ~90 packages in the workspace, since it carries an
+adapter for every database it can generate for. `@prisma/client` and
+`better-sqlite3` are among them and both want a build script;
+`pnpm-workspace.yaml` denies both in `allowBuilds` — nothing here loads them, and
+an undecided build script fails `pnpm install --frozen-lockfile`.
 
 **The CLI version cannot track `better-auth`.** The runtime is on 1.6.x while
 `@better-auth/cli` has no stable release past 1.4.22 (1.5 is beta-only), and the
 CLI depends on its own pinned `better-auth` rather than the workspace's. Plugin
 tables still come out right — those travel in the config object the CLI loads
-from this package — but a column that 1.5 or 1.6 added to a _core_ table would
+from `src/auth.ts` — but a column that 1.5 or 1.6 added to a _core_ table would
 be invisible to the generator and to the CI drift check, while the runtime
 expected it. As of `better-auth@1.6.26` the two agree, table for table. Re-check
 that when bumping the runtime across a minor, and watch for a stable CLI on the
