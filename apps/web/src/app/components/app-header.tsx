@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Button,
@@ -16,6 +16,7 @@ import { useTranslations } from '@repo/i18n/react';
 
 import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
+import { setFavicon } from '#/utils/favicon';
 
 // Shared by the three items of the account menu, so a highlight or a padding
 // tweak lands on all of them. `data-highlighted` is what Ark sets on the item
@@ -54,6 +55,11 @@ export function AppHeader() {
   // under a menu opening would read as a glitch. It holds until the tab is
   // reloaded, or until someone clicks it.
   const [markColor, setMarkColor] = useState(() => pickMarkColor());
+  // The tab wears the same colour as the mark, and follows it when it changes:
+  // one draw per tab, and the icon in the strip is the one on the page. An
+  // effect rather than a call beside `setMarkColor`, so the two cannot drift —
+  // the header is mounted by the root route, on every page.
+  useEffect(() => setFavicon(markColor), [markColor]);
   const navigate = useNavigate();
   const { t } = useTranslations();
   const session = useSession();
