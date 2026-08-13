@@ -26,10 +26,7 @@ export function SpriteWork({ sprite, isSignedIn }: SpriteWorkProps) {
   const { t } = useTranslations();
 
   return (
-    // The right padding is the gutter the index occupies: it is fixed to the
-    // viewport, so nothing else reserves the room for it. `pl`/`pr` rather than
-    // `px`, because the two sides are no longer the same measure.
-    <article className="grid min-h-[calc(100dvh-var(--app-chrome))] snap-start items-center gap-7 py-10 pr-14 pl-6 md:grid-cols-2 md:gap-14 md:py-16 md:pr-28 md:pl-12">
+    <article className="grid min-h-[calc(100dvh-var(--app-chrome))] snap-start items-center gap-7 px-6 py-10 md:grid-cols-2 md:gap-14 md:px-12 md:py-16">
       <div className="max-w-[40ch]">
         <p className="font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
           {t(CATEGORY_KEYS[sprite.category])}

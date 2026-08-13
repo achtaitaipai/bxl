@@ -162,7 +162,6 @@ export const fr = {
   'home.counter': '{{index}} / {{total}}',
   'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",
   'home.openSprite': 'Voir la fiche',
-  'home.indexLabel': 'Index des sprites',
   'home.searchLabel': 'Recherche',
   'home.searchPlaceholder': 'Rechercher un sprite…',
   'home.searchClear': 'Effacer la recherche',

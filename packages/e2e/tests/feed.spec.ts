@@ -26,10 +26,10 @@ test.describe('the public feed', () => {
 
     // One control for the whole filter, pinned under the header: a chip bar has
     // nowhere to live once a sprite takes the screen.
-    // Exact, like every `getByLabel` here: the gallery's index names each of
-    // its thumbnails after the sprite it shows, and a substring match would one
-    // day find a title rather than the control — as a strict-mode violation,
-    // far from the copy that caused it.
+    // Exact, like every `getByLabel` here: the page labels each sprite with its
+    // own title, and a substring match would one day find one of those rather
+    // than the control — as a strict-mode violation, far from the copy that
+    // caused it.
     const filter = page.getByLabel(t('home.filterLabel'), { exact: true });
     await filter.selectOption({ label: t('sprite.category.tiles') });
 

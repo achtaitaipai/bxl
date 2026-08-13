@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 import type { SpriteListItem } from '@repo/api';
-import { Button, SpriteView } from '@repo/ui';
+import { Button } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useInfiniteScroll } from '#/hooks/use-infinite-scroll';
@@ -28,8 +28,8 @@ type SpriteGalleryProps = {
 };
 
 /**
- * The feed as a gallery: one sprite per screen, snapped, with an index of every
- * sprite loaded so far pinned to the side.
+ * The feed as a gallery: one sprite per screen, snapped, with a counter in the
+ * corner saying which one is being read.
  *
  * The document is the scroller rather than a box inside the page — that is what
  * lets `useInfiniteScroll` observe against the viewport like everywhere else,
@@ -77,7 +77,7 @@ export function SpriteGallery({
 
   // Which sprite is on screen — read from the sections themselves rather than
   // from the scroll position, so it stays right whatever moved the page: the
-  // wheel, a keystroke, the index, or a restored scroll offset.
+  // wheel, a keystroke, or a restored scroll offset.
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -178,79 +178,30 @@ export function SpriteGallery({
         </div>
       )}
 
-      <GalleryIndex sprites={sprites} current={current} onSelect={goTo} />
+      {/*
+        Where the reader is, in the corner rather than as a column of thumbnails
+        down the side: the feed is paginated and unbounded, so anything listing
+        what is loaded grows without end — and at the size a full-screen sprite
+        leaves it, a thumbnail is too small to pick a destination out of.
 
-      {/* The gesture is only unknown on the first screen. */}
-      {current === 0 && (
-        <p className="pointer-events-none fixed bottom-4 left-6 z-20 hidden font-mono text-label tracking-[0.16em] text-muted-foreground uppercase md:block">
-          {t('home.hint')}
+        Hidden on a narrow screen, where the sprite fills what there is and the
+        line would land on the drawing: reserving room for it is exactly the
+        gutter this replaces.
+      */}
+      <div className="pointer-events-none fixed bottom-4 left-6 z-20 hidden items-baseline gap-4 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase md:flex">
+        <p className="tabular-nums">
+          {/* The total is what is loaded, not what exists — the reader is told
+              where they are in what they have been dealt so far. */}
+          {t('home.counter', {
+            index: String(current + 1).padStart(2, '0'),
+            total: String(sprites.length),
+          })}
         </p>
-      )}
+
+        {/* The gesture is only unknown on the first screen. */}
+        {current === 0 && <p>{t('home.hint')}</p>}
+      </div>
     </>
-  );
-}
-
-/** Every sprite loaded so far, as a column of thumbnails — and where you are. */
-function GalleryIndex({
-  sprites,
-  current,
-  onSelect,
-}: {
-  sprites: SpriteListItem[];
-  current: number;
-  onSelect: (index: number) => void;
-}) {
-  const { t } = useTranslations();
-  const currentRef = useRef<HTMLButtonElement>(null);
-
-  // The column is taller than its box past a page or two, so it follows.
-  useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [current]);
-
-  return (
-    <nav
-      // Not `home.title`, which the page's own heading already carries: two
-      // landmarks under the same name are two things to tell apart by guess.
-      aria-label={t('home.indexLabel')}
-      // Centred in what the pinned chrome leaves rather than in the viewport:
-      // `top`/`bottom` bound the band and `my-auto` centres inside it, so a
-      // toolbar that grows a second line pushes the column down instead of
-      // sliding its first thumbnails underneath.
-      //
-      // Scrolls once the feed is longer than the column, without a bar of its
-      // own: it is an index, and a scrollbar beside the page's own reads as one.
-      className="fixed top-[var(--app-chrome)] right-2.5 bottom-0 z-20 my-auto flex h-fit max-h-[68dvh] flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none] md:right-5 [&::-webkit-scrollbar]:hidden"
-    >
-      <p className="pb-1 font-mono text-[0.6rem] tracking-[0.14em] text-muted-foreground tabular-nums">
-        {/* The total is what is loaded, not what exists: the feed is paginated,
-            and the column grows as the reader goes down. */}
-        {t('home.counter', {
-          index: String(current + 1).padStart(2, '0'),
-          total: String(sprites.length),
-        })}
-      </p>
-
-      {sprites.map((sprite, index) => (
-        <button
-          key={sprite.id}
-          ref={index === current ? currentRef : undefined}
-          type="button"
-          aria-label={sprite.title}
-          aria-current={index === current ? 'true' : undefined}
-          onClick={() => onSelect(index)}
-          // Same size whatever is current — only the frame moves, so the
-          // column does not reflow under the pointer as the page scrolls.
-          className={`size-5 shrink-0 cursor-pointer border bg-surface p-px transition-opacity md:size-7 ${
-            index === current
-              ? 'border-accent opacity-100'
-              : 'border-border opacity-70 hover:opacity-100'
-          }`}
-        >
-          <SpriteView value={sprite.pixels} label="" />
-        </button>
-      ))}
-    </nav>
   );
 }
 
