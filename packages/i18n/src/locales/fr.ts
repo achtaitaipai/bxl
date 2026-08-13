@@ -151,10 +151,9 @@ export const fr = {
   'sprite.color.pink': 'Rose',
   'sprite.color.brown': 'Marron',
 
-  // The page a slug leads to. « Palette employée » is the sprite's own colours,
+  // The page a slug leads to. What its bar counts is the sprite's own colours,
   // not the ten the editor offers — hence the transparency count beside them,
   // which is what the drawing left unpainted.
-  'sprite.detail.palette': 'Palette employée',
   'sprite.detail.transparent': 'Transparent',
   'sprite.detail.pixelCount': '{{count}} px',
   'sprite.detail.duplicate': 'Repartir de ce dessin',

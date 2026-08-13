@@ -79,12 +79,19 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
         </span>
       </p>
 
-      <div className="mt-6 grid gap-10 border-t border-foreground pt-8 md:grid-cols-2 md:gap-16">
+      {/* Two uneven columns rather than two halves: the drawing is what the
+          address was followed for, and the count beside it is a legend. Split
+          down the middle it read as the drawing's equal, and the bands were
+          stretched over a width they had nothing to fill it with. */}
+      <div className="mt-6 grid gap-10 border-t border-foreground pt-8 md:grid-cols-[3fr_2fr] md:gap-16">
         {/* The plate carries the frame and the margin, so the sprite's own box
-            stays the square its viewBox describes — as in the gallery. Capped,
-            because the drawing and its palette are two columns of one sheet
-            rather than a picture with a caption beside it. */}
-        <div className="w-full max-w-lg border border-foreground p-[6%]">
+            stays the square its viewBox describes — as in the gallery.
+
+            No cap of its own: the track is the cap now, and the drawing takes
+            whatever the legend beside it does not. A fixed `max-w` on top of an
+            uneven split only left a hole between the two columns, at the one
+            width where the page has room to make the drawing bigger. */}
+        <div className="w-full border border-foreground p-[6%]">
           <SpriteView value={pixels} label={title} checkerboard />
         </div>
 
@@ -131,6 +138,14 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
  * it is what shows through, the same material the plate uses — so the remainder
  * needs no segment of its own. The legend still names it, because « the rest »
  * is only obvious once it has been said.
+ *
+ * Unheaded: the bands are named one by one in the list under them, so a title
+ * over the block only said what the block already says.
+ *
+ * `self-end`, so what is left settles on the foot of its column. The two
+ * columns are of very different heights and neither is the other's caption —
+ * hung from the top, the palette left a hole under it that read as something
+ * missing, where the bottom edge of the plate is a line to sit on.
  */
 function SpritePalette({ pixels }: { pixels: Sprite }) {
   const { t } = useTranslations();
@@ -138,16 +153,19 @@ function SpritePalette({ pixels }: { pixels: Sprite }) {
   const opaque = usage.reduce((total, colour) => total + colour.count, 0);
 
   return (
-    <section>
-      <h2 className="font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
-        {t('sprite.detail.palette')}
-      </h2>
-
+    // A plain box rather than a `section`: with no heading to name it, a
+    // section is a region a screen reader announces and cannot say anything
+    // about.
+    <div className="self-end">
       <div
         // Decorative: every band is named and counted in the list below, and a
         // bar a screen reader reads band by band says the same thing twice.
         aria-hidden
-        className="pixel-checkerboard mt-3 flex h-7 w-full max-w-md border border-foreground"
+        // The cap is the phone's, where the grid is one column and the bar
+        // would otherwise run the full width of the screen. Past that the track
+        // is narrow enough on its own, and a second cap inside it only stopped
+        // the legend short of the rule the sheet is ruled with.
+        className="pixel-checkerboard flex h-6 w-full max-w-xs border border-foreground md:max-w-none"
       >
         {usage.map((colour) => (
           <span
@@ -162,7 +180,9 @@ function SpritePalette({ pixels }: { pixels: Sprite }) {
 
       {/* A description list rather than rows of text: a screen reader announces
           « jaune, 20 px » as the pair it is. */}
-      <dl className="mt-4 flex max-w-md flex-wrap gap-x-6 gap-y-2">
+      {/* The same cap as the bar, so the legend reads as the band's own column
+          and not as a paragraph running past it. */}
+      <dl className="mt-4 flex max-w-xs flex-wrap gap-x-5 gap-y-2 md:max-w-none">
         {usage.map((colour) => (
           <div key={colour.index} className="flex items-center gap-2">
             <span
@@ -194,6 +214,6 @@ function SpritePalette({ pixels }: { pixels: Sprite }) {
           </div>
         )}
       </dl>
-    </section>
+    </div>
   );
 }
