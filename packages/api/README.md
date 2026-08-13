@@ -98,8 +98,34 @@ first segment held.
 **A slug never moves.** `sprite.update` does not recompute it, because it is the
 sprite's address and re-deriving it from a corrected title would break every link
 already shared. Retitling stays free; if you do want the address to follow, call
-the same `claimSlug` from inside `updateSprite`'s transaction — the cost is that
-`updateSprite` stops being the one-statement example it is today.
+the same `claimSlug` from inside `updateSprite`'s transaction, which is already
+there for the rule below.
+
+## One drawing, one sprite
+
+`sprite_pixels_unique` is a unique index over the whole table, not over
+`(author_id, pixels)`: the point is a gallery where no two tiles look alike, and
+« quelqu'un l'a déjà dessiné » is the answer whoever drew it first. The column
+holds the drawing verbatim over an alphabet with no case, so equality on the
+text is equality on the image.
+
+`createSprite` and `updateSprite` both look the drawing up before writing and
+throw `CONFLICT` with `error.sprite.duplicatePixels`, for the reason the slug
+scan gives: the index is the backstop for a race, and matching
+`UNIQUE constraint failed: sprite.pixels` would put a driver string in front of
+an author. Two things follow, and both are load-bearing:
+
+- **The check comes before the UPDATE**, not after it. The index fires on the
+  statement itself, so a check that ran later would never be reached.
+- **Ownership comes before the check.** `updateSprite` now opens with a SELECT
+  scoped to the author — an id that is not the caller's is a `NOT_FOUND`
+  whatever else is wrong with the payload, and a stranger is told nothing about
+  a sprite they cannot edit. Everything happens in one transaction, so the
+  window between the two the SELECT would otherwise open is not there.
+
+The visible consequence is « repartir de ce dessin » in `apps/web`: it copies a
+drawing into the editor, and submitting it untouched is refused. The wording
+says so, and the artboard is already open to change it.
 
 ## Errors and wording
 

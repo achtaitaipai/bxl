@@ -55,7 +55,7 @@ export const spriteRouter = router({
   create: protectedProcedure
     .input(createSpriteInput)
     .mutation(({ ctx, input }) =>
-      createSprite({ input, authorId: ctx.session.user.id }),
+      createSprite({ input, authorId: ctx.session.user.id, t: ctx.t }),
     ),
 
   update: protectedProcedure

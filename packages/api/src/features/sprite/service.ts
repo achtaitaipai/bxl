@@ -5,7 +5,7 @@ import { sprite, spriteLike, user } from '@repo/db/schema';
 // other string — but in the locale *this* request asked for.
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, exists, like, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, exists, like, lt, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { SLUG_MAX_LENGTH, spriteId } from '@repo/contract/sprite';
 import {
@@ -509,14 +509,57 @@ async function claimSlug(tx: Transaction, title: string): Promise<string> {
   return `${base}-${next}`;
 }
 
+/**
+ * Refuses a drawing the table already holds, inside the caller's transaction.
+ *
+ * A SELECT rather than a branch on `sprite_pixels_unique`, for the reason
+ * `claimSlug` gives: catching the violation would mean matching the driver's
+ * `UNIQUE constraint failed: sprite.pixels`, and the author would be told about
+ * an index. The index stays as the backstop — a race between two writers of the
+ * same drawing dies there, as an `INTERNAL_SERVER_ERROR`.
+ *
+ * `exceptId` is what makes editing a sprite without touching its drawing legal:
+ * the row it would collide with is itself.
+ */
+async function assertPixelsFree(
+  tx: Transaction,
+  {
+    pixels,
+    exceptId,
+    t,
+  }: { pixels: string; exceptId?: string; t: TranslateFn },
+) {
+  const [taken] = await tx
+    .select({ id: sprite.id })
+    .from(sprite)
+    .where(
+      and(
+        eq(sprite.pixels, pixels),
+        exceptId ? ne(sprite.id, exceptId) : undefined,
+      ),
+    )
+    .limit(1);
+
+  if (taken) {
+    throw new TRPCError({
+      code: 'CONFLICT',
+      message: t('error.sprite.duplicatePixels'),
+    });
+  }
+}
+
 export async function createSprite({
   input,
   authorId,
+  t,
 }: {
   input: CreateSpriteInput;
   authorId: string;
+  t: TranslateFn;
 }) {
   return db.transaction(async (tx) => {
+    await assertPixelsFree(tx, { pixels: input.pixels, t });
+
     // In the same transaction as the insert: SQLite admits one writer at a
     // time, so no second create can slip between the scan and the row it
     // reserves.
@@ -557,26 +600,53 @@ export async function updateSprite({
 }) {
   const { id, ...values } = input;
 
-  // The slug is not among `values` and is not recomputed here: it is the
-  // sprite's address, and re-deriving it from a corrected title would break
-  // every link already shared. Retitling is free; the address is not.
-  //
-  // Ownership lives in the WHERE clause rather than in a preceding SELECT: one
-  // statement, and no window between the check and the write.
-  const [row] = await db
-    .update(sprite)
-    .set(values)
-    .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
-    .returning({ id: sprite.id });
+  // A transaction for the same reason `createSprite` is one: the drawing has to
+  // be looked up and taken without a second writer slipping in between, and the
+  // `begin immediate` libsql opens is what holds the write lock across both.
+  return db.transaction(async (tx) => {
+    // Ownership before the drawing, and both before the write: an id that is
+    // not the caller's is a 404 whatever else is wrong with the payload, and a
+    // stranger is told nothing about the sprite they cannot edit.
+    const [owned] = await tx
+      .select({ id: sprite.id })
+      .from(sprite)
+      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .limit(1);
 
-  if (!row) {
-    throw new TRPCError({
-      code: 'NOT_FOUND',
-      message: t('error.sprite.notFound'),
-    });
-  }
+    if (!owned) {
+      throw new TRPCError({
+        code: 'NOT_FOUND',
+        message: t('error.sprite.notFound'),
+      });
+    }
 
-  return row;
+    // Before the UPDATE rather than after it: `sprite_pixels_unique` fires on
+    // the statement itself, so a check that came later would never be reached —
+    // the author would get the driver's message instead of this one.
+    await assertPixelsFree(tx, { pixels: values.pixels, exceptId: id, t });
+
+    // The slug is not among `values` and is not recomputed here: it is the
+    // sprite's address, and re-deriving it from a corrected title would break
+    // every link already shared. Retitling is free; the address is not.
+    //
+    // The ownership predicate stays in the WHERE clause even though the SELECT
+    // above already settled it: it costs nothing, and it is what a reader of
+    // this statement alone learns the rule from.
+    const [row] = await tx
+      .update(sprite)
+      .set(values)
+      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .returning({ id: sprite.id });
+
+    if (!row) {
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'The update returned no row.',
+      });
+    }
+
+    return row;
+  });
 }
 
 /**

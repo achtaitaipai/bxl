@@ -70,7 +70,13 @@ export async function createUser(
   return row;
 }
 
-/** A legal drawing: a diagonal, so it is neither empty nor all one colour. */
+/**
+ * A legal drawing: a diagonal, so it is neither empty nor all one colour.
+ *
+ * One drawing, and `sprite_pixels_unique` lets one row hold it — so this is for
+ * the test that publishes once, or that never gets as far as a row. Anything
+ * that wants two sprites wants `testPixels()`.
+ */
 export const TEST_PIXELS =
   '0-------' +
   '-0------' +
@@ -82,24 +88,53 @@ export const TEST_PIXELS =
   '-------0';
 
 /**
+ * A legal drawing that belongs to `n` alone: the number across the top row,
+ * over the body of `TEST_PIXELS`.
+ *
+ * The digits are what keep these apart — from each other, and from
+ * `TEST_PIXELS`, whose own top row is `0-------` and so carries a `-` wherever
+ * one of these carries a digit.
+ */
+function pixelsFor(n: number): string {
+  // The last eight, so the top row is a row whatever the counter has reached.
+  return String(n).padStart(8, '0').slice(-8) + TEST_PIXELS.slice(8);
+}
+
+/**
+ * The next such drawing, for a test that needs one of its own.
+ *
+ * `sprite_pixels_unique` is why: a test that wants two sprites wants two
+ * drawings, and reusing the constant would now be a CONFLICT rather than a
+ * detail of the fixture.
+ */
+export function testPixels(): string {
+  sequence += 1;
+
+  return pixelsFor(sequence);
+}
+
+/**
  * A sprite, inserted directly so the test owns `likeCount` and `createdAt` — the
  * two columns the feed's keyset is built on, and neither of which the `create`
  * procedure lets a caller choose.
  *
  * The slug comes from the sequence rather than from the title: this bypasses the
- * service that derives one, and the column is unique.
+ * service that derives one, and the column is unique. So is the drawing, which
+ * is why every row gets its own rather than the shared constant — the same
+ * number as the slug, so a row is the one thing under both names.
  */
 export async function createSpriteRow(
   values: Partial<typeof sprite.$inferInsert> & { authorId: string },
 ) {
   sequence += 1;
+  const n = sequence;
 
   const [row] = await db
     .insert(sprite)
     .values({
-      title: `Sprite ${sequence}`,
-      slug: `sprite-${sequence}`,
-      pixels: TEST_PIXELS,
+      title: `Sprite ${n}`,
+      slug: `sprite-${n}`,
+      pixels: pixelsFor(n),
       category: 'objects',
       ...values,
     })

@@ -29,9 +29,13 @@ test('a guest keeps their sprites when they open an account', async ({
   // The same two clicks publish.spec.ts explains: `spritePixels` refuses an
   // untouched canvas, and a cell's accessible name changes under the click, so
   // the cells are addressed by coordinates.
+  //
+  // A row below the one that spec paints, because `sprite_pixels_unique` makes
+  // a drawing a claim: the sprite published here outlives the test, and an
+  // identical one submitted later in the run would be refused.
   await page.getByRole('radio', { name: t('sprite.color.red') }).click();
   const canvas = page.getByRole('grid', { name: t('sprite.form.canvas') });
-  const row = canvas.getByRole('row').nth(3);
+  const row = canvas.getByRole('row').nth(4);
   await row.getByRole('gridcell').nth(2).click();
   await row.getByRole('gridcell').nth(3).click();
 

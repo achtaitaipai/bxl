@@ -4,15 +4,19 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { slugify } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
-import { TEST_PIXELS, createSpriteRow, createUser } from '#tests/helpers/db';
+import { createSpriteRow, createUser, testPixels } from '#tests/helpers/db';
 
-/** Only the title varies across this file; the rest is a legal sprite. */
-async function publish(title: string) {
+/**
+ * Only the title varies across this file; the rest is a legal sprite — a
+ * drawing of its own each time, `sprite_pixels_unique` being a rule these tests
+ * are not about.
+ */
+async function publish(title: string, pixels = testPixels()) {
   const author = await createUser();
 
   return caller(sessionFor(author)).sprite.create({
     title,
-    pixels: TEST_PIXELS,
+    pixels,
     category: 'objects',
   });
 }
@@ -90,12 +94,13 @@ describe('sprite.create slug', () => {
 
 describe('sprite.bySlug', () => {
   it('answers the address the create returned', async () => {
-    const { slug } = await publish('Château fort');
+    const pixels = testPixels();
+    const { slug } = await publish('Château fort', pixels);
 
     await expect(caller().sprite.bySlug({ slug })).resolves.toMatchObject({
       slug: 'chateau-fort',
       title: 'Château fort',
-      pixels: TEST_PIXELS,
+      pixels,
     });
   });
 
@@ -144,16 +149,19 @@ describe('sprite.update slug', () => {
   it('leaves it where it was, because it is an address', async () => {
     const author = await createUser();
     const as = caller(sessionFor(author));
+    const pixels = testPixels();
     const created = await as.sprite.create({
       title: 'Château fort',
-      pixels: TEST_PIXELS,
+      pixels,
       category: 'objects',
     });
 
     await as.sprite.update({
       id: created.id,
       title: 'Donjon',
-      pixels: TEST_PIXELS,
+      // The drawing it already has: an edit that leaves it alone must not
+      // collide with the row it belongs to.
+      pixels,
       category: 'objects',
     });
 

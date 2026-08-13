@@ -65,7 +65,8 @@ export const sprite = sqliteTable(
     // The drawing: 64 characters, one per pixel, read row by row. Deliberately
     // no CHECK — expressing "64 characters from an eleven-symbol alphabet" in
     // SQLite takes a `glob` pattern no reader would thank us for, and the zod
-    // schema in `@repo/contract` is where that rule is legible.
+    // schema in `@repo/contract` is where that rule is legible. Unique, though:
+    // see `sprite_pixels_unique` below.
     pixels: text('pixels').notNull(),
     category: text('category', { enum: SPRITE_CATEGORIES }).notNull(),
     authorId: text('author_id')
@@ -105,6 +106,16 @@ export const sprite = sqliteTable(
     // race between two writers. It is still what makes "unique" true rather
     // than merely intended — and what a reader of the schema learns it from.
     uniqueIndex('sprite_slug_unique').on(table.slug),
+    // One drawing, one sprite — across the whole table, not per author: the
+    // point is a gallery where no two tiles look alike, and « quelqu'un l'a
+    // déjà dessiné » is the answer either way.
+    //
+    // The column holds the drawing verbatim and its alphabet has no case, so
+    // equality on the text *is* equality on the image: two rows collide exactly
+    // when they would render the same 8×8. The service looks the drawing up
+    // before writing, for the same reason `claimSlug` does — this index is the
+    // backstop for a race, and what makes the rule true rather than intended.
+    uniqueIndex('sprite_pixels_unique').on(table.pixels),
     categoryCheck,
   ],
 );

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `sprite_pixels_unique` ON `sprite` (`pixels`);

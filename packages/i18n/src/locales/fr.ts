@@ -197,6 +197,8 @@ export const fr = {
   // Server-side errors, surfaced as-is by the client
   'error.sprite.notFound': 'Ce sprite est introuvable.',
   'error.sprite.malformedCursor': 'Curseur de pagination invalide.',
+  'error.sprite.duplicatePixels':
+    'Ce dessin existe déjà : chaque sprite est unique.',
   'error.internal': 'Une erreur inattendue est survenue. Réessayez plus tard.',
   'error.rateLimited':
     'Trop de requêtes. Patientez un instant avant de réessayer.',

@@ -94,6 +94,17 @@ test('a new account can sign up, publish, edit and delete a sprite', async ({
   // The title is not copied — the author names their own version.
   await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue('');
 
+  // …and naming it is all this would do: the drawing is the one published
+  // above, which `sprite_pixels_unique` allows exactly one sprite to hold. The
+  // refusal is worded rather than a driver message, which is the whole point of
+  // the check that precedes the insert.
+  await page.getByLabel(t('sprite.form.title')).fill(`${title} (copie)`);
+  await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    t('error.sprite.duplicatePixels'),
+  );
+  await expect(page).toHaveURL(/\/sprites\/new\?sprite=/);
+
   await page.getByRole('link', { name: t('common.cancel') }).click();
   await expect(page).toHaveURL(/\/my-sprites$/);
 
