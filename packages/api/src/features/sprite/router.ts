@@ -15,6 +15,7 @@ import {
   likeSprite,
   listSprites,
   listSpritesByAuthor,
+  publishSprite,
   unlikeSprite,
   updateSprite,
 } from '#features/sprite/service';
@@ -62,6 +63,15 @@ export const spriteRouter = router({
     .input(updateSpriteInput)
     .mutation(({ ctx, input }) =>
       updateSprite({ input, userId: ctx.session.user.id, t: ctx.t }),
+    ),
+
+  // Publishing, from a list that holds nothing but ids. There is no procedure
+  // going the other way: an address handed around is not taken back, so the
+  // status has one door and it opens once.
+  publish: protectedProcedure
+    .input(spriteIdInput)
+    .mutation(({ ctx, input }) =>
+      publishSprite({ id: input.id, userId: ctx.session.user.id, t: ctx.t }),
     ),
 
   remove: protectedProcedure

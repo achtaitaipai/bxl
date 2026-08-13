@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useForm } from '@tanstack/react-form';
 import {
   Button,
@@ -20,17 +20,43 @@ import {
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
 import { zodValidator } from '#/utils/form-validation';
 
-export type SpriteFormValues = CreateSpriteInput;
+/**
+ * The sprite as this form holds it — the status aside.
+ *
+ * Not a field: where the sprite goes is said by the button that was pressed,
+ * and only the create screen has two answers to give. The schema keeps its
+ * default, so a caller that submits these three values alone still publishes.
+ */
+const spriteFormInput = createSpriteInput.omit({ status: true });
+
+export type SpriteFormValues = Omit<CreateSpriteInput, 'status'>;
+
+/** The two ways out of a form that has two. */
+const SECONDARY_SUBMIT = 'secondary';
 
 type SpriteFormProps = {
   /** Absent when creating; the loaded sprite when editing. */
   defaultValues?: SpriteFormValues;
   submitLabel: string;
+  /**
+   * A second way to submit, beside the first — « Enregistrer » next to
+   * « Publier » on the create screen, « Enregistrer et publier » next to
+   * « Enregistrer » on the edit one.
+   *
+   * Two submits rather than a visibility field, because the two gestures do not
+   * differ by a value the author sets and then confirms: they differ by what
+   * pressing the button does, and a button already says that. Both validate the
+   * same drawing, so neither can be a link out of the form.
+   */
+  secondarySubmit?: {
+    label: string;
+    onSubmit: (values: SpriteFormValues) => void;
+  };
   pending: boolean;
   /** Server-side failure for the whole form. */
   error: string | null;
   onSubmit: (values: SpriteFormValues) => void;
-  /** Extra controls next to the submit button — « Annuler », « Supprimer »… */
+  /** Extra controls next to the submit buttons — « Annuler », « Supprimer »… */
   actions?: ReactNode;
 };
 
@@ -50,6 +76,7 @@ export const EMPTY_SPRITE: SpriteFormValues = {
 export function SpriteForm({
   defaultValues,
   submitLabel,
+  secondarySubmit,
   pending,
   error,
   onSubmit,
@@ -57,20 +84,39 @@ export function SpriteForm({
 }: SpriteFormProps) {
   const { t } = useTranslations();
 
+  // Which button submitted, read off the event that starts the submission and
+  // consumed by the handler it starts — so there is no window in which it is
+  // stale. A piece of state would rerender the form for something no field and
+  // no label reads.
+  const secondary = useRef(false);
+
   const form = useForm({
     defaultValues: defaultValues ?? EMPTY_SPRITE,
-    // The very schema the tRPC procedure validates with, so the round-trip is
-    // spared rather than second-guessed. On submit only, as before — the field
-    // does not turn red while it is still being typed into.
-    validators: { onSubmit: zodValidator(createSpriteInput, t) },
+    // The very schema the tRPC procedure validates with, minus the status it
+    // does not ask the author for — so the round-trip is spared rather than
+    // second-guessed. On submit only, as before: the field does not turn red
+    // while it is still being typed into.
+    validators: { onSubmit: zodValidator(spriteFormInput, t) },
     // `.trim()` is part of the schema, so parsing is also what applies it.
-    onSubmit: ({ value }) => onSubmit(createSpriteInput.parse(value)),
+    onSubmit: ({ value }) =>
+      (secondary.current && secondarySubmit
+        ? secondarySubmit.onSubmit
+        : onSubmit)(spriteFormInput.parse(value)),
   });
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        // The button that started this submission, which the browser hands over
+        // rather than the form having to remember a click. `Enter` in a field
+        // names the first submit button, so a keyboard submit is the primary
+        // one — as it reads.
+        const { submitter } = event.nativeEvent;
+        secondary.current =
+          submitter instanceof HTMLButtonElement &&
+          submitter.value === SECONDARY_SUBMIT;
+
         void form.handleSubmit();
       }}
       className="flex flex-col gap-5"
@@ -172,10 +218,23 @@ export function SpriteForm({
         </p>
       )}
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? t('common.pending') : submitLabel}
         </Button>
+        {secondarySubmit && (
+          // `value` is what the handler above reads back off the submitter. No
+          // `name` with it: this is never posted, the form being submitted in
+          // JavaScript.
+          <Button
+            type="submit"
+            value={SECONDARY_SUBMIT}
+            variant="outline"
+            disabled={pending}
+          >
+            {secondarySubmit.label}
+          </Button>
+        )}
         {actions}
       </div>
     </form>

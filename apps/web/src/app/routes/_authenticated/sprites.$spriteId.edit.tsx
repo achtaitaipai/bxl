@@ -2,15 +2,21 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { useDeleteSprite } from '#/features/sprite/api/delete-sprite';
 import {
   spriteQueryOptions,
   useSpriteQuery,
 } from '#/features/sprite/api/get-sprite';
+import { useInvalidateSprites } from '#/features/sprite/api/invalidate-sprites';
+import { usePublishSprite } from '#/features/sprite/api/publish-sprite';
 import { useUpdateSprite } from '#/features/sprite/api/update-sprite';
 import { DeleteSpriteButton } from '#/features/sprite/components/delete-sprite-button';
-import { SpriteForm } from '#/features/sprite/components/sprite-form';
+import {
+  SpriteForm,
+  type SpriteFormValues,
+} from '#/features/sprite/components/sprite-form';
 import { MessageScreen } from '#/app/components/message-screen';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
@@ -30,12 +36,44 @@ function EditSprite() {
   const sprite = useSpriteQuery(spriteId);
 
   const backToMySprites = () => router.navigate({ to: '/my-sprites' });
-  const update = useUpdateSprite({ onSuccess: backToMySprites });
+  const invalidateSprites = useInvalidateSprites();
+  // Neither an `onSuccess` nor an invalidation on the update: the two buttons
+  // below end differently — one leaves, the other publishes first — so both the
+  // navigation and the refresh belong to the gesture rather than to the save.
+  const update = useUpdateSprite({ invalidate: false });
+  const publish = usePublishSprite();
   const remove = useDeleteSprite({ onSuccess: backToMySprites });
 
-  // Both mutations report in the same place: the form has one error slot, and
-  // only one of the two can be in flight from a single set of controls.
-  const failure = update.error ?? remove.error;
+  /**
+   * Saves, then — for the second button — publishes what was just saved.
+   *
+   * In this order, and awaited: publishing a draft from here has to carry the
+   * edits that are on screen, or « enregistrer et publier » would publish the
+   * version the author has just changed. And it is the publish that can be
+   * refused — the drawing may have been published by someone else meanwhile —
+   * so a failure there leaves the author on a saved sprite, still a draft, with
+   * the reason in the form's error slot.
+   *
+   * One invalidation at the end, whichever way it ended: the publish carries
+   * its own, and the save alone has none, so the lists are refreshed once for a
+   * gesture rather than once per mutation it took.
+   */
+  const save = (values: SpriteFormValues, thenPublish: boolean) => {
+    void (async () => {
+      try {
+        await update.mutateAsync({ id: spriteId, ...values });
+        if (thenPublish) await publish.mutateAsync({ id: spriteId });
+        else await invalidateSprites();
+        await backToMySprites();
+      } catch {
+        // Reported through the mutations' own `error`, just below.
+      }
+    })();
+  };
+
+  // Every mutation reports in the same place: the form has one error slot, and
+  // only one set of controls can be in flight at a time.
+  const failure = update.error ?? publish.error ?? remove.error;
 
   // A whole screen rather than a block under the heading: an id nobody can
   // edit has no form to title. Only when the server says so, though — every
@@ -91,9 +129,19 @@ function EditSprite() {
             key={sprite.data.id}
             defaultValues={sprite.data}
             submitLabel={t('editSprite.submit')}
-            pending={update.isPending}
+            // Only while there is something to publish: a sprite already out
+            // there has no second gesture, publishing being one-way.
+            secondarySubmit={
+              sprite.data.status === SPRITE_DRAFT
+                ? {
+                    label: t('editSprite.publish'),
+                    onSubmit: (values) => save(values, true),
+                  }
+                : undefined
+            }
+            pending={update.isPending || publish.isPending}
             error={failure ? apiErrorMessage(t, failure) : null}
-            onSubmit={(values) => update.mutate({ id: spriteId, ...values })}
+            onSubmit={(values) => save(values, false)}
             actions={
               <>
                 <Button variant="ghost" asChild>

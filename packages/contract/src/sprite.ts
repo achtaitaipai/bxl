@@ -154,12 +154,40 @@ export const listSpritesInput = z.object({
   cursor: z.string().optional(),
 });
 
+/**
+ * Whether a sprite is out in the world or set aside.
+ *
+ * A draft is not a lesser sprite, it is an invisible one: the feed skips it, the
+ * search never matches it, and its address answers a 404 to everyone but its
+ * author. Contract like the categories are — `@repo/db` defaults the column to
+ * it, `@repo/api` filters on it, and the browser reads it to draw a badge.
+ *
+ * The two states are not symmetrical: a sprite goes from draft to published and
+ * never back. Publishing is handing an address around, and nothing takes that
+ * back — so the only thing that can be said about the status after the sprite
+ * exists is `sprite.publish`, and `updateSpriteInput` below does not carry it.
+ */
+export const SPRITE_STATUSES = ['published', 'draft'] as const;
+
+export type SpriteStatus = (typeof SPRITE_STATUSES)[number];
+
+// Named rather than spelled out at each of the four sites that compare against
+// them — one of which is a string inside SQL, where a typo would not be a type
+// error but an index that matches nothing.
+export const SPRITE_PUBLISHED = 'published' satisfies SpriteStatus;
+export const SPRITE_DRAFT = 'draft' satisfies SpriteStatus;
+
+export const spriteStatusInput = z.enum(SPRITE_STATUSES);
+
 // No `slug` here, deliberately: it never arrives from a client. The server
 // derives it from the title on create, and it is read-only from then on.
 export const createSpriteInput = z.object({
   title: z.string().trim().min(TITLE_MIN_LENGTH).max(TITLE_MAX_LENGTH),
   pixels: spritePixels,
   category: spriteCategoryInput,
+  // Publishing stays the default gesture: a caller that says nothing about the
+  // status — every client written before this field existed — still publishes.
+  status: spriteStatusInput.default(SPRITE_PUBLISHED),
 });
 
 // Named on its own because two things validate an id: the procedures, through
@@ -179,7 +207,13 @@ export const spriteSlug = z
 
 export const spriteSlugInput = z.object({ slug: spriteSlug });
 
-export const updateSpriteInput = createSpriteInput.extend(spriteIdInput.shape);
+// Without the status: an edit is about the sprite, not about whether it is out
+// there. Omitted rather than ignored, so « repasser en brouillon » is not a
+// request the server has to refuse — it is one no client can phrase.
+// `sprite.publish` is the one way the status ever moves, and it takes an id.
+export const updateSpriteInput = createSpriteInput
+  .omit({ status: true })
+  .extend(spriteIdInput.shape);
 
 export type ListSpritesInput = z.infer<typeof listSpritesInput>;
 export type CreateSpriteInput = z.infer<typeof createSpriteInput>;

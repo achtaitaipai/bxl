@@ -2,7 +2,11 @@ import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
-import { spritePixels } from '@repo/contract/sprite';
+import {
+  SPRITE_DRAFT,
+  SPRITE_PUBLISHED,
+  spritePixels,
+} from '@repo/contract/sprite';
 import { z } from 'zod';
 
 import { useCreateSprite } from '#/features/sprite/api/create-sprite';
@@ -44,6 +48,12 @@ function NewSprite() {
       <p className="mt-1 text-sm text-muted-foreground">
         {t('newSprite.subtitle')}
       </p>
+      {/* What the two buttons at the foot of the form do, said once and up
+          here: « Enregistrer » is not a lesser « Publier », it is the other
+          half of the choice — and the half that can still be changed. */}
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t('newSprite.statusHint')}
+      </p>
 
       <div className="mt-8">
         <SpriteForm
@@ -52,10 +62,20 @@ function NewSprite() {
           defaultValues={
             sprite ? { ...EMPTY_SPRITE, pixels: sprite } : undefined
           }
+          // Two buttons rather than a field: where the sprite goes is what
+          // pressing one of them does, and only this screen has the choice —
+          // publishing being one-way, an edit has nothing left to decide.
           submitLabel={t('newSprite.submit')}
+          secondarySubmit={{
+            label: t('newSprite.submitDraft'),
+            onSubmit: (values) =>
+              create.mutate({ ...values, status: SPRITE_DRAFT }),
+          }}
           pending={create.isPending}
           error={create.error ? apiErrorMessage(t, create.error) : null}
-          onSubmit={(values) => create.mutate(values)}
+          onSubmit={(values) =>
+            create.mutate({ ...values, status: SPRITE_PUBLISHED })
+          }
           actions={
             <Button variant="ghost" asChild>
               <Link to="/my-sprites">{t('common.cancel')}</Link>

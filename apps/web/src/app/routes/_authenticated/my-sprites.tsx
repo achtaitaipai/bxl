@@ -50,8 +50,10 @@ function MySprites() {
           hasNextPage={query.hasNextPage}
           isFetchingNextPage={query.isFetchingNextPage}
           fetchNextPage={query.fetchNextPage}
-          // The row owns its delete, mutation included — see `MySpriteActions`.
-          renderActions={(sprite) => <MySpriteActions spriteId={sprite.id} />}
+          // The row owns its mutations — see `MySpriteActions`.
+          renderActions={(sprite) => (
+            <MySpriteActions spriteId={sprite.id} status={sprite.status} />
+          )}
         />
       </div>
     </main>

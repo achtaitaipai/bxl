@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 
 // The whole lifecycle rides on one sign-up rather than signing in again: the
-// sprite it publishes is the only one this account owns, so editing and deleting
-// it needs no fixture of its own and leaves the database as it was found.
-test('a new account can sign up, publish, edit and delete a sprite', async ({
+// sprite it draws is the only one this account owns, so publishing, editing and
+// deleting it need no fixture of their own and leave the database as it was
+// found.
+test('a new account can sign up, draft, publish, edit and delete a sprite', async ({
   page,
+  browser,
 }) => {
   // Unique per run: the account outlives the test, and a second run must not
   // collide with the first on the email.
@@ -62,22 +64,91 @@ test('a new account can sign up, publish, edit and delete a sprite', async ({
   await row.getByRole('gridcell').nth(2).click();
   await row.getByRole('gridcell').nth(3).click();
 
-  await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  // Set aside rather than published, so the whole lifecycle starts where an
+  // author's does. Which of the two buttons was pressed is the whole choice —
+  // there is no field to fill in for it.
+  await page.getByRole('button', { name: t('newSprite.submitDraft') }).click();
 
   await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-  // The card for the sprite just published. The account is one run old, so it
-  // owns nothing else, but scoping says what the clicks are aimed at.
+  // The card for the sprite just drawn. The account is one run old, so it owns
+  // nothing else, but scoping says what the clicks are aimed at.
   const card = (name: string) =>
     page.getByRole('article').filter({ hasText: name });
+
+  // Exact: « Publier » is a button in this same card, and the badge is the word
+  // on its own.
+  const draftBadge = (name: string) =>
+    card(name).getByText(t('sprite.status.draft'), { exact: true });
+
+  await expect(draftBadge(title)).toBeVisible();
+
+  // The address the author can already follow, and nobody else can — the one
+  // assertion the whole feature exists for. A fresh context rather than a
+  // second account: it costs no sign-up against the run's rate-limit budget,
+  // and « a visitor with no session » is exactly what it has to be.
+  await card(title).getByRole('link', { name: title }).click();
+  const publicUrl = page.url();
+
+  // The vote is not offered here, and this is the one page where that could go
+  // wrong: the author is signed in, reading their own draft, and the server
+  // would refuse a like on a drawing nobody can reach.
+  const likeButton = page.getByRole('button', {
+    name: t('sprite.like.count', { count: 0 }),
+  });
+  await expect(likeButton).toBeHidden();
+
+  const visitor = await browser.newContext();
+  const visitorPage = await visitor.newPage();
+  await visitorPage.goto(publicUrl);
+  await expect(
+    visitorPage.getByRole('heading', { level: 1, name: t('notFound.title') }),
+  ).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/my-sprites$/);
+  // The row offers the shortcut, and the edit screen takes it further: this
+  // spec goes through the latter, which is the one that saves and publishes in
+  // a single gesture — the failure mode worth a browser is an edit that lands
+  // published without carrying what was just typed.
+  await expect(
+    card(title).getByRole('button', { name: t('mySprites.publish') }),
+  ).toBeVisible();
+
+  await card(title)
+    .getByRole('link', { name: t('common.edit') })
+    .click();
+  await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
+
+  const editedTitle = `${title} (corrigée)`;
+  await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
+  await page.getByRole('button', { name: t('editSprite.publish') }).click();
+
+  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
+  await expect(draftBadge(editedTitle)).toBeHidden();
+  // …and both ways in are gone with it: publishing is one-way.
+  await expect(
+    card(editedTitle).getByRole('button', { name: t('mySprites.publish') }),
+  ).toBeHidden();
+
+  await visitorPage.reload();
+  await expect(
+    visitorPage.getByRole('heading', { name: editedTitle }),
+  ).toBeVisible();
+  await visitor.close();
 
   // The detour through the public page: its « repartir de ce dessin » hands the
   // drawing to the editor through the URL, and the session in hand is what lets
   // this spec assert the artboard on the other side rather than the sign-in it
   // would otherwise be sent to. The two red pixels above are what identifies
   // the drawing as this one and not an empty canvas.
-  await card(title).getByRole('link', { name: title }).click();
+  await card(editedTitle).getByRole('link', { name: editedTitle }).click();
+  // Back, now that the drawing is somewhere a reader can meet it — the same
+  // locator as above, so the pair says the vote follows the status.
+  await expect(likeButton).toBeVisible();
+
   await page.getByRole('link', { name: t('sprite.detail.duplicate') }).click();
   await expect(page).toHaveURL(/\/sprites\/new\?sprite=/);
 
@@ -108,22 +179,15 @@ test('a new account can sign up, publish, edit and delete a sprite', async ({
   await page.getByRole('link', { name: t('common.cancel') }).click();
   await expect(page).toHaveURL(/\/my-sprites$/);
 
-  await card(title)
-    .getByRole('link', { name: t('common.edit') })
-    .click();
-  await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
-
-  const editedTitle = `${title} (corrigée)`;
-  await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
-  await page.getByRole('button', { name: t('editSprite.submit') }).click();
-
-  await expect(page).toHaveURL(/\/my-sprites$/);
-  await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
-
   await card(editedTitle)
     .getByRole('link', { name: t('common.edit') })
     .click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
+
+  // Nothing left to publish, so the second submit is not there to press.
+  await expect(
+    page.getByRole('button', { name: t('editSprite.publish') }),
+  ).toBeHidden();
 
   // Deleted from the edit page on purpose: there the control sits inside the
   // form, and arming it must not submit the form it is nested in. A button

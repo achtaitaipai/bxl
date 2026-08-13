@@ -9,6 +9,7 @@ import {
   SpriteView,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
@@ -32,6 +33,9 @@ type SpriteSpecimenProps = {
 export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
   const { t } = useTranslations();
   const { title, category, author, createdAt } = sprite;
+  // Only its author ever reads this page while it is true — the server serves
+  // the address to nobody else.
+  const isDraft = sprite.status === SPRITE_DRAFT;
   // Normalised once, for the three things that read it below. The view and the
   // count both tolerate a character outside the alphabet on their own — but
   // `spritePixels`, the schema behind the link at the foot, refuses one
@@ -57,6 +61,14 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
       </h1>
 
       <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+        {/* The author is reading a preview rather than the page as it will be
+            read, so the sheet says so. */}
+        {isDraft && (
+          <>
+            <span className="text-foreground">{t('sprite.status.draft')}</span>
+            <span aria-hidden>·</span>
+          </>
+        )}
         <span>{t(CATEGORY_KEYS[category])}</span>
         <span aria-hidden>·</span>
         <span>
@@ -80,15 +92,20 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
       </div>
 
       <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-foreground pt-5">
-        <LikeButton
-          spriteId={sprite.id}
-          likeCount={sprite.likeCount}
-          likedByMe={sprite.likedByMe}
-          isSignedIn={isSignedIn}
-          variant="outline"
-          size="md"
-          labelled
-        />
+        {/* Gone on a draft, exactly as on its card in « mes sprites »: the
+            server refuses a like on a drawing nobody can reach, and the one
+            person who can open this page is the author it would refuse. */}
+        {!isDraft && (
+          <LikeButton
+            spriteId={sprite.id}
+            likeCount={sprite.likeCount}
+            likedByMe={sprite.likedByMe}
+            isSignedIn={isSignedIn}
+            variant="outline"
+            size="md"
+            labelled
+          />
+        )}
         {/* The drawing, handed to the editor as a starting point. A link rather
             than a button: it is a page, and a signed-out visitor follows it
             through sign-in and lands on the same prefilled artboard. */}

@@ -7,8 +7,9 @@ edge cases — that is what `packages/api`'s suite is for, where a case costs
 milliseconds instead of a browser. What lives here is the paths that span every
 tier at once, and whose breakage no unit test would catch: the feed renders, a
 sprite has its own address, validation and sign-in errors surface, an account can
-sign up and publish, a like round-trips and replays after signing in, and a guest
-keeps what they drew when they open an account.
+sign up and publish, a sprite set aside as a draft leaves the feed and its own
+address, a like round-trips and replays after signing in, and a guest keeps what
+they drew when they open an account.
 
 ```sh
 pnpm --filter @repo/e2e exec playwright install chromium   # once

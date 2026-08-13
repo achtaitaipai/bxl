@@ -80,6 +80,96 @@ describe('sprite.create drawing', () => {
   });
 });
 
+describe('a drawing held as a draft', () => {
+  it('is free for two authors at once', async () => {
+    const first = await publisher();
+    const second = await publisher();
+
+    await first.sprite.create({
+      title: 'Fantôme',
+      pixels: GHOST,
+      category: 'people',
+      status: 'draft',
+    });
+
+    // A draft claims nothing, so the second author is not told that someone
+    // else got there first — nobody has, yet.
+    await expect(
+      second.sprite.create({
+        title: 'Revenant',
+        pixels: GHOST,
+        category: 'symbols',
+        status: 'draft',
+      }),
+    ).resolves.toMatchObject({ slug: 'revenant' });
+  });
+
+  it('does not stand in the way of someone publishing it', async () => {
+    const first = await publisher();
+    const second = await publisher();
+
+    await first.sprite.create({
+      title: 'Fantôme',
+      pixels: GHOST,
+      category: 'people',
+      status: 'draft',
+    });
+
+    await expect(
+      second.sprite.create({
+        title: 'Revenant',
+        pixels: GHOST,
+        category: 'symbols',
+      }),
+    ).resolves.toMatchObject({ slug: 'revenant' });
+  });
+
+  it('collides at the moment the second author publishes it', async () => {
+    const first = await publisher();
+    const second = await publisher();
+
+    await first.sprite.create({
+      title: 'Fantôme',
+      pixels: GHOST,
+      category: 'people',
+    });
+    const draft = await second.sprite.create({
+      title: 'Revenant',
+      pixels: GHOST,
+      category: 'symbols',
+      status: 'draft',
+    });
+
+    await expect(second.sprite.publish({ id: draft.id })).rejects.toMatchObject(
+      { code: 'CONFLICT' },
+    );
+
+    const [row] = await db.select().from(sprite).where(eq(sprite.id, draft.id));
+    expect(row?.status).toBe('draft');
+  });
+
+  it('is what `sprite_pixels_unique` itself says, not only the service', async () => {
+    const author = await createUser();
+
+    // Straight through drizzle, past every check the service runs: two drafts
+    // holding one drawing are legal rows.
+    await createSpriteRow({
+      authorId: author.id,
+      pixels: GHOST,
+      status: 'draft',
+    });
+    await expect(
+      createSpriteRow({ authorId: author.id, pixels: GHOST, status: 'draft' }),
+    ).resolves.toMatchObject({ pixels: GHOST });
+
+    // A published one beside them is legal too — and a second is not.
+    await createSpriteRow({ authorId: author.id, pixels: GHOST });
+    await expect(
+      createSpriteRow({ authorId: author.id, pixels: GHOST }),
+    ).rejects.toThrow();
+  });
+});
+
 describe('sprite.update drawing', () => {
   it('leaves an edit that keeps its own drawing alone', async () => {
     const owner = await createUser();

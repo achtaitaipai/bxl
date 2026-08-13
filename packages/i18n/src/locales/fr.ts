@@ -141,6 +141,7 @@ export const fr = {
   'sprite.detail.duplicate': 'Repartir de ce dessin',
   'sprite.detail.download': 'Télécharger en PNG',
   'sprite.detail.downloadError': 'Téléchargement impossible.',
+  'sprite.status.draft': 'Brouillon',
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
@@ -175,11 +176,19 @@ export const fr = {
   'mySprites.subtitle': 'Vous seul pouvez les modifier ou les supprimer.',
   'mySprites.empty': "Vous n'avez encore rien dessiné. À vous de jouer.",
   'mySprites.deleteError': 'Suppression impossible : {{message}}',
+  'mySprites.publish': 'Publier',
+  'mySprites.publishError': 'Publication impossible : {{message}}',
 
   // New sprite
   'newSprite.title': 'Dessiner un sprite',
-  'newSprite.subtitle': "Il grimpera dans le classement à chaque j'aime.",
+  'newSprite.subtitle':
+    "Huit pixels sur huit, dix couleurs, et un dessin que personne n'a encore publié.",
   'newSprite.submit': 'Publier',
+  'newSprite.submitDraft': 'Enregistrer',
+  // What the two buttons mean, beside them rather than on them: the words
+  // « publier » and « enregistrer » say which is which, not what each costs.
+  'newSprite.statusHint':
+    'Publier met le sprite dans le feed, à son adresse, pour de bon. Enregistrer le garde en brouillon, visible de vous seul.',
 
   // Edit sprite
   'editSprite.title': 'Modifier le sprite',
@@ -189,6 +198,7 @@ export const fr = {
   'editSprite.notFound':
     'Ce sprite est introuvable, ou il ne vous appartient pas.',
   'editSprite.back': 'Retour à mes sprites',
+  'editSprite.publish': 'Enregistrer et publier',
 
   // Not found — an unknown URL, or a notFound() thrown by a route
   'notFound.title': 'Page introuvable',

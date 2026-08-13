@@ -7,7 +7,11 @@ import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
 import { and, desc, eq, exists, like, lt, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
-import { SLUG_MAX_LENGTH, spriteId } from '@repo/contract/sprite';
+import {
+  SLUG_MAX_LENGTH,
+  SPRITE_PUBLISHED,
+  spriteId,
+} from '@repo/contract/sprite';
 import {
   COLOR_CURSOR_PREFIX,
   SHUFFLE_MODULUS,
@@ -289,6 +293,10 @@ function spriteColumns(viewerId: string | undefined) {
     slug: sprite.slug,
     pixels: sprite.pixels,
     category: sprite.category,
+    // Always `published` on the feed and on a stranger's read — the queries
+    // below see to that — so this is only ever news on « mes sprites » and on
+    // the author's own preview of a draft.
+    status: sprite.status,
     likeCount: sprite.likeCount,
     createdAt: sprite.createdAt,
     authorId: sprite.authorId,
@@ -305,6 +313,7 @@ type SpriteRow = Pick<
   | 'slug'
   | 'pixels'
   | 'category'
+  | 'status'
   | 'likeCount'
   | 'createdAt'
   | 'authorId'
@@ -324,6 +333,7 @@ function toSpriteItem(row: SpriteRow) {
     slug: row.slug,
     pixels: row.pixels,
     category: row.category,
+    status: row.status,
     likeCount: row.likeCount,
     likedByMe: row.likedByMe,
     // Serialised here rather than left as a `Date`: without a transformer the
@@ -381,10 +391,19 @@ async function querySprites({
   cursor,
   authorId,
   viewerId,
+  includeDrafts,
   t,
 }: ListSpritesInput & {
   authorId?: string;
   viewerId?: string;
+  /**
+   * Whether the caller is entitled to the sprites their author set aside.
+   *
+   * A parameter of the service and not of `listSpritesInput`: the answer is the
+   * procedure's, never the request's. Required rather than defaulted, so a
+   * third way of listing sprites has to say which of the two it is.
+   */
+  includeDrafts: boolean;
   t: TranslateFn;
 }) {
   const fields = cursorFields(sort, seed);
@@ -403,6 +422,9 @@ async function querySprites({
         // the sort's own key either way, so all three still paginate.
         matchesQuery(q),
         authorId ? eq(sprite.authorId, authorId) : undefined,
+        // Constant across the pages of one feed, so the keyset is untouched by
+        // it: a cursor still points at the row it was cut from.
+        includeDrafts ? undefined : eq(sprite.status, SPRITE_PUBLISHED),
         after,
       ),
     )
@@ -423,14 +445,21 @@ async function querySprites({
 export function listSprites(
   input: ListSpritesInput & { viewerId?: string; t: TranslateFn },
 ) {
-  return querySprites(input);
+  // The search and the suggestions come through here too, so a draft is out of
+  // all three at once.
+  return querySprites({ ...input, includeDrafts: false });
 }
 
 export function listSpritesByAuthor(
   input: ListSpritesInput & { authorId: string; t: TranslateFn },
 ) {
-  // The author is the reader here, so the two ids are the same one.
-  return querySprites({ ...input, viewerId: input.authorId });
+  // The author is the reader here, so the two ids are the same one — and the
+  // one list where a draft belongs, since this is where it is worked on.
+  return querySprites({
+    ...input,
+    viewerId: input.authorId,
+    includeDrafts: true,
+  });
 }
 
 /**
@@ -439,7 +468,11 @@ export function listSpritesByAuthor(
  * Public, and the only read that is: a slug is what an author hands around, so
  * the page behind it has to open for someone who has never signed in. The
  * session is still read when there is one, because it is what fills in
- * `likedByMe`.
+ * `likedByMe` — and, now, what opens a draft to the one person entitled to it.
+ *
+ * A draft read by anyone else takes the same `NOT_FOUND` as an address nobody
+ * claimed. Deliberately the same: telling a visitor that the sprite exists but
+ * is not theirs to see is telling them that it exists.
  */
 export async function getSpriteBySlug({
   slug,
@@ -454,7 +487,17 @@ export async function getSpriteBySlug({
     .select(spriteColumns(viewerId))
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
-    .where(eq(sprite.slug, slug))
+    .where(
+      and(
+        eq(sprite.slug, slug),
+        // `or` drops an `undefined` branch, so a visitor with no session reads
+        // exactly « published only » rather than a condition with a hole in it.
+        or(
+          eq(sprite.status, SPRITE_PUBLISHED),
+          viewerId ? eq(sprite.authorId, viewerId) : undefined,
+        ),
+      ),
+    )
     .limit(1);
 
   if (!row) {
@@ -486,6 +529,9 @@ export async function getOwnedSprite({
       slug: sprite.slug,
       pixels: sprite.pixels,
       category: sprite.category,
+      // A field of the form like the others, and the only place its value can
+      // come from: the edit screen opens on the status the sprite is in.
+      status: sprite.status,
     })
     .from(sprite)
     .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
@@ -581,13 +627,17 @@ async function claimSlug(tx: Transaction, title: string): Promise<string> {
 }
 
 /**
- * Refuses a drawing the table already holds, inside the caller's transaction.
+ * Refuses a drawing the gallery already holds, inside the caller's transaction.
  *
  * A SELECT rather than a branch on `sprite_pixels_unique`, for the reason
  * `claimSlug` gives: catching the violation would mean matching the driver's
  * `UNIQUE constraint failed: sprite.pixels`, and the author would be told about
  * an index. The index stays as the backstop — a race between two writers of the
  * same drawing dies there, as an `INTERNAL_SERVER_ERROR`.
+ *
+ * Published rows only, exactly like the index it backstops: a drawing set aside
+ * claims nothing. Which is also why every caller asks itself first whether what
+ * it is writing is published at all — a draft goes through none of this.
  *
  * `exceptId` is what makes editing a sprite without touching its drawing legal:
  * the row it would collide with is itself.
@@ -606,6 +656,7 @@ async function assertPixelsFree(
     .where(
       and(
         eq(sprite.pixels, pixels),
+        eq(sprite.status, SPRITE_PUBLISHED),
         exceptId ? ne(sprite.id, exceptId) : undefined,
       ),
     )
@@ -629,7 +680,12 @@ export async function createSprite({
   t: TranslateFn;
 }) {
   return db.transaction(async (tx) => {
-    await assertPixelsFree(tx, { pixels: input.pixels, t });
+    // A draft claims no drawing, so it is not held to one being free — the
+    // check comes back when the sprite is published, in `updateSprite` or in
+    // `setSpriteStatus`.
+    if (input.status === SPRITE_PUBLISHED) {
+      await assertPixelsFree(tx, { pixels: input.pixels, t });
+    }
 
     // In the same transaction as the insert: SQLite admits one writer at a
     // time, so no second create can slip between the scan and the row it
@@ -679,7 +735,7 @@ export async function updateSprite({
     // not the caller's is a 404 whatever else is wrong with the payload, and a
     // stranger is told nothing about the sprite they cannot edit.
     const [owned] = await tx
-      .select({ id: sprite.id })
+      .select({ status: sprite.status })
       .from(sprite)
       .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
       .limit(1);
@@ -694,7 +750,13 @@ export async function updateSprite({
     // Before the UPDATE rather than after it: `sprite_pixels_unique` fires on
     // the statement itself, so a check that came later would never be reached —
     // the author would get the driver's message instead of this one.
-    await assertPixelsFree(tx, { pixels: values.pixels, exceptId: id, t });
+    //
+    // And only for a sprite that is out there. An edit cannot change that —
+    // the input does not carry the status — so the row's own is the answer, and
+    // redrawing a draft is nobody else's business.
+    if (owned.status === SPRITE_PUBLISHED) {
+      await assertPixelsFree(tx, { pixels: values.pixels, exceptId: id, t });
+    }
 
     // The slug is not among `values` and is not recomputed here: it is the
     // sprite's address, and re-deriving it from a corrected title would break
@@ -721,6 +783,90 @@ export async function updateSprite({
 }
 
 /**
+ * Sends a draft out into the world — the gesture « mes sprites » offers on a row.
+ *
+ * The only way the status ever moves, and it moves one way. Its own procedure
+ * rather than a call to `updateSprite`: that one demands the whole sprite back,
+ * and a row in a list holds an id. Idempotent, publishing what is already
+ * published being nothing at all — so a request the client retried is harmless.
+ */
+export async function publishSprite({
+  id,
+  userId,
+  t,
+}: {
+  id: string;
+  userId: string;
+  t: TranslateFn;
+}) {
+  // A transaction for the reason `updateSprite` is one: publishing looks the
+  // drawing up and then takes it, and no second writer may slip between.
+  return db.transaction(async (tx) => {
+    // Ownership first, as everywhere: an id that is not the caller's is a 404
+    // whatever they meant to do with it. It brings the drawing back, which is
+    // what the check below needs and what the input does not carry.
+    const [owned] = await tx
+      .select({ pixels: sprite.pixels, status: sprite.status })
+      .from(sprite)
+      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .limit(1);
+
+    if (!owned) {
+      throw new TRPCError({
+        code: 'NOT_FOUND',
+        message: t('error.sprite.notFound'),
+      });
+    }
+
+    // Where the retried request stops, written out rather than fallen into: it
+    // is what keeps the UPDATE below from claiming the drawing a second time,
+    // and — since that UPDATE moves a date — from carrying a sprite back to the
+    // top of the feed every time a client sends the mutation again.
+    if (owned.status === SPRITE_PUBLISHED) {
+      return { id, status: SPRITE_PUBLISHED };
+    }
+
+    // The moment the drawing stops being the author's own business. No
+    // `exceptId` to go with it: the row is still a draft, and the index this
+    // backstops holds published rows alone, so it is not among the rows it
+    // could collide with.
+    await assertPixelsFree(tx, { pixels: owned.pixels, t });
+
+    const [row] = await tx
+      .update(sprite)
+      .set({
+        status: SPRITE_PUBLISHED,
+        // The date the gallery reads the sprite by, moved to the moment it
+        // enters it. « Les plus récents » is the feed's default order and this
+        // is the column it walks, so a drawing set aside for three weeks would
+        // otherwise arrive three weeks down a feed nobody scrolls that far —
+        // published and unseen, which is the one thing publishing is for.
+        //
+        // Which is also why the column keeps its name: for a sprite published
+        // outright — every sprite before this feature, and every sprite whose
+        // author never used it — the two moments are the same one. What it
+        // holds is when the sprite appeared, and a draft never appeared. The
+        // date it was drawn on was shown to nobody, `updatedAt` being what
+        // records that the author has been at work.
+        createdAt: new Date(),
+      })
+      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .returning({ id: sprite.id, status: sprite.status });
+
+    if (!row) {
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'The publish update returned no row.',
+      });
+    }
+
+    // `updatedAt` is left to its `$onUpdate`, unlike in `setSpriteLike`: this is
+    // the author acting on their own sprite, which is what that column records.
+    return row;
+  });
+}
+
+/**
  * Adds or removes one reader's like, and moves `sprite.likeCount` with it.
  *
  * Both halves run in one transaction, because the counter is a cache of the
@@ -741,12 +887,17 @@ async function setSpriteLike({
   return db.transaction(async (tx) => {
     // Also what turns a stale id into a 404 rather than a foreign-key error.
     const [target] = await tx
-      .select({ likeCount: sprite.likeCount })
+      .select({ likeCount: sprite.likeCount, status: sprite.status })
       .from(sprite)
       .where(eq(sprite.id, spriteId))
       .limit(1);
 
-    if (!target) {
+    // A draft is not there to be voted on, in either direction — and its author
+    // sees it in a list that renders the same card as the feed, so this is a
+    // reachable request rather than a theoretical one. Ranking a sprite before
+    // publishing it is exactly what the counter must not allow, and a draft
+    // holds no vote to withdraw: it has never been anywhere anyone could vote.
+    if (!target || target.status !== SPRITE_PUBLISHED) {
       throw new TRPCError({
         code: 'NOT_FOUND',
         message: t('error.sprite.notFound'),

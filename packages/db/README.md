@@ -143,6 +143,18 @@ nothing, so it is only ever a database with history in it that stops here.
 Delete the duplicate rows first, or, on a dev checkout, take the file with them
 using the command above.
 
+**`sprite` can no longer take a table constraint at all.** SQLite has no
+`alter table … add constraint`, so drizzle-kit answers a new `check()` — or a
+new composite unique — by recreating the table: it writes `__new_sprite`,
+copies the rows over with `insert into __new_sprite(…) select … from sprite`,
+drops the old one and renames. That column list holds every column, `color_key`
+included, and `color_key` is generated — SQLite refuses to insert into one, so
+the migration dies on its second statement. This is why `sprite.status` carries
+no CHECK where `sprite.category` does. Read the generated `.sql` before
+committing it: a `__new_sprite` in a migration touching this table is the sign.
+Column-level constraints and indexes, partial ones included, are unaffected —
+they are plain `alter table … add column` and `create index`.
+
 `MIGRATIONS_FOLDER` defaults to `drizzle/` next to this source, which is right
 everywhere the workspace is consumed as source. It is wrong inside
 `apps/server`'s bundle, where tsdown has inlined this package and the path would

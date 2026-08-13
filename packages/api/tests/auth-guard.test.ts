@@ -18,6 +18,7 @@ const PROTECTED = [
   ['sprite.byId', () => caller().sprite.byId({ id: SOME_UUID })],
   ['sprite.create', () => caller().sprite.create(SPRITE)],
   ['sprite.update', () => caller().sprite.update({ id: SOME_UUID, ...SPRITE })],
+  ['sprite.publish', () => caller().sprite.publish({ id: SOME_UUID })],
   ['sprite.remove', () => caller().sprite.remove({ id: SOME_UUID })],
   ['sprite.like', () => caller().sprite.like({ id: SOME_UUID })],
   ['sprite.unlike', () => caller().sprite.unlike({ id: SOME_UUID })],

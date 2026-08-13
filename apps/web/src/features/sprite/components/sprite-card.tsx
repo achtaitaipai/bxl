@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { SpriteListItem } from '@repo/api';
 import { Badge, SpriteView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
@@ -18,6 +19,10 @@ type SpriteCardProps = {
 
 export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
   const { t } = useTranslations();
+
+  // Only ever true in « mes sprites »: the feed is served published sprites and
+  // nothing else, and a stranger's draft is a 404 rather than a card.
+  const isDraft = sprite.status === SPRITE_DRAFT;
 
   return (
     <article className="rounded-field border border-border p-5">
@@ -51,16 +56,28 @@ export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
             })}
           </p>
         </div>
-        <Badge className="shrink-0">{t(CATEGORY_KEYS[sprite.category])}</Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Outlined beside the filled category: this is where the author is
+              told what they are looking at, not an alarm. */}
+          {isDraft && (
+            <Badge variant="outline">{t('sprite.status.draft')}</Badge>
+          )}
+          <Badge>{t(CATEGORY_KEYS[sprite.category])}</Badge>
+        </div>
       </header>
 
       <footer className="mt-4 flex items-center gap-2">
-        <LikeButton
-          spriteId={sprite.id}
-          likeCount={sprite.likeCount}
-          likedByMe={sprite.likedByMe}
-          isSignedIn={isSignedIn}
-        />
+        {/* A drawing nobody can reach is a drawing nobody can vote on — the
+            server refuses a like on a draft, and this is what keeps its own
+            author from being the one who meets that refusal. */}
+        {!isDraft && (
+          <LikeButton
+            spriteId={sprite.id}
+            likeCount={sprite.likeCount}
+            likedByMe={sprite.likedByMe}
+            isSignedIn={isSignedIn}
+          />
+        )}
         {actions && (
           <div className="ml-auto flex items-center gap-2">{actions}</div>
         )}

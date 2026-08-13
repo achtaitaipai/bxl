@@ -16,6 +16,8 @@ import {
 import {
   SPRITE_CATEGORIES,
   SPRITE_COLOR_SPECTRUM,
+  SPRITE_PUBLISHED,
+  SPRITE_STATUSES,
 } from '@repo/contract/sprite';
 import { user } from '#schema/auth';
 
@@ -120,6 +122,21 @@ export const sprite = sqliteTable(
       .notNull()
       .generatedAlwaysAs(colorKeyExpression, { mode: 'virtual' }),
     category: text('category', { enum: SPRITE_CATEGORIES }).notNull(),
+    // Published or draft, and no CHECK to go with it — the one column of this
+    // table whose vocabulary the database does not hold. SQLite cannot add a
+    // table constraint in place, so drizzle-kit answers one by recreating the
+    // table: `create table __new_sprite`, `insert into __new_sprite(…) select
+    // … from sprite`, drop, rename. That INSERT lists every column, `color_key`
+    // included — and `color_key` is generated, which SQLite refuses to insert
+    // into. The migration would not run. So the vocabulary is held by
+    // `spriteStatusInput` on the way in and by `text({ enum })` in the types,
+    // and the same is true of anything else this table is ever constrained by.
+    //
+    // Defaulting to published is what makes this column free to add: the rows
+    // already there keep the only state they have ever had.
+    status: text('status', { enum: SPRITE_STATUSES })
+      .notNull()
+      .default(SPRITE_PUBLISHED),
     authorId: text('author_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
@@ -127,6 +144,10 @@ export const sprite = sqliteTable(
     // keyset, and neither works on a `count(*)` computed per page. `spriteLike`
     // stays the source of truth — every write moves both, in one transaction.
     likeCount: integer('like_count').notNull().default(0),
+    // When the sprite appeared, which is not always when its row was written:
+    // `publishSprite` stamps it again, a drawing set aside having appeared
+    // nowhere until then. The three ordering indexes below are built on it, so
+    // this is also the column the whole gallery is read through.
     createdAt: integer('created_at', FEED_TIMESTAMP).default(NOW_MS).notNull(),
     updatedAt: integer('updated_at', FEED_TIMESTAMP)
       .default(NOW_MS)
@@ -162,20 +183,39 @@ export const sprite = sqliteTable(
       table.id,
     ),
     index('sprite_category_idx').on(table.category),
+    // No index on `status`, and none of the three above prefixed by it: two
+    // values of which one is nearly every row is nothing to walk. The feed
+    // carries `status = 'published'` as a filter the ordering indexes apply row
+    // by row — which is also what leaves them usable by « mes sprites », whose
+    // ordering is the same and whose filter is not.
     // The service picks a free slug before inserting, so this fires only on a
     // race between two writers. It is still what makes "unique" true rather
     // than merely intended — and what a reader of the schema learns it from.
+    //
+    // Global, where the drawing's uniqueness below is not: a slug is an
+    // identity, handed out once and never moved, and a draft has one from the
+    // moment it exists — its author can already follow it. Scoping it to
+    // published rows would mean re-claiming an address at publication, and two
+    // drafts of one author sharing the address their preview is read at.
     uniqueIndex('sprite_slug_unique').on(table.slug),
-    // One drawing, one sprite — across the whole table, not per author: the
-    // point is a gallery where no two tiles look alike, and « quelqu'un l'a
-    // déjà dessiné » is the answer either way.
+    // One drawing, one *published* sprite — across the whole table, not per
+    // author: the point is a gallery where no two tiles look alike, and
+    // « quelqu'un l'a déjà dessiné » is the answer either way.
+    //
+    // Partial, because uniqueness is a claim on the gallery and a draft makes
+    // none: two authors may hold the same drawing set aside, and the collision
+    // is raised at the moment one of them publishes. The predicate is a literal
+    // rather than a drizzle condition for the reason `categoryCheck` gives — an
+    // index is compiled once, and a bound `?` in one is never true.
     //
     // The column holds the drawing verbatim and its alphabet has no case, so
     // equality on the text *is* equality on the image: two rows collide exactly
     // when they would render the same 8×8. The service looks the drawing up
     // before writing, for the same reason `claimSlug` does — this index is the
     // backstop for a race, and what makes the rule true rather than intended.
-    uniqueIndex('sprite_pixels_unique').on(table.pixels),
+    uniqueIndex('sprite_pixels_unique')
+      .on(table.pixels)
+      .where(sql.raw(`"status" = '${SPRITE_PUBLISHED}'`)),
     categoryCheck,
   ],
 );
