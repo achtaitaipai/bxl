@@ -1,21 +1,42 @@
 # Baxel
 
-A full-stack TypeScript starter: a typed API and a React SPA in a pnpm +
-Turborepo monorepo, with an end-to-end example feature (a pixel-art sprite feed) showing
-where each kind of code belongs.
+A gallery of 8×8 pixel sprites. You draw one in the browser, publish it under
+its own address, and it joins a feed anyone can browse, filter and like. The
+interface is in French; the code and its documentation are in English.
+
+## What it does
+
+- **Draw.** An 8×8 artboard, ten colours plus transparent, three tools — pen,
+  fill, move — undo and redo, rotate and mirror, a grid overlay and a fullscreen
+  mode. A whole sprite is 64 characters, one per pixel.
+- **Publish.** A sprite gets a slug derived from its title and a public page at
+  `/<slug>`. A draft is invisible — the feed skips it, the search never matches
+  it, its address answers a 404 to everyone but its author — and publishing only
+  goes one way, because an address handed around is never taken back.
+- **Browse.** The feed filters by category and by search, orders by newest, by
+  likes, by dominant colour or by a shuffle you can share, and paginates on a
+  keyset. Filter, ordering and shuffle seed all live in the URL, so a view
+  survives a reload and can be sent to someone.
+- **Like.** Signed in, or as a guest — an anonymous session is enough — and a
+  like clicked while signed out is replayed once the visitor signs in.
+- **Keep.** A sprite downloads as a PNG, rasterised in the browser from the
+  sixty-four characters already on the page.
+
+No two published sprites hold the same drawing: the gallery is a place where no
+two tiles look alike, and the database says so rather than the service.
 
 ## Stack
 
-| Concern    | Choice                                                                     |
-| ---------- | -------------------------------------------------------------------------- |
-| API        | [tRPC 11](https://trpc.io) on [Hono](https://hono.dev), Node server        |
-| Database   | PostgreSQL + [Drizzle ORM](https://orm.drizzle.team), migrations committed |
-| Auth       | [Better Auth](https://better-auth.com), email + password                   |
-| Front end  | React 19, Vite, TanStack Router / Query / Form                             |
-| Styling    | Tailwind CSS 4 + [Ark UI](https://ark-ui.com), Storybook for `@repo/ui`    |
-| Validation | Zod schemas shared by server and browser (`@repo/contract`)                |
-| Wording    | Typed i18n (`@repo/i18n`), French locale out of the box                    |
-| Env        | Validated at startup (`@repo/env`), single root `.env`                     |
+| Concern    | Choice                                                                          |
+| ---------- | ------------------------------------------------------------------------------- |
+| API        | [tRPC 11](https://trpc.io) on [Hono](https://hono.dev), Node server             |
+| Database   | SQLite (libSQL) + [Drizzle ORM](https://orm.drizzle.team), migrations committed |
+| Auth       | [Better Auth](https://better-auth.com), email + password, guest sessions        |
+| Front end  | React 19, Vite, TanStack Router / Query / Form                                  |
+| Styling    | Tailwind CSS 4 + [Ark UI](https://ark-ui.com), Storybook for `@repo/ui`         |
+| Validation | Zod schemas shared by server and browser (`@repo/contract`)                     |
+| Wording    | Typed i18n (`@repo/i18n`), French locale                                        |
+| Env        | Validated at startup (`@repo/env`), single root `.env`                          |
 
 ## Getting started
 
@@ -79,17 +100,18 @@ packages/
   auth/       Better Auth config (`.`) and browser client (`./client`)
   contract/   Shared Zod inputs and constants, one subpath per feature
   db/         Drizzle schema + client, migrations committed under drizzle/
+  e2e/        Playwright smoke tests, run by pnpm test:e2e
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
   logger/     Pino logs + request correlation context
   seed/       Demo accounts and demo sprites, run by pnpm db:seed
-  ui/         Design system (Ark UI + tailwind-variants)
+  ui/         Design system (Ark UI + tailwind-variants), the pixel editor included
   eslint-config/, typescript-config/
 ```
 
 Dependencies form a strict DAG: `env` → `db` → `auth` → `api` → `apps/server`.
-`i18n` and `contract` are leaves and may be imported anywhere; `seed` is a leaf
-consumer, downstream of `auth` and imported by nothing.
+`i18n` and `contract` are leaves and may be imported anywhere; `seed` and `e2e`
+are leaf consumers, imported by nothing.
 
 Packages ship TypeScript source — there is no build step and no `tsc --watch`.
 Vite and tsx consume the source directly; `apps/server` bundles the `@repo/*`
@@ -116,41 +138,26 @@ pnpm build
 pnpm format         # prettier --write
 pnpm format:check   # prettier --check, what CI runs
 pnpm storybook      # @repo/ui
+pnpm gen            # turbo gen — scaffolds a feature, a package, a ui component, a wording key
 pnpm worktree <branch>  # a second checkout on its own ports, see above
 
 pnpm test           # vitest, @repo/api against a real SQLite
 pnpm test:e2e       # playwright smoke, @repo/e2e
 
 pnpm db:migrate     # creates data/baxel.db if it is not there
+pnpm db:generate    # a migration from the drizzle schema
 pnpm db:seed
 pnpm db:studio
 pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 ```
 
-## Making it yours
+Scaffold with `pnpm gen` rather than copying a neighbouring file: the generators
+own the parts that are easy to get subtly wrong — the sorted barrel, the `#`
+alias, the `exports` map, the router mount, the wording group a key belongs to.
+They live in `turbo/generators/`; [`AGENTS.md`](AGENTS.md) says what each one
+writes and what it leaves to you.
 
-1. Search-and-replace the `baxel` name: root `package.json`,
-   `docker-compose.yml` (container + volume), the database file name in
-   `packages/env/src/database-url.ts`, `appName` in
-   `packages/auth/src/auth.ts`, `app.name` in `packages/i18n/src/locales/fr.ts`.
-2. Replace the example: the `sprite` feature exists once per tier —
-   `packages/contract/src/sprite.ts`, `packages/db/src/schema/sprite.ts`,
-   `packages/api/src/features/sprite/`, `apps/web/src/features/sprite/`. Copy its
-   shape for your first real feature, then delete it (and the seed data in
-   `packages/seed/src/data/`).
-3. Wire a real email provider in `packages/auth/src/email.ts` — the default
-   transport only logs.
-4. Before deploying, read the Deployment section of
-   [`apps/server/README.md`](apps/server/README.md): the image builds from the
-   repo root, migrations run either at boot or as a release step, and
-   `TRUSTED_PROXY_HOPS` / `AUTH_COOKIE_SAME_SITE` both want settling. A shutdown
-   requested during a boot migration waits for that migration to finish, then
-   exits without opening the server port.
-
-```sh
-docker build -f apps/server/Dockerfile -t baxel-server .
-docker compose --profile app up --build   # on its own sqlite-data volume
-```
+## Tests
 
 Tests come in two tiers, and neither needs anything started. `pnpm test` runs
 `packages/api` against a real SQLite — the queries are the thing worth testing,
@@ -168,3 +175,23 @@ as four jobs side by side: the static checks (`format:check`, `lint`,
 `pnpm test:e2e`, and a boot of the production image. The two test jobs install
 and run — no service to wait for, and `TEST_DATABASE_URL` left unset so each
 tier falls back to a file inside the checkout.
+
+## Deployment
+
+```sh
+docker build -f apps/server/Dockerfile -t baxel-server .
+docker compose --profile app up --build   # on its own sqlite-data volume
+```
+
+The image holds the API alone — it builds from the repo root because the bundle
+inlines every `@repo/*` package, and `apps/web` is a static build deployed
+wherever static files go. Read the Deployment section of
+[`apps/server/README.md`](apps/server/README.md) before the first one:
+migrations run either at boot or as a release step, and `TRUSTED_PROXY_HOPS` /
+`AUTH_COOKIE_SAME_SITE` both want settling. A shutdown requested during a boot
+migration waits for that migration to finish, then exits without opening the
+server port.
+
+Email delivery is still a stub: `sendEmail` in `packages/auth/src/email.ts` logs
+and sends nothing. Every caller goes through it, so wiring a real provider
+(Resend, Postmark, SES…) is a change to that one function.
