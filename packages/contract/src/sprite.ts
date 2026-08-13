@@ -97,13 +97,18 @@ export const SPRITE_COLOR_SPECTRUM = [
  * How the feed is ordered. Contract for the same reason the categories are: the
  * browser builds its sort control from this tuple, and `@repo/api` maps each
  * value to the ordering key it paginates on.
+ *
+ * The default leads, because that is the option the control opens on.
  */
-export const SPRITE_SORTS = ['likes', 'recent', 'color', 'random'] as const;
+export const SPRITE_SORTS = ['recent', 'likes', 'color', 'random'] as const;
 
 export type SpriteSort = (typeof SPRITE_SORTS)[number];
 
-/** What a request that says nothing about ordering gets — the ranking home has always shown. */
-export const DEFAULT_SPRITE_SORT = 'likes' satisfies SpriteSort;
+/**
+ * What a request that says nothing about ordering gets — the newest drawings
+ * first, so a sprite published today is seen before it has been liked at all.
+ */
+export const DEFAULT_SPRITE_SORT = 'recent' satisfies SpriteSort;
 
 export const spriteSortInput = z.enum(SPRITE_SORTS);
 

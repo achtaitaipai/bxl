@@ -44,10 +44,12 @@ test.describe('the public feed', () => {
     await page.goto('/');
 
     const sort = page.getByLabel(t('home.sortLabel'), { exact: true });
-    await sort.selectOption({ label: t('home.sort.recent') });
+    // Anything but « les plus récents »: that one is the default, and the
+    // address writes it by leaving it out — there would be nothing to assert.
+    await sort.selectOption({ label: t('home.sort.likes') });
 
-    await expect(page).toHaveURL(/[?&]sort=recent/);
-    await expect(sort).toHaveValue('recent');
+    await expect(page).toHaveURL(/[?&]sort=likes/);
+    await expect(sort).toHaveValue('likes');
     await expect(page.getByRole('article').first()).toBeVisible();
 
     await sort.selectOption({ label: t('home.sort.random') });

@@ -62,7 +62,7 @@ export const SPRITE_SUGGESTION_COUNT = 6;
  *
  * The same query rather than one of its own, because it answers the same
  * question and brings the `pixels` along: a suggestion can show the drawing it
- * is about. `sort` is pinned to the ranking rather than following the feed's —
+ * is about. `sort` is pinned to the default rather than following the feed's —
  * a suggestion dealt « au hasard » would move between two keystrokes.
  *
  * A plain query beside the feed's infinite one: tRPC keys the two apart, so

@@ -4,9 +4,9 @@ import type { SpriteListItem } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import { createSpriteRow, createUser } from '#tests/helpers/db';
 
-// Two sprites tie on `likeCount`, two of those also tie on `createdAt`: the feed
-// is ordered by (like_count, created_at, id) DESC, and only a fixture with both
-// kinds of tie exercises the whole key.
+// Two sprites tie on `likeCount`, two of those also tie on `createdAt`: « les
+// plus aimés » is ordered by (like_count, created_at, id) DESC, and only a
+// fixture with both kinds of tie exercises the whole key.
 const AT = {
   early: new Date('2026-01-01T10:00:00.000Z'),
   late: new Date('2026-01-02T10:00:00.000Z'),
@@ -22,12 +22,25 @@ async function seedFeed(authorId: string) {
   ];
 }
 
-/** The same three keys the SQL orders by, so the test states them itself. */
-function expectedOrder(rows: Awaited<ReturnType<typeof seedFeed>>) {
+type FeedRows = Awaited<ReturnType<typeof seedFeed>>;
+
+/** The same three keys « les plus aimés » orders by, stated by the test itself. */
+function expectedByLikes(rows: FeedRows) {
   return [...rows]
     .sort(
       (a, b) =>
         b.likeCount - a.likeCount ||
+        b.createdAt.getTime() - a.createdAt.getTime() ||
+        b.id.localeCompare(a.id),
+    )
+    .map((row) => row.id);
+}
+
+/** The two the default sort orders by — the like count is not one of them. */
+function expectedByRecency(rows: FeedRows) {
+  return [...rows]
+    .sort(
+      (a, b) =>
         b.createdAt.getTime() - a.createdAt.getTime() ||
         b.id.localeCompare(a.id),
     )
@@ -46,9 +59,9 @@ describe('sprite.list', () => {
     const author = await createUser();
     const rows = await seedFeed(author.id);
 
-    const { items } = await caller().sprite.list({ limit: 50 });
+    const { items } = await caller().sprite.list({ limit: 50, sort: 'likes' });
 
-    expect(items.map((item) => item.id)).toEqual(expectedOrder(rows));
+    expect(items.map((item) => item.id)).toEqual(expectedByLikes(rows));
   });
 
   it('walks every row exactly once when paginated', async () => {
@@ -59,7 +72,11 @@ describe('sprite.list', () => {
     let cursor: string | undefined;
 
     do {
-      const page = await caller().sprite.list({ limit: 2, cursor });
+      const page = await caller().sprite.list({
+        limit: 2,
+        sort: 'likes',
+        cursor,
+      });
       seen.push(...page.items);
       cursor = page.nextCursor ?? undefined;
       // The loop is the assertion, so it must not be the thing that hangs.
@@ -67,7 +84,7 @@ describe('sprite.list', () => {
     } while (cursor);
 
     // No duplicate and no gap, across the ties the fixture is built around.
-    expect(seen.map((item) => item.id)).toEqual(expectedOrder(rows));
+    expect(seen.map((item) => item.id)).toEqual(expectedByLikes(rows));
   });
 
   it('walks rows written a millisecond apart', async () => {
@@ -286,15 +303,19 @@ describe('sprite.list sorting', () => {
 
     // The like count is what the fixture varies most, so a feed that ignores it
     // is the whole assertion: these are the same rows in another order.
-    expect(items.map((item) => item.id)).toEqual(
-      [...rows]
-        .sort(
-          (a, b) =>
-            b.createdAt.getTime() - a.createdAt.getTime() ||
-            b.id.localeCompare(a.id),
-        )
-        .map((row) => row.id),
-    );
+    expect(items.map((item) => item.id)).toEqual(expectedByRecency(rows));
+  });
+
+  it('orders by recency when the request names no sort', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    // What `DEFAULT_SPRITE_SORT` promises, asserted on the feed rather than on
+    // the constant: an address that says nothing about ordering is the one the
+    // gallery is read through most.
+    const { items } = await caller().sprite.list({ limit: 50 });
+
+    expect(items.map((item) => item.id)).toEqual(expectedByRecency(rows));
   });
 
   it('walks every row exactly once when recency is paginated', async () => {
