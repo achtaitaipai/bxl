@@ -66,6 +66,16 @@ test.describe('the public feed', () => {
     await expect(page).not.toHaveURL(new RegExp(`[?&]seed=${seed}(&|$)`));
     await expect(page).toHaveURL(/[?&]seed=\d+/);
     await expect(page.getByRole('article').first()).toBeVisible();
+
+    await sort.selectOption({ label: t('home.sort.color') });
+
+    await expect(page).toHaveURL(/[?&]sort=color/);
+    await expect(sort).toHaveValue('color');
+    // The shuffle is left behind on the way out of « au hasard »: it means
+    // nothing to the other sorts, and carrying it would split their cache in
+    // two for a value none of them reads.
+    await expect(page).not.toHaveURL(/[?&]seed=/);
+    await expect(page.getByRole('article').first()).toBeVisible();
   });
 
   test('searches by title through the URL, accents aside', async ({ page }) => {

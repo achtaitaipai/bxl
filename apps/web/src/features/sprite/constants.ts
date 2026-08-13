@@ -30,6 +30,7 @@ export const CATEGORY_KEYS = {
 export const SORT_KEYS = {
   likes: 'home.sort.likes',
   recent: 'home.sort.recent',
+  color: 'home.sort.color',
   random: 'home.sort.random',
 } satisfies Record<SpriteSort, TranslationKey>;
 

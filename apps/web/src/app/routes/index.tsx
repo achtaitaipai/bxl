@@ -181,7 +181,7 @@ function Home() {
                   // means, so it is written by leaving it out.
                   sort: value === DEFAULT_SPRITE_SORT ? undefined : value,
                   // A shuffle is drawn on the way into « au hasard », and
-                  // dropped on the way out — it means nothing to the other two.
+                  // dropped on the way out — no other sort reads it.
                   seed: value === 'random' ? drawSeed() : undefined,
                 }),
               });

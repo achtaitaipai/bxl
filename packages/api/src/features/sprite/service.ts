@@ -9,7 +9,9 @@ import { and, desc, eq, exists, like, lt, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { SLUG_MAX_LENGTH, spriteId } from '@repo/contract/sprite';
 import {
+  COLOR_CURSOR_PREFIX,
   SHUFFLE_MODULUS,
+  cursorColorKey,
   cursorLikeCount,
   cursorShuffleKey,
 } from '#features/sprite/schema';
@@ -63,6 +65,23 @@ const createdAtField: CursorField = {
 
     // The one field that guards itself, `NaN` being unrepresentable.
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  },
+};
+
+/**
+ * The rank of the colour a sprite is mostly made of — `@repo/db` generates the
+ * column from `SPRITE_COLOR_SPECTRUM`, and this reads it back.
+ */
+const colorKeyField: CursorField = {
+  column: sprite.colorKey,
+  // Off the ordering key the SELECT brought back rather than off the sprite:
+  // the column is not one of the fields a reader is shown — see `sortKeyColumn`.
+  // Marked, because « populaires » writes a small integer here too.
+  encode: (row) => `${COLOR_CURSOR_PREFIX}${row.sortKey}`,
+  decode: (raw) => {
+    const parsed = cursorColorKey.safeParse(raw);
+
+    return parsed.success ? parsed.data : undefined;
   },
 };
 
@@ -139,15 +158,25 @@ function shuffleField(seed: number): CursorField {
 }
 
 /**
- * The ordering key as a column of the page, for the sort whose key is not one.
+ * The ordering key as a column of the page, for the sorts whose key is not one.
  *
- * « Au hasard » orders by an expression over `rowid`, so the row has to bring it
- * back for the cursor to be cut from it. The other two read theirs off the
- * sprite and select a literal `null` here — one word in the SELECT list, against
- * an expression the query would otherwise compute for nothing.
+ * « Au hasard » orders by an expression over `rowid`, and « par couleur » by a
+ * column `spriteColumns` does not carry — a rank the reader is never shown — so
+ * both have to bring their key back for the cursor to be cut from it. The other
+ * two read theirs off the sprite and select a literal `null` here: one word in
+ * the SELECT list, against an expression the query would otherwise compute for
+ * nothing.
  */
 function sortKeyColumn(sort: SpriteSort, seed: number): SQL<number | null> {
-  return sort === 'random' ? shuffleKey(seed) : sql<number | null>`null`;
+  switch (sort) {
+    case 'random':
+      return shuffleKey(seed);
+    case 'color':
+      return sql<number>`${sprite.colorKey}`;
+    case 'likes':
+    case 'recent':
+      return sql<number | null>`null`;
+  }
 }
 
 /** The ordering key of each sort, most significant column first. */
@@ -159,6 +188,11 @@ function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
       // Two rows written in the same millisecond share a `created_at`, so the
       // id closes the key here as it does above.
       return [createdAtField, idField];
+    case 'color':
+      // Ten ranks over the whole feed, so this is the key that ties the most —
+      // and the two columns behind it decide the order *inside* a colour, which
+      // is « les plus récents » again.
+      return [colorKeyField, createdAtField, idField];
     case 'random':
       // Nothing to close: `rowid` is unique and the shuffle keeps it so.
       return [shuffleField(seed)];
@@ -330,11 +364,13 @@ function matchesQuery(q: string | undefined) {
  *
  * A like landing mid-scroll can still move a sprite across the cursor, so the
  * reader may see it twice or not at all — the price of a ranking that changes
- * under the reader, and the reason the client never re-sorts on a like. « Les
- * plus récents » and « au hasard » are both immune: neither key moves once the
- * row is written. A row *deleted* mid-scroll costs the reader nothing under any
- * of the three — every cursor is cut from values, never from a row it has to
- * find again.
+ * under the reader, and the reason the client never re-sorts on a like. « Par
+ * couleur » pays it too, and for the same shape of reason: `sprite.color_key` is
+ * generated from the drawing, so an author editing theirs mid-scroll moves it
+ * between two of the reader's pages. « Les plus récents » and « au hasard » are
+ * the two that are immune: neither key moves once the row is written. A row
+ * *deleted* mid-scroll costs the reader nothing under any of the four — every
+ * cursor is cut from values, never from a row it has to find again.
  */
 async function querySprites({
   category,

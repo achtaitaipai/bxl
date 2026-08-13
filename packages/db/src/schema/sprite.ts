@@ -9,8 +9,14 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 // The vocabulary is contract, not storage: it lives in @repo/contract so the
-// browser can read it too, and the column is generated from it here.
-import { SPRITE_CATEGORIES } from '@repo/contract/sprite';
+// browser can read it too, and the column is generated from it here. The
+// spectrum is there for the second half of that reason alone — nothing in the
+// browser reads it, but the sort it defines is contract, and this file is the
+// one that turns it into SQL.
+import {
+  SPRITE_CATEGORIES,
+  SPRITE_COLOR_SPECTRUM,
+} from '@repo/contract/sprite';
 import { user } from '#schema/auth';
 
 /**
@@ -48,6 +54,42 @@ const categoryCheck = check(
   ),
 );
 
+/**
+ * Wide enough to hold a spectrum rank, and a power of two so the packing below
+ * is a shift in all but spelling. Ten colours need four bits; the assertion is
+ * that the tuple never outgrows them, which one digit per colour already caps.
+ */
+const COLOR_RANK_RADIX = 16;
+
+/**
+ * « Par couleur », as an expression over the drawing.
+ *
+ * The colour a sprite is mostly made of, ranked along `SPRITE_COLOR_SPECTRUM` —
+ * and the whole sort, since the key is what the feed orders by. Counting a
+ * character takes `length(x) - length(replace(x, c, ''))`, SQLite having no
+ * function for it, so this is ten counts folded into one `max()`.
+ *
+ * They fold because each is packed with the rank it stands for:
+ * `count * 16 + weight`, the weight being the position from the *end* of the
+ * spectrum. The largest wins on the count, and ties go to the colour the
+ * spectrum reaches first — its weight being the higher. `% 16` reads that
+ * weight back out, and it is the key itself: the feed orders every sort DESC,
+ * so a key counted from the end walks the spectrum forwards.
+ *
+ * A drawing with no painted pixel at all ranks as the *first* colour of the
+ * spectrum: every count being zero, the largest packed value is the largest
+ * weight alone, and it lands among the reds at the head of the feed rather than
+ * at its tail. `spritePixels` in `@repo/contract` refuses such a drawing, so
+ * that is a fixture written straight through drizzle, never a row an author
+ * made — which is why the tie is left where the arithmetic puts it.
+ */
+const colorKeyExpression = sql.raw(
+  `((max(${SPRITE_COLOR_SPECTRUM.map(
+    (char, rank) =>
+      `((length("pixels") - length(replace("pixels", '${char}', ''))) * ${COLOR_RANK_RADIX} + ${SPRITE_COLOR_SPECTRUM.length - 1 - rank})`,
+  ).join(', ')})) % ${COLOR_RANK_RADIX})`,
+);
+
 export const sprite = sqliteTable(
   'sprite',
   {
@@ -68,6 +110,15 @@ export const sprite = sqliteTable(
     // schema in `@repo/contract` is where that rule is legible. Unique, though:
     // see `sprite_pixels_unique` below.
     pixels: text('pixels').notNull(),
+    // Generated rather than written, and virtual rather than stored: SQLite
+    // computes it from `pixels` on the way out, so an edited drawing cannot
+    // leave a stale key behind, no service has to remember to recompute one,
+    // and the migration that adds the column has no row to backfill. The index
+    // below still holds the computed values, so the sort walks it like the
+    // other two rather than scanning.
+    colorKey: integer('color_key')
+      .notNull()
+      .generatedAlwaysAs(colorKeyExpression, { mode: 'virtual' }),
     category: text('category', { enum: SPRITE_CATEGORIES }).notNull(),
     authorId: text('author_id')
       .notNull()
@@ -101,6 +152,15 @@ export const sprite = sqliteTable(
     // scans and sorts the table whole. The one sort whose cost grows with the
     // feed rather than with the page.
     index('sprite_created_at_id_idx').on(table.createdAt, table.id),
+    // And the same again for « par couleur », whose key leads with the rank the
+    // column above holds. Indexing a virtual column is what keeps that sort off
+    // the scan « au hasard » cannot avoid: SQLite stores the computed value
+    // here even though the column itself is computed on read.
+    index('sprite_color_key_created_at_id_idx').on(
+      table.colorKey,
+      table.createdAt,
+      table.id,
+    ),
     index('sprite_category_idx').on(table.category),
     // The service picks a free slug before inserting, so this fires only on a
     // race between two writers. It is still what makes "unique" true rather

@@ -194,3 +194,23 @@ No `gen_random_uuid()` to call, so whoever inserts the row mints the id:
 `text().$defaultFn(() => crypto.randomUUID())`. Where the id has to be matched
 back to something after a bulk insert, mint it in the caller instead — SQLite
 does not promise that `RETURNING` follows the order of the `VALUES` list.
+
+And one thing it does give you, which is easy to miss:
+
+### Derived columns
+
+A column that is a function of another one — `sprite.color_key`, the rank
+« par couleur » orders by, read off `pixels` — belongs to SQLite rather than to
+the service that writes the row: `generatedAlwaysAs(expr, { mode: 'virtual' })`.
+Nothing can then leave a stale value behind when the drawing it is derived from
+is edited, and there is no second write to forget.
+
+Three things go with it. `mode: 'virtual'`, because `ALTER TABLE` takes a
+virtual generated column and refuses a stored one — a `stored` column means
+rebuilding the table by hand. The expression is `sql.raw` for the reason the
+`check()` above is. And a virtual column is still indexable: the index holds the
+computed values, so a sort that reads one walks it rather than scanning.
+
+It is also the one kind of column an existing database takes for free — the
+`ALTER TABLE` is instant and there is no row to backfill, which is the opposite
+of the trap under **Migrations** above.
