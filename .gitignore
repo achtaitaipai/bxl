@@ -7,7 +7,12 @@ node_modules
 
 # The SQLite databases, wherever DATABASE_URL and TEST_DATABASE_URL default to.
 # Rebuilt with `pnpm db:migrate && pnpm db:seed`.
-data
+#
+# Anchored, and it has to be: unanchored, `data` matches a directory of that
+# name at any depth, which is how `packages/seed/src/data/` — source, not a
+# database — went uncommitted for a day. Both defaults resolve to
+# `<workspaceRoot>/data/`, so the leading slash costs nothing.
+/data/
 
 # Local env files
 .env
