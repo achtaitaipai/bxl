@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SPRITE_COLOR_SPECTRUM } from '@repo/contract/sprite';
 
 /** More likes than a sprite will ever have, and comfortably inside a safe integer. */
 const LIKE_COUNT_MAX = 2_147_483_647;
@@ -39,3 +40,27 @@ export const cursorShuffleKey = z
   .regex(/^\d+$/)
   .transform(Number)
   .pipe(z.number().max(SHUFFLE_MODULUS));
+
+/**
+ * What marks the colour rank in a cursor, and the one field of any key that is
+ * written with a marker at all.
+ *
+ * « Par couleur » and « populaires » lead their key with the same shape — a
+ * small integer, then a date, then an id — so a cursor cut from either would
+ * read perfectly as the other's: a like count of 5 is also a legal colour rank.
+ * The reader would then be handed a page cut from the wrong place rather than
+ * told the cursor is not for this feed. The marker is what keeps a cursor good
+ * for exactly the sort that issued it, which is what the pairwise test in
+ * `sprite-list.test.ts` states.
+ */
+export const COLOR_CURSOR_PREFIX = 'c';
+
+/**
+ * The colour rank a cursor carries, guarded as the two above are — and bounded
+ * by the spectrum itself, one rank per colour.
+ */
+export const cursorColorKey = z
+  .string()
+  .regex(new RegExp(`^${COLOR_CURSOR_PREFIX}\\d+$`))
+  .transform((raw) => Number(raw.slice(COLOR_CURSOR_PREFIX.length)))
+  .pipe(z.number().max(SPRITE_COLOR_SPECTRUM.length - 1));

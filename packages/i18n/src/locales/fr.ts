@@ -151,6 +151,7 @@ export const fr = {
   // Keyed by the `SPRITE_SORTS` enum values, like the categories above.
   'home.sort.likes': 'Populaires',
   'home.sort.recent': 'Récents',
+  'home.sort.color': 'Par couleur',
   'home.sort.random': 'Au hasard',
   // The button beside the select, shown only while « au hasard » is the sort:
   // picking an option already picked fires nothing, so redrawing the shuffle

@@ -67,11 +67,38 @@ export const spritePixels = z
   });
 
 /**
+ * The palette, in the order « par couleur » walks it — the third restatement of
+ * the encoding described above, and for the same reason: the column the sort
+ * reads is generated from this tuple in `@repo/db`, which cannot import
+ * `@repo/ui`.
+ *
+ * Values are the characters that encode each colour, so the tuple is the
+ * ordering *and* what the SQL counts. The order is a rule rather than a taste:
+ * the seven chromatic colours by hue — red, brown, orange, yellow, green, blue,
+ * pink — then the three achromatic ones by lightness, white down to black.
+ * Reading it against `PIXEL_PALETTE` is what catches a drift in the *order*;
+ * `packages/api/tests/sprite-color.test.ts` catches the half a test can see, by
+ * pinning the tuple as every palette character exactly once.
+ */
+export const SPRITE_COLOR_SPECTRUM = [
+  '4', // red
+  '9', // brown
+  '6', // orange
+  '5', // yellow
+  '7', // green
+  '3', // blue
+  '8', // pink
+  '1', // white
+  '2', // grey
+  '0', // black
+] as const;
+
+/**
  * How the feed is ordered. Contract for the same reason the categories are: the
  * browser builds its sort control from this tuple, and `@repo/api` maps each
  * value to the ordering key it paginates on.
  */
-export const SPRITE_SORTS = ['likes', 'recent', 'random'] as const;
+export const SPRITE_SORTS = ['likes', 'recent', 'color', 'random'] as const;
 
 export type SpriteSort = (typeof SPRITE_SORTS)[number];
 
