@@ -117,14 +117,9 @@ export function AppHeader() {
               </Menu>
             </>
           ) : (
-            <>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/sign-in">{t('header.signIn')}</Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link to="/sign-up">{t('header.signUp')}</Link>
-              </Button>
-            </>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/sign-in">{t('header.signIn')}</Link>
+            </Button>
           )}
         </nav>
       </div>

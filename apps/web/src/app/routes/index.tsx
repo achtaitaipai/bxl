@@ -227,11 +227,13 @@ function Home() {
           )}
         </div>
 
-        {session && (
-          <Button size="sm" className="shrink-0" asChild>
-            <Link to="/sprites/new">{t('header.newSprite')}</Link>
-          </Button>
-        )}
+        {/* Shown signed in or not, and at the same place either way: drawing is
+            what the page invites to, and the guard on `/sprites/new` turns a
+            signed-out click into the sign-in page — which offers « continuer en
+            invité » — rather than into a button that was never there. */}
+        <Button size="sm" className="shrink-0" asChild>
+          <Link to="/sprites/new">{t('header.newSprite')}</Link>
+        </Button>
       </div>
 
       <SpriteGallery
