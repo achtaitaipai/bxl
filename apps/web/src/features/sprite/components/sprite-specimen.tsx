@@ -12,6 +12,7 @@ import { useTranslations } from '@repo/i18n/react';
 
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
+import { DownloadSpriteButton } from '#/features/sprite/components/download-sprite-button';
 import { LikeButton } from '#/features/sprite/components/like-button';
 
 type SpriteSpecimenProps = {
@@ -96,6 +97,10 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
             {t('sprite.detail.duplicate')}
           </Link>
         </Button>
+
+        {/* The normalised pixels, like the link beside it: what is downloaded is
+            what is on the plate above, not the row as it was stored. */}
+        <DownloadSpriteButton pixels={pixels} slug={sprite.slug} />
       </div>
     </article>
   );

@@ -48,6 +48,8 @@ export type { SelectProps } from '#components/select';
 
 export { SpriteView } from '#components/sprite-view';
 export type { SpriteViewProps } from '#components/sprite-view';
+// The same drawing as a file, for the one screen that offers it.
+export { spritePngBlob } from '#components/sprite-view/png';
 
 export { Textarea, textareaVariants } from '#components/textarea';
 export type { TextareaProps } from '#components/textarea';

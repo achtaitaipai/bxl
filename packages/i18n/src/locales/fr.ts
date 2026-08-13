@@ -139,6 +139,8 @@ export const fr = {
   'sprite.detail.transparent': 'Transparent',
   'sprite.detail.pixelCount': '{{count}} px',
   'sprite.detail.duplicate': 'Repartir de ce dessin',
+  'sprite.detail.download': 'Télécharger en PNG',
+  'sprite.detail.downloadError': 'Téléchargement impossible.',
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
