@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { memo, type ComponentProps } from 'react';
 
 import {
   colorAt,
@@ -35,8 +35,15 @@ export type SpriteViewProps = Omit<
  * laying out cells that grow hairline seams at fractional sizes.
  *
  * No size prop, like the editor: the parent sets a width and the square follows.
+ *
+ * Memoised, because a drawing that never changes is still sixty-four elements to
+ * rebuild every time its parent renders — and the parents here are a feed that
+ * grows a page at a time and a combobox that re-renders on every keystroke.
+ * Every prop those pass is a primitive, so the shallow comparison holds; the
+ * props spread through to the `<svg>`, though, so a caller handing it an inline
+ * `style` or handler gets a memo that never hits and no warning about it.
  */
-export function SpriteView({
+export const SpriteView = memo(function SpriteView({
   value,
   label,
   checkerboard,
@@ -83,4 +90,4 @@ export function SpriteView({
       {pixels}
     </svg>
   );
-}
+});
