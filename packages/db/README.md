@@ -133,6 +133,16 @@ go:
 rm -f data/baxel.db && pnpm db:migrate && pnpm db:seed
 ```
 
+**A constraint added later is applied to the rows already there.**
+`0002_fearless_baron_strucker.sql` is the one to learn it from: it creates
+`sprite_pixels_unique`, and a database holding two sprites with the same drawing
+cannot build that index — so `migrate()` fails on it, and every entry after it
+in the journal stays unapplied. Nothing in the repository trips it, which is the
+trap: the seed's drawings are all distinct and both test tiers rebuild from
+nothing, so it is only ever a database with history in it that stops here.
+Delete the duplicate rows first, or, on a dev checkout, take the file with them
+using the command above.
+
 `MIGRATIONS_FOLDER` defaults to `drizzle/` next to this source, which is right
 everywhere the workspace is consumed as source. It is wrong inside
 `apps/server`'s bundle, where tsdown has inlined this package and the path would
