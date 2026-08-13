@@ -13,6 +13,7 @@ export const SPRITE_CATEGORIES = [
   'objects',
   'symbols',
   'tiles',
+  'abstract',
 ] as const;
 
 export type SpriteCategory = (typeof SPRITE_CATEGORIES)[number];

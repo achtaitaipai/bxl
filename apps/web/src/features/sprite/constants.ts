@@ -20,6 +20,7 @@ export const CATEGORY_KEYS = {
   objects: 'sprite.category.objects',
   symbols: 'sprite.category.symbols',
   tiles: 'sprite.category.tiles',
+  abstract: 'sprite.category.abstract',
 } satisfies Record<SpriteCategory, TranslationKey>;
 
 /**

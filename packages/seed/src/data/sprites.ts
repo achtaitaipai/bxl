@@ -2,7 +2,7 @@ import type { SpriteCategory } from '@repo/contract/sprite';
 
 /*
  * The demo drawings. Four per category, which is enough for every filter chip
- * to show something and — at 28 — more than one page, so the feed's keyset
+ * to show something and — at 32 — more than one page, so the feed's keyset
  * cursor is exercised by simply scrolling.
  *
  * The palette, index by index:
@@ -472,6 +472,68 @@ export const SPRITES: SeedSprite[] = [
       '31133113',
       '33333333',
       '33113311',
+    ),
+  },
+
+  // Abstrait
+  {
+    title: 'Dégradé',
+    slug: 'degrade',
+    category: 'abstract',
+    pixels: draw(
+      '44444444',
+      '66666666',
+      '55555555',
+      '77777777',
+      '33333333',
+      '88888888',
+      '22222222',
+      '00000000',
+    ),
+  },
+  {
+    title: 'Spirale',
+    slug: 'spirale',
+    category: 'abstract',
+    pixels: draw(
+      '88888888',
+      '8------8',
+      '8-8888-8',
+      '8-8--8-8',
+      '8-8-88-8',
+      '8-8----8',
+      '8-888888',
+      '8-------',
+    ),
+  },
+  {
+    title: 'Diagonales',
+    slug: 'diagonales',
+    category: 'abstract',
+    pixels: draw(
+      '-33--33-',
+      '3--33--3',
+      '--33--33',
+      '33--33--',
+      '-33--33-',
+      '3--33--3',
+      '--33--33',
+      '33--33--',
+    ),
+  },
+  {
+    title: 'Confettis',
+    slug: 'confettis',
+    category: 'abstract',
+    pixels: draw(
+      '-4--6--5',
+      '--8--7--',
+      '3--5--9-',
+      '-6--4--8',
+      '--7--3--',
+      '5--9--6-',
+      '-3--8--4',
+      '--6--5--',
     ),
   },
 ];

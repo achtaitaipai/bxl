@@ -85,6 +85,7 @@ export const fr = {
   'sprite.category.objects': 'Objets',
   'sprite.category.symbols': 'Symboles',
   'sprite.category.tiles': 'Tuiles',
+  'sprite.category.abstract': 'Abstrait',
 
   // Sprite card and list
   'sprite.card.byline': 'par {{author}} · {{date}}',
