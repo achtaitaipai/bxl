@@ -1,0 +1,270 @@
+import type { ReactNode } from 'react';
+import { useMemo } from 'react';
+import {
+  Combobox as ArkCombobox,
+  createListCollection,
+} from '@ark-ui/react/combobox';
+import { Portal } from '@ark-ui/react/portal';
+import { XIcon } from 'lucide-react';
+
+import { tv, type VariantProps } from '#lib/tv';
+
+/**
+ * The shape a suggestion has to have: something to show, and something to
+ * identify it by. Anything else the caller wants on a row rides along on `T`
+ * and is read back in `children`.
+ */
+export type ComboboxItem = { value: string; label: string };
+
+export const comboboxVariants = tv({
+  slots: {
+    root: 'flex w-full flex-col gap-1.5',
+    label: 'text-label font-medium tracking-[0.02em] text-foreground',
+    // The border and the ring live here rather than on the input: the control
+    // is what holds the icon and the clear button too, so it is the thing that
+    // has to look like one field. `data-focus` is what Ark sets on it while the
+    // input inside has focus — `:focus-within` would do as much, but every
+    // other state in this package is read off an attribute.
+    control: [
+      'relative flex w-full items-center rounded-field border border-border bg-surface',
+      'transition-colors',
+      'data-focus:ring-2 data-focus:ring-ring data-focus:ring-offset-2 data-focus:ring-offset-background',
+      'has-disabled:cursor-not-allowed has-disabled:opacity-50',
+      'data-invalid:border-destructive data-invalid:data-focus:ring-destructive',
+    ],
+    // Never the target of a click: the input is, and it fills the control.
+    icon: 'pointer-events-none absolute flex items-center text-muted-foreground',
+    input: [
+      'w-full min-w-0 bg-transparent text-body text-foreground placeholder:text-muted-foreground',
+      // The control draws the ring for it, so the input must not draw a second.
+      'outline-none',
+      'disabled:cursor-not-allowed',
+    ],
+    clearTrigger:
+      'absolute right-1 flex cursor-pointer items-center justify-center rounded-field p-1 text-muted-foreground transition-colors hover:text-foreground',
+    // `menu-content` is the utility `Menu` uses — same animation, same origin.
+    // The width is the control's, so the popup reads as a continuation of it,
+    // and the height is whatever the viewport has left.
+    content: [
+      'menu-content z-50 w-[var(--reference-width)] overflow-y-auto',
+      'max-h-[min(20rem,var(--available-height))]',
+      'border border-foreground bg-surface p-1 outline-none',
+    ],
+    item: [
+      'flex cursor-pointer items-center gap-3 px-3 py-2 text-label font-medium tracking-[0.02em]',
+      // What the keyboard *or* the pointer is on. `:hover` alone would light a
+      // second row up while the keyboard sat elsewhere.
+      'outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground',
+    ],
+    empty: 'px-3 py-2 text-label text-muted-foreground',
+  },
+  variants: {
+    // The control's heights are `Input`'s, so the three line up on one row. The
+    // input's own padding leaves room for the icon and the clear button.
+    size: {
+      sm: {
+        control: 'h-8',
+        icon: 'left-2.5 [&_svg]:size-3.5',
+        input: 'py-0 pr-8 pl-8',
+        clearTrigger: '[&_svg]:size-3.5',
+      },
+      md: {
+        control: 'h-10',
+        icon: 'left-3 [&_svg]:size-4',
+        input: 'py-0 pr-9 pl-9',
+        clearTrigger: '[&_svg]:size-4',
+      },
+      lg: {
+        control: 'h-12',
+        icon: 'left-4 [&_svg]:size-4.5',
+        input: 'py-0 pr-10 pl-10',
+        clearTrigger: '[&_svg]:size-4.5',
+      },
+    },
+    /** For a control named by its placeholder, or by the bar it sits in. */
+    labelHidden: {
+      true: { label: 'sr-only' },
+    },
+    /** Set when nothing leads the input, so the text starts at the border. */
+    withoutIcon: {
+      true: { input: 'pl-3' },
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+  },
+});
+
+/**
+ * Everything Ark's own root takes — `disabled`, `invalid`, `positioning`… —
+ * minus the parts this component owns, and minus the collection it builds for
+ * itself. The four callbacks below are narrowed to what a caller actually wants
+ * out of them: a string, and an item.
+ */
+export type ComboboxProps<T extends ComboboxItem> = Omit<
+  ArkCombobox.RootProps<T>,
+  | 'collection'
+  | 'children'
+  | 'onSelect'
+  | 'onValueChange'
+  | 'onInputValueChange'
+  | 'inputBehavior'
+> &
+  Omit<VariantProps<typeof comboboxVariants>, 'withoutIcon'> & {
+    /**
+     * The suggestions to show, already narrowed.
+     *
+     * This component never filters: the list it is handed is the list it
+     * renders, which is what lets the caller fetch its suggestions from a
+     * server rather than hold them all.
+     */
+    items: T[];
+    /** The accessible name. Pair with `labelHidden` to keep it off the screen. */
+    label: ReactNode;
+    onInputValueChange?: (value: string) => void;
+    /** One suggestion was chosen — by click, or by Enter on a highlighted row. */
+    onSelect?: (item: T) => void;
+    /** Shown in place of the list while `items` is empty. */
+    emptyMessage?: ReactNode;
+    /**
+     * Caps what can be typed, as on a plain input — paste included.
+     *
+     * Forwarded because nothing else can be: everything a caller spreads
+     * reaches Ark's root, which is a `<div>`, so a field with a bound has
+     * nowhere to put it. A combobox whose text is a value in its own right has
+     * one more reason to want it than a `<select>` ever does.
+     */
+    maxLength?: number;
+    clearLabel?: string;
+    /** Rendered before the text, inside the control. */
+    icon?: ReactNode;
+    /** A row's contents. Without one, the item's own `label`. */
+    children?: (item: T) => ReactNode;
+  };
+
+export function Combobox<T extends ComboboxItem>({
+  items,
+  label,
+  onInputValueChange,
+  onSelect,
+  emptyMessage,
+  maxLength,
+  clearLabel = 'Clear',
+  icon,
+  children,
+  size,
+  labelHidden,
+  className,
+  ...props
+}: ComboboxProps<T>) {
+  const slots = comboboxVariants({
+    size,
+    labelHidden,
+    withoutIcon: !icon,
+  });
+
+  // Rebuilt only when the suggestions change: Ark reads identity here, and a
+  // fresh collection on every render would reset the highlighted row mid-typing.
+  const collection = useMemo(
+    () =>
+      createListCollection({
+        items,
+        itemToValue: (item) => item.value,
+        itemToString: (item) => item.label,
+      }),
+    [items],
+  );
+
+  return (
+    <ArkCombobox.Root
+      collection={collection}
+      onInputValueChange={(details) => onInputValueChange?.(details.inputValue)}
+      onValueChange={(details) => {
+        const [item] = details.items;
+
+        if (item) {
+          onSelect?.(item);
+        }
+      }}
+      // What is typed is a value in its own right, not merely a way to reach a
+      // suggestion — so Enter on it means what it says rather than being refused.
+      allowCustomValue
+      // Explicitly `none`, which is also the default: `autohighlight` would put
+      // Enter on the first row instead, and with suggestions that arrive from
+      // the network that row changes under the reader between key and press.
+      inputBehavior="none"
+      positioning={{ placement: 'bottom-start', gutter: 4 }}
+      translations={{ clearTriggerLabel: clearLabel }}
+      className={slots.root({ class: className })}
+      {...props}
+    >
+      <ArkCombobox.Label className={slots.label()}>{label}</ArkCombobox.Label>
+      <ArkCombobox.Control className={slots.control()}>
+        {icon && (
+          <span aria-hidden className={slots.icon()}>
+            {icon}
+          </span>
+        )}
+        <ArkCombobox.Input maxLength={maxLength} className={slots.input()} />
+        {/*
+          Ark's own `ClearTrigger` is not the part for this: it hides itself on
+          `!value.length` — the *selected* item — so on a combobox whose text is
+          a value in its own right, and where nothing is ever selected, it never
+          appears at all. What there is to clear here is what was typed, so the
+          button is shown on that instead, and clears both.
+
+          Through `Context` rather than the `inputValue` prop, so it works the
+          same whether the caller controls the field or leaves it uncontrolled.
+        */}
+        <ArkCombobox.Context>
+          {(combobox) =>
+            combobox.inputValue ? (
+              <button
+                type="button"
+                // Out of the tab order, like Ark's: the field is one stop, and
+                // Escape already clears it from the keyboard.
+                tabIndex={-1}
+                aria-label={clearLabel}
+                title={clearLabel}
+                className={slots.clearTrigger()}
+                onClick={() => {
+                  combobox.clearValue();
+                  combobox.setInputValue('');
+                  // The pointer took focus off the field to press this; typing
+                  // again should not need a second click.
+                  combobox.focus();
+                }}
+              >
+                <XIcon aria-hidden="true" />
+              </button>
+            ) : null
+          }
+        </ArkCombobox.Context>
+      </ArkCombobox.Control>
+      <Portal>
+        <ArkCombobox.Positioner>
+          <ArkCombobox.Content className={slots.content()}>
+            {emptyMessage && (
+              <ArkCombobox.Empty className={slots.empty()}>
+                {emptyMessage}
+              </ArkCombobox.Empty>
+            )}
+            {items.map((item) => (
+              <ArkCombobox.Item
+                key={item.value}
+                item={item}
+                className={slots.item()}
+              >
+                {children ? (
+                  children(item)
+                ) : (
+                  <ArkCombobox.ItemText>{item.label}</ArkCombobox.ItemText>
+                )}
+              </ArkCombobox.Item>
+            ))}
+          </ArkCombobox.Content>
+        </ArkCombobox.Positioner>
+      </Portal>
+    </ArkCombobox.Root>
+  );
+}

@@ -7,6 +7,9 @@ export type { ButtonProps } from '#components/button';
 export { Card } from '#components/card';
 export type { CardProps } from '#components/card';
 
+export { Combobox, comboboxVariants } from '#components/combobox';
+export type { ComboboxItem, ComboboxProps } from '#components/combobox';
+
 export { Field } from '#components/field';
 export type { FieldProps } from '#components/field';
 
