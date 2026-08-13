@@ -92,6 +92,14 @@ export const sprite = sqliteTable(
       table.createdAt,
       table.id,
     ),
+    // The same thing for « les plus récents », whose keyset drops the like count
+    // and so cannot walk the index above: its leading column is the one that
+    // sort ignores. « Au hasard » has no index and cannot have one — its order
+    // is an expression over a seed the request brings with it, so neither the
+    // ORDER BY nor the keyset's WHERE can be walked, and every one of its pages
+    // scans and sorts the table whole. The one sort whose cost grows with the
+    // feed rather than with the page.
+    index('sprite_created_at_id_idx').on(table.createdAt, table.id),
     index('sprite_category_idx').on(table.category),
     // The service picks a free slug before inserting, so this fires only on a
     // race between two writers. It is still what makes "unique" true rather

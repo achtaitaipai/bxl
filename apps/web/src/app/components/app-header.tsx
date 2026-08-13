@@ -45,7 +45,10 @@ export function AppHeader() {
                 aria-label={session.data.user.email}
                 positioning={{ placement: 'bottom-end', gutter: 8 }}
               >
-                <MenuTrigger className="hidden max-w-48 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:flex">
+                {/* Shown at every width, unlike the email it is named after:
+                    this menu is the only way to « mes sprites », so a narrow
+                    screen cannot be the one that hides it. */}
+                <MenuTrigger className="flex max-w-32 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:max-w-48">
                   <span className="truncate">{session.data.user.email}</span>
                   <MenuIndicator asChild>
                     <svg
@@ -63,6 +66,17 @@ export function AppHeader() {
                 <MenuPortal>
                   <MenuPositioner>
                     <MenuContent className="menu-content z-50 min-w-48 border border-foreground bg-surface p-1 outline-none">
+                      {/* A link rather than a `onSelect` navigation: the way to
+                          one's own sprites is an address, and this keeps it one
+                          — hoverable, openable in a tab, preloaded like the rest. */}
+                      <MenuItem value="my-sprites" asChild>
+                        <Link
+                          to="/my-sprites"
+                          className="flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground"
+                        >
+                          {t('header.mySprites')}
+                        </Link>
+                      </MenuItem>
                       <MenuItem
                         value="sign-out"
                         disabled={signOut.isPending}

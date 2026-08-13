@@ -1,0 +1,1 @@
+CREATE INDEX `sprite_created_at_id_idx` ON `sprite` (`created_at`,`id`);

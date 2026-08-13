@@ -66,12 +66,45 @@ export const spritePixels = z
     params: { rule: 'spriteDrawn' },
   });
 
+/**
+ * How the feed is ordered. Contract for the same reason the categories are: the
+ * browser builds its sort control from this tuple, and `@repo/api` maps each
+ * value to the ordering key it paginates on.
+ */
+export const SPRITE_SORTS = ['likes', 'recent', 'random'] as const;
+
+export type SpriteSort = (typeof SPRITE_SORTS)[number];
+
+/** What a request that says nothing about ordering gets — the ranking home has always shown. */
+export const DEFAULT_SPRITE_SORT = 'likes' satisfies SpriteSort;
+
+export const spriteSortInput = z.enum(SPRITE_SORTS);
+
+/**
+ * The seed « au hasard » shuffles with — the shuffle is a function of it, so
+ * the same seed always yields the same order and the reader can scroll it, or
+ * share it, without the rows moving under them. Drawn by whoever asks for that
+ * sort; the bound is here because both sides need it, the browser to draw one
+ * inside it and the server to refuse one outside.
+ *
+ * Upper bound one below the prime the server takes the shuffle modulo of, so
+ * every legal seed is coprime with it and each one is a permutation of its own.
+ */
+export const SPRITE_SEED_MAX = 2_147_483_646;
+
+export const spriteSeedInput = z.number().int().min(1).max(SPRITE_SEED_MAX);
+
 export const listSpritesInput = z.object({
   category: spriteCategoryInput.optional(),
+  sort: spriteSortInput.default(DEFAULT_SPRITE_SORT),
+  // Read by `random` alone, and optional even there: without one the feed still
+  // comes back shuffled, only always the same way.
+  seed: spriteSeedInput.optional(),
   limit: z.number().int().min(1).max(50).default(SPRITE_PAGE_SIZE),
-  // Opaque `<likes>|<iso>|<uuid>` string rather than a structured cursor: this
-  // tRPC instance has no transformer, so a `Date` field would arrive back as a
-  // string and lie about its own type.
+  // Opaque `<key>|…` string rather than a structured cursor: this tRPC instance
+  // has no transformer, so a `Date` field would arrive back as a string and lie
+  // about its own type. What it holds is the ordering key of the sort it was
+  // issued for — see `cursorFields` in `@repo/api`.
   cursor: z.string().optional(),
 });
 

@@ -22,3 +22,20 @@ export const cursorLikeCount = z
   .regex(/^\d+$/)
   .transform(Number)
   .pipe(z.number().max(LIKE_COUNT_MAX));
+
+/**
+ * A prime comfortably above any row count this will ever hold — 2³¹ − 1. The
+ * shuffle « au hasard » orders by is taken modulo it, so it is at once the
+ * arithmetic the service does and the bound a cursor cut from that shuffle has
+ * to fall inside — which is why it sits here, beside the schema that enforces
+ * it, rather than beside the expression that produces it. `@repo/contract`
+ * bounds a seed one below it, so no seed is a multiple of it.
+ */
+export const SHUFFLE_MODULUS = 2_147_483_647;
+
+/** The shuffle key a cursor carries, guarded exactly as the like count above. */
+export const cursorShuffleKey = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.number().max(SHUFFLE_MODULUS));

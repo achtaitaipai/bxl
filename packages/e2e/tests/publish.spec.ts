@@ -39,6 +39,11 @@ test('a new account can sign up, publish, edit and delete a sprite', async ({
   await expect(
     page.getByRole('menuitem', { name: t('header.signOut') }),
   ).toBeVisible();
+  // And so does the way to one's own sprites, which the home page's filter no
+  // longer offers: this menu is the only entrance left.
+  await expect(
+    page.getByRole('menuitem', { name: t('header.mySprites') }),
+  ).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.getByRole('link', { name: t('header.newSprite') }).click();

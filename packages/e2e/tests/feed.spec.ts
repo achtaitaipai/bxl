@@ -26,13 +26,45 @@ test.describe('the public feed', () => {
 
     // One control for the whole filter, pinned under the header: a chip bar has
     // nowhere to live once a sprite takes the screen.
-    const filter = page.getByLabel(t('home.filterLabel'));
+    // Exact, like every `getByLabel` here: the gallery's index names each of
+    // its thumbnails after the sprite it shows, and a substring match would one
+    // day find a title rather than the control — as a strict-mode violation,
+    // far from the copy that caused it.
+    const filter = page.getByLabel(t('home.filterLabel'), { exact: true });
     await filter.selectOption({ label: t('sprite.category.tiles') });
 
     await expect(page).toHaveURL(/[?&]category=tiles/);
     // Chosen, and still chosen after the navigation it caused: the value is
     // read back from the URL rather than kept beside it.
     await expect(filter).toHaveValue('tiles');
+    await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
+  test('orders through the URL, and shuffles with a seed', async ({ page }) => {
+    await page.goto('/');
+
+    const sort = page.getByLabel(t('home.sortLabel'), { exact: true });
+    await sort.selectOption({ label: t('home.sort.recent') });
+
+    await expect(page).toHaveURL(/[?&]sort=recent/);
+    await expect(sort).toHaveValue('recent');
+    await expect(page.getByRole('article').first()).toBeVisible();
+
+    await sort.selectOption({ label: t('home.sort.random') });
+
+    // The shuffle is in the address too — without it the second page of the
+    // feed would be dealt from a different order than the first.
+    await expect(page).toHaveURL(/[?&]sort=random/);
+    await expect(page).toHaveURL(/[?&]seed=\d+/);
+    await expect(page.getByRole('article').first()).toBeVisible();
+
+    // …and a second shuffle is one click away, which re-picking the option the
+    // select already holds could not do.
+    const seed = new URL(page.url()).searchParams.get('seed');
+    await page.getByLabel(t('home.reshuffle'), { exact: true }).click();
+
+    await expect(page).not.toHaveURL(new RegExp(`[?&]seed=${seed}(&|$)`));
+    await expect(page).toHaveURL(/[?&]seed=\d+/);
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 

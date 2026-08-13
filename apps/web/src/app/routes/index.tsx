@@ -4,11 +4,16 @@ import { Button, Select } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
+  DEFAULT_SPRITE_SORT,
   SPRITE_CATEGORIES,
+  SPRITE_SEED_MAX,
+  SPRITE_SORTS,
   spriteCategoryInput,
   spriteId,
+  spriteSeedInput,
+  spriteSortInput,
 } from '@repo/contract/sprite';
-import type { SpriteCategory } from '@repo/contract/sprite';
+import type { SpriteCategory, SpriteSort } from '@repo/contract/sprite';
 import { z } from 'zod';
 
 import { useSession } from '#/features/auth/api/session';
@@ -18,18 +23,23 @@ import {
 } from '#/features/sprite/api/get-sprites';
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteGallery } from '#/features/sprite/components/sprite-gallery';
-import { CATEGORY_KEYS } from '#/features/sprite/constants';
+import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import { pageTitle } from '#/utils/document-title';
 
-// The filter lives in the URL, so it survives a reload and can be shared —
-// which also means anyone can type anything into it. A schema rather than a
-// hand-written guard: a plain `validateSearch` function keeps whatever the URL
-// held, while parsing drops the keys the route does not declare. `.catch`
-// makes an unknown category fall back to "all" instead of throwing; the server
-// still rejects one outright, this only spares the round-trip.
+// The filter and the ordering live in the URL, so they survive a reload and can
+// be shared — which also means anyone can type anything into them. A schema
+// rather than a hand-written guard: a plain `validateSearch` function keeps
+// whatever the URL held, while parsing drops the keys the route does not
+// declare. `.catch` makes an unknown value fall back to the default instead of
+// throwing; the server still rejects one outright, this only spares the
+// round-trip.
 const searchInput = z.object({
   category: spriteCategoryInput.optional().catch(undefined),
-  mine: z.boolean().optional().catch(undefined),
+  sort: spriteSortInput.optional().catch(undefined),
+  // Which shuffle « au hasard » is showing. It is in the URL for the same
+  // reason the sort is, and for one more: the feed is paginated, and a seed
+  // redrawn between two pages would deal the reader the same sprite twice.
+  seed: spriteSeedInput.optional().catch(undefined),
   // A like clicked while signed out, carried through `/sign-in?redirect=` and
   // pushed on return — see the effect in `Home`. Validated as an id so a
   // forged value falls away here rather than reaching the server.
@@ -38,26 +48,27 @@ const searchInput = z.object({
 
 export const Route = createFileRoute('/')({
   validateSearch: searchInput,
-  // The loader is keyed on the filter, so switching category re-runs it rather
-  // than serving the previous one's warm entry.
-  loaderDeps: ({ search: { category, mine } }) => ({ category, mine }),
-  loader: ({ context: { queryClient }, deps: { category, mine } }) => {
-    if (mine) return;
-
-    void queryClient.prefetchInfiniteQuery(spriteListQueryOptions(category));
+  // The loader is keyed on the feed, so switching category or ordering re-runs
+  // it rather than serving the previous one's warm entry.
+  loaderDeps: ({ search: { category, sort, seed } }) => ({
+    category,
+    sort,
+    seed,
+  }),
+  loader: ({ context: { queryClient }, deps }) => {
+    void queryClient.prefetchInfiniteQuery(spriteListQueryOptions(deps));
   },
   head: () => ({ meta: pageTitle(t('home.title')) }),
   component: Home,
 });
 
 function Home() {
-  const { category, mine, like } = Route.useSearch();
+  const { category, sort, seed, like } = Route.useSearch();
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
   // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
-  const showingMine = Boolean(mine && session);
-  const query = useSpriteListQuery(category, showingMine);
+  const query = useSpriteListQuery({ category, sort, seed });
   const toggle = useToggleSpriteLike();
 
   // The like the visitor clicked before signing in, pushed now that they can.
@@ -92,7 +103,10 @@ function Home() {
           sit once a sprite takes the whole screen, so it becomes a strip of
           utilities pinned under the header — one line, everything it had. */}
       <div className="sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center gap-3 border-b border-border bg-background px-4 sm:px-8">
-        <div className="flex items-center gap-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+        {/* Two controls on one line, and a line that has to hold the « draw »
+            button too: each select takes an equal share of what is left on a
+            narrow screen, and its own width from there on. */}
+        <div className="flex min-w-0 flex-1 items-center gap-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
           <span aria-hidden className="hidden sm:inline">
             {t('home.filterLabel')}
           </span>
@@ -101,37 +115,95 @@ function Home() {
             // a narrow screen — the control keeps its name at every width.
             aria-label={t('home.filterLabel')}
             size="sm"
-            value={showingMine ? MINE_VALUE : (category ?? '')}
+            value={category ?? ''}
             onChange={(event) => {
               const value = event.currentTarget.value;
 
               void navigate({
-                // An absent key clears the filter, rather than encoding
-                // `category=`; picking one drops `mine`, and the other way round.
-                search:
-                  value === MINE_VALUE
-                    ? { mine: true }
-                    : value
-                      ? { category: value as SpriteCategory }
-                      : {},
+                // Merged into what is already there rather than replacing it:
+                // the ordering is a separate choice and survives this one. An
+                // absent key clears the filter, rather than encoding `category=`.
+                search: (previous) => ({
+                  ...previous,
+                  category: value ? (value as SpriteCategory) : undefined,
+                }),
               });
             }}
-            className="w-auto min-w-40 font-sans tracking-normal normal-case"
+            className="min-w-0 flex-1 font-sans tracking-normal normal-case sm:w-auto sm:min-w-40 sm:flex-none"
           >
             <option value="">{t('home.filterAll')}</option>
-            {session && (
-              <option value={MINE_VALUE}>{t('header.mySprites')}</option>
-            )}
             {SPRITE_CATEGORIES.map((value) => (
               <option key={value} value={value}>
                 {t(CATEGORY_KEYS[value])}
               </option>
             ))}
           </Select>
+
+          <span aria-hidden className="hidden sm:inline">
+            {t('home.sortLabel')}
+          </span>
+          <Select
+            aria-label={t('home.sortLabel')}
+            size="sm"
+            value={sort ?? DEFAULT_SPRITE_SORT}
+            onChange={(event) => {
+              const value = event.currentTarget.value as SpriteSort;
+
+              void navigate({
+                search: (previous) => ({
+                  ...previous,
+                  // The default ordering is what an address that says nothing
+                  // means, so it is written by leaving it out.
+                  sort: value === DEFAULT_SPRITE_SORT ? undefined : value,
+                  // A shuffle is drawn on the way into « au hasard », and
+                  // dropped on the way out — it means nothing to the other two.
+                  seed: value === 'random' ? drawSeed() : undefined,
+                }),
+              });
+            }}
+            className="min-w-0 flex-1 font-sans tracking-normal normal-case sm:w-auto sm:min-w-36 sm:flex-none"
+          >
+            {SPRITE_SORTS.map((value) => (
+              <option key={value} value={value}>
+                {t(SORT_KEYS[value])}
+              </option>
+            ))}
+          </Select>
+
+          {/* Re-picking the option already picked fires no `change`, so without
+              this the reader is held to the one shuffle they were dealt until
+              they leave « au hasard » and come back. */}
+          {sort === 'random' && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('home.reshuffle')}
+              title={t('home.reshuffle')}
+              className="shrink-0 px-2"
+              onClick={() => {
+                void navigate({
+                  search: (previous) => ({ ...previous, seed: drawSeed() }),
+                });
+              }}
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="square"
+                className="size-4"
+              >
+                <path d="M3 7h4l10 10h4M17 7h4M3 17h4l3-3M17 17h4" />
+                <path d="M18 4l3 3-3 3M18 14l3 3-3 3" />
+              </svg>
+            </Button>
+          )}
         </div>
 
         {session && (
-          <Button size="sm" className="ml-auto" asChild>
+          <Button size="sm" className="shrink-0" asChild>
             <Link to="/sprites/new">{t('header.newSprite')}</Link>
           </Button>
         )}
@@ -152,8 +224,9 @@ function Home() {
 }
 
 /**
- * The one option of the filter that is not a category. A sentinel rather than
- * an empty-ish value, because « mes sprites » and « tous » are both the absence
- * of a category and have to be told apart.
+ * One shuffle, drawn when the reader asks for « au hasard ».
+ *
+ * Here rather than in a schema: `@repo/contract` owns the bound a seed has to
+ * fall inside, and this is the only place that draws one.
  */
-const MINE_VALUE = 'mine';
+const drawSeed = () => 1 + Math.floor(Math.random() * SPRITE_SEED_MAX);

@@ -141,10 +141,21 @@ export const fr = {
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
-  // Not « par catégorie » — the same control also holds « mes sprites », which
-  // is not one.
-  'home.filterLabel': 'Filtrer les sprites',
-  'home.filterAll': 'Tous',
+  // The two controls of the toolbar. Each label is both the word printed beside
+  // its select and the name the select carries for a screen reader, so it has to
+  // read as one on its own — the strip is narrow, and the word is all there is.
+  'home.filterLabel': 'Catégorie',
+  'home.filterAll': 'Toutes',
+  'home.sortLabel': 'Tri',
+  // Keyed by the `SPRITE_SORTS` enum values, like the categories above.
+  'home.sort.likes': 'Populaires',
+  'home.sort.recent': 'Récents',
+  'home.sort.random': 'Au hasard',
+  // The button beside the select, shown only while « au hasard » is the sort:
+  // picking an option already picked fires nothing, so redrawing the shuffle
+  // needs a control of its own. Icon-only on screen, hence a name that says the
+  // whole gesture for whoever hears it rather than sees it.
+  'home.reshuffle': 'Retirer au hasard',
   'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
   'home.counter': '{{index}} / {{total}}',
   'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",

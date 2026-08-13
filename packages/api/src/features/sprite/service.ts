@@ -6,56 +6,213 @@ import { sprite, spriteLike, user } from '@repo/db/schema';
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
 import { and, desc, eq, exists, like, lt, or, sql } from 'drizzle-orm';
-import type { SQL } from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { SLUG_MAX_LENGTH, spriteId } from '@repo/contract/sprite';
-import { cursorLikeCount } from '#features/sprite/schema';
+import {
+  SHUFFLE_MODULUS,
+  cursorLikeCount,
+  cursorShuffleKey,
+} from '#features/sprite/schema';
 import type { Sprite } from '@repo/db/schema';
 import type {
   CreateSpriteInput,
   ListSpritesInput,
+  SpriteSort,
   UpdateSpriteInput,
 } from '@repo/contract/sprite';
 
 /** The handle drizzle hands to a `db.transaction` callback. */
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-// Neither the like count nor `createdAt` is unique, so the cursor carries all
-// three ordering columns — the same triple the feed is ordered by.
+// None of the ordering columns is unique on its own, so a cursor carries the
+// whole key of the row it was cut from — one field per column, in the order the
+// feed reads them.
 const CURSOR_SEPARATOR = '|';
 
-function encodeCursor(row: { likeCount: number; createdAt: Date; id: string }) {
-  return [row.likeCount, row.createdAt.toISOString(), row.id].join(
-    CURSOR_SEPARATOR,
+/**
+ * One column of an ordering key, and the two directions a cursor travels it.
+ *
+ * A sort is nothing but a list of these: the ORDER BY reads their `column`, the
+ * cursor is their `encode` joined, and the WHERE clause of the next page is
+ * their `decode` compared back against the same columns.
+ */
+type CursorField = {
+  /** What the feed is ordered by, and what the next page's WHERE compares. */
+  column: SQLWrapper;
+  /** The row's value, on its way into the cursor. */
+  encode: (row: CursorRow) => string;
+  /** …and back out of it. `undefined` when the field is not what it claims. */
+  decode: (raw: string) => unknown;
+};
+
+const likeCountField: CursorField = {
+  column: sprite.likeCount,
+  encode: (row) => String(row.likeCount),
+  decode: (raw) => {
+    const parsed = cursorLikeCount.safeParse(raw);
+
+    return parsed.success ? parsed.data : undefined;
+  },
+};
+
+const createdAtField: CursorField = {
+  column: sprite.createdAt,
+  encode: (row) => row.createdAt.toISOString(),
+  decode: (raw) => {
+    const parsed = new Date(raw);
+
+    // The one field that guards itself, `NaN` being unrepresentable.
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  },
+};
+
+const idField: CursorField = {
+  column: sprite.id,
+  encode: (row) => row.id,
+  decode: (raw) => (spriteId.safeParse(raw).success ? raw : undefined),
+};
+
+/**
+ * The shuffle a caller who asked for none gets: an arbitrary constant — the
+ * multiplier of the historical glibc generator, picked for being nothing in
+ * particular. A feed shuffled the same way every time is still a shuffled feed,
+ * and it keeps `seed` optional rather than making « au hasard » fail without one.
+ */
+const DEFAULT_SHUFFLE_SEED = 1_103_515_245;
+
+/**
+ * Spreads a seed across the modulus, in JS because the product overflows a
+ * double. Multiplying by a constant coprime with a prime is a bijection, so
+ * distinct seeds stay distinct — and a small one, which the reader is as free
+ * to type into the URL as any other, stops being small. Without this step
+ * `rowid * seed` would not wrap for a seed of 2, and « au hasard » would answer
+ * the feed in reverse insertion order.
+ */
+const SHUFFLE_SPREAD = 2_654_435_761n;
+
+/**
+ * « Au hasard », as something SQLite can order by.
+ *
+ * `random()` cannot do it: it draws a new value per row and per statement, so
+ * the second page would be cut from a different order than the first, and the
+ * reader would see rows twice or never. This does the opposite — the key is a
+ * function of the row and of the seed, so the shuffle stays put for as long as
+ * the reader scrolls it, and comes back identical to whoever they send the URL to.
+ *
+ * Squared because a multiplication alone is not a shuffle: `rowid * seed % p`
+ * over consecutive rowids is an arithmetic progression, and sorting one barely
+ * moves the rows. Squaring it modulo the prime scrambles them, and stays
+ * injective over any row count this will ever hold: two rows collide only if
+ * `x₁ ≡ -x₂ (mod p)`, and since the multiplier is coprime with `p` that needs
+ * `rowid₁ + rowid₂` itself to be a multiple of it — two billion rows.
+ *
+ * `rowid` rather than the uuid `id`, because the arithmetic needs an integer
+ * and SQLite has no hash function to turn text into one. It is an implicit
+ * column here, the primary key being text, and `VACUUM` may renumber it: the
+ * feed is reshuffled then, which is the one thing this ordering does not mind.
+ */
+function shuffleKey(seed: number): SQL<number> {
+  const multiplier = Number(
+    (BigInt(seed) * SHUFFLE_SPREAD) % BigInt(SHUFFLE_MODULUS),
   );
+  // Restated rather than named: SQLite has nowhere to put an intermediate, and
+  // the widest value here — `rowid · multiplier` — still fits its 64-bit integer.
+  const spread = sql`((${sprite}."rowid" * ${multiplier}) % ${SHUFFLE_MODULUS})`;
+
+  return sql<number>`((${spread} * ${spread}) % ${SHUFFLE_MODULUS})`;
 }
 
-function decodeCursor(cursor: string, t: TranslateFn) {
-  // Split from the left, but only twice: the id is the remainder, so a stray
-  // separator inside it cannot silently truncate the value.
-  const [rawLikeCount = '', rawCreatedAt = '', ...rest] =
-    cursor.split(CURSOR_SEPARATOR);
-  const id = rest.join(CURSOR_SEPARATOR);
+function shuffleField(seed: number): CursorField {
+  return {
+    column: shuffleKey(seed),
+    // The key itself, not the id it was computed from. Carrying the id instead
+    // would mean re-deriving the key with a subquery on the next page, and a
+    // subquery over a row its author deleted mid-scroll answers NULL — which
+    // compares false and ends the feed on the reader without saying so.
+    encode: (row) => String(row.sortKey),
+    decode: (raw) => {
+      const parsed = cursorShuffleKey.safeParse(raw);
 
-  const likeCount = cursorLikeCount.safeParse(rawLikeCount);
-  const createdAt = new Date(rawCreatedAt);
+      return parsed.success ? parsed.data : undefined;
+    },
+  };
+}
+
+/**
+ * The ordering key as a column of the page, for the sort whose key is not one.
+ *
+ * « Au hasard » orders by an expression over `rowid`, so the row has to bring it
+ * back for the cursor to be cut from it. The other two read theirs off the
+ * sprite and select a literal `null` here — one word in the SELECT list, against
+ * an expression the query would otherwise compute for nothing.
+ */
+function sortKeyColumn(sort: SpriteSort, seed: number): SQL<number | null> {
+  return sort === 'random' ? shuffleKey(seed) : sql<number | null>`null`;
+}
+
+/** The ordering key of each sort, most significant column first. */
+function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
+  switch (sort) {
+    case 'likes':
+      return [likeCountField, createdAtField, idField];
+    case 'recent':
+      // Two rows written in the same millisecond share a `created_at`, so the
+      // id closes the key here as it does above.
+      return [createdAtField, idField];
+    case 'random':
+      // Nothing to close: `rowid` is unique and the shuffle keeps it so.
+      return [shuffleField(seed)];
+  }
+}
+
+function encodeCursor(row: CursorRow, fields: CursorField[]) {
+  return fields.map((field) => field.encode(row)).join(CURSOR_SEPARATOR);
+}
+
+function decodeCursor(cursor: string, fields: CursorField[], t: TranslateFn) {
+  const parts = cursor.split(CURSOR_SEPARATOR);
+  const values = fields.map((field, index) =>
+    field.decode(
+      // Split from the left, one part per field: the last takes the remainder,
+      // so a stray separator inside it cannot silently truncate the value.
+      index === fields.length - 1
+        ? parts.slice(index).join(CURSOR_SEPARATOR)
+        : (parts[index] ?? ''),
+    ),
+  );
 
   // Every field is checked against what the WHERE clause will do with it, not
   // merely for being present. SQLite compares whatever it is handed and rejects
   // nothing, so a cursor of the wrong shape would not fail — it would silently
   // match a different page. This is the only place that shape is enforced.
-  // `Date` is the one field that guards itself, `NaN` being unrepresentable.
-  if (
-    !likeCount.success ||
-    Number.isNaN(createdAt.getTime()) ||
-    !spriteId.safeParse(id).success
-  ) {
+  if (values.some((value) => value === undefined)) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: t('error.sprite.malformedCursor'),
     });
   }
 
-  return { likeCount: likeCount.data, createdAt, id };
+  return values;
+}
+
+/**
+ * « Strictly after the cursor », lexicographically over the ordering key: the
+ * first column that differs decides, and every column before it has to match.
+ *
+ * One branch per field, which is what makes a two-column key and a
+ * three-column one the same code.
+ */
+function afterCursor(fields: CursorField[], values: unknown[]) {
+  return or(
+    ...fields.map((field, index) =>
+      and(
+        ...fields
+          .slice(0, index)
+          .map((previous, position) => eq(previous.column, values[position])),
+        lt(field.column, values[index]),
+      ),
+    ),
+  );
 }
 
 /**
@@ -119,6 +276,13 @@ type SpriteRow = Pick<
   | 'authorId'
 > & { authorName: string; likedByMe: boolean };
 
+/**
+ * The last row of a page, as the cursor cut from it needs to see it: the sprite,
+ * plus the ordering key the SELECT computed when the sort has no column to hold
+ * it. `null` for the two sorts that do — they never read it.
+ */
+type CursorRow = SpriteRow & { sortKey: number | null };
+
 function toSpriteItem(row: SpriteRow) {
   return {
     id: row.id,
@@ -139,17 +303,23 @@ function toSpriteItem(row: SpriteRow) {
 export type SpriteListItem = ReturnType<typeof toSpriteItem>;
 
 /**
- * Keyset pagination over `(like_count, created_at, id) DESC`. Unlike an offset,
- * it stays correct when rows are inserted while the reader is scrolling: the
- * page after the cursor is always the page after the *row*, never a shifted
- * window.
+ * Keyset pagination over the ordering key the sort names — all of them read
+ * DESC. Unlike an offset, it stays correct when rows are inserted while the
+ * reader is scrolling: the page after the cursor is always the page after the
+ * *row*, never a shifted window.
  *
  * A like landing mid-scroll can still move a sprite across the cursor, so the
  * reader may see it twice or not at all — the price of a ranking that changes
- * under the reader, and the reason the client never re-sorts on a like.
+ * under the reader, and the reason the client never re-sorts on a like. « Les
+ * plus récents » and « au hasard » are both immune: neither key moves once the
+ * row is written. A row *deleted* mid-scroll costs the reader nothing under any
+ * of the three — every cursor is cut from values, never from a row it has to
+ * find again.
  */
 async function querySprites({
   category,
+  sort,
+  seed = DEFAULT_SHUFFLE_SEED,
   limit,
   cursor,
   authorId,
@@ -160,33 +330,23 @@ async function querySprites({
   viewerId?: string;
   t: TranslateFn;
 }) {
-  const after = cursor ? decodeCursor(cursor, t) : undefined;
+  const fields = cursorFields(sort, seed);
+  const after = cursor
+    ? afterCursor(fields, decodeCursor(cursor, fields, t))
+    : undefined;
 
   const rows = await db
-    .select(spriteColumns(viewerId))
+    .select({ ...spriteColumns(viewerId), sortKey: sortKeyColumn(sort, seed) })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
         category ? eq(sprite.category, category) : undefined,
         authorId ? eq(sprite.authorId, authorId) : undefined,
-        after
-          ? or(
-              lt(sprite.likeCount, after.likeCount),
-              and(
-                eq(sprite.likeCount, after.likeCount),
-                lt(sprite.createdAt, after.createdAt),
-              ),
-              and(
-                eq(sprite.likeCount, after.likeCount),
-                eq(sprite.createdAt, after.createdAt),
-                lt(sprite.id, after.id),
-              ),
-            )
-          : undefined,
+        after,
       ),
     )
-    .orderBy(desc(sprite.likeCount), desc(sprite.createdAt), desc(sprite.id))
+    .orderBy(...fields.map((field) => desc(field.column)))
     // One row past the page: its presence is what tells us there is a next one.
     .limit(limit + 1);
 
@@ -196,7 +356,7 @@ async function querySprites({
 
   return {
     items: page.map(toSpriteItem),
-    nextCursor: hasMore && last ? encodeCursor(last) : null,
+    nextCursor: hasMore && last ? encodeCursor(last, fields) : null,
   };
 }
 

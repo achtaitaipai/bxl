@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
 import type { SpriteListItem } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import { createSpriteRow, createUser } from '#tests/helpers/db';
@@ -139,6 +140,162 @@ describe('sprite.list', () => {
     expect(items[0]?.author).toEqual({ id: author.id, name: author.name });
     expect(JSON.stringify(items)).not.toContain('secret@example.test');
   });
+});
+
+/**
+ * Every page of one feed, walked to the end through its own cursors.
+ *
+ * `max` is the row count the fixture wrote: the loop is what the assertions
+ * below are made of, so it must not be the thing that hangs when a cursor stops
+ * advancing.
+ */
+async function walkFeed(
+  input: { sort?: SpriteSort; seed?: number; limit: number; cursor?: string },
+  max: number,
+) {
+  const seen: string[] = [];
+  let cursor = input.cursor;
+
+  do {
+    const page = await caller().sprite.list({ ...input, cursor });
+    seen.push(...page.items.map((item) => item.id));
+    cursor = page.nextCursor ?? undefined;
+    expect(seen.length).toBeLessThanOrEqual(max);
+  } while (cursor);
+
+  return seen;
+}
+
+/** One arbitrary shuffle, and the sorts a cursor can be crossed between. */
+const SEED = 12_345;
+const SORTS = SPRITE_SORTS;
+
+describe('sprite.list sorting', () => {
+  it('orders by recency, then id', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    const { items } = await caller().sprite.list({ limit: 50, sort: 'recent' });
+
+    // The like count is what the fixture varies most, so a feed that ignores it
+    // is the whole assertion: these are the same rows in another order.
+    expect(items.map((item) => item.id)).toEqual(
+      [...rows]
+        .sort(
+          (a, b) =>
+            b.createdAt.getTime() - a.createdAt.getTime() ||
+            b.id.localeCompare(a.id),
+        )
+        .map((row) => row.id),
+    );
+  });
+
+  it('walks every row exactly once when recency is paginated', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    const seen = await walkFeed({ limit: 2, sort: 'recent' }, rows.length);
+
+    // No duplicate and no gap, across the `created_at` ties the fixture holds.
+    expect([...seen].sort()).toEqual(rows.map((row) => row.id).sort());
+  });
+
+  it('shuffles the feed the same way for the same seed', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+    const shuffled = (seed: number) =>
+      caller()
+        .sprite.list({ limit: 50, sort: 'random', seed })
+        .then(({ items }) => items.map((item) => item.id));
+
+    const first = await shuffled(SEED);
+
+    // A shuffle is a permutation, not a filter: the same rows come back.
+    expect([...first].sort()).toEqual(rows.map((row) => row.id).sort());
+    // Stable for a seed — which is what lets a reader scroll it, or share it.
+    expect(await shuffled(SEED)).toEqual(first);
+    // …and a different one is a different order, or nothing has been shuffled.
+    expect(await shuffled(99_991)).not.toEqual(first);
+  });
+
+  it('walks every row exactly once when the shuffle is paginated', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    const seen = await walkFeed(
+      { limit: 2, sort: 'random', seed: SEED },
+      rows.length,
+    );
+
+    expect([...seen].sort()).toEqual(rows.map((row) => row.id).sort());
+  });
+
+  it('refuses a seed outside what the contract allows', async () => {
+    await expect(
+      caller().sprite.list({ limit: 10, sort: 'random', seed: 0 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('keeps dealing the shuffle when the cursor row is deleted', async () => {
+    const author = await createUser();
+    const rows = await seedFeed(author.id);
+
+    const first = await caller().sprite.list({
+      limit: 2,
+      sort: 'random',
+      seed: SEED,
+    });
+    // The author deletes what the reader has just been shown, before they ask
+    // for the next page. A cursor cut from the row's id rather than from its
+    // key would have nothing left to look the position up by, and the feed
+    // would end here without saying so.
+    await caller(sessionFor(author)).sprite.remove({
+      id: first.items[1]?.id ?? '',
+    });
+
+    const rest = await walkFeed(
+      { limit: 2, sort: 'random', seed: SEED, cursor: first.nextCursor ?? '' },
+      rows.length,
+    );
+
+    // Everything the first page had not already shown, the deleted one apart.
+    expect([...rest].sort()).toEqual(
+      rows
+        .map((row) => row.id)
+        .filter((id) => !first.items.some((item) => item.id === id))
+        .sort(),
+    );
+  });
+
+  // Every sort writes a key of its own shape, so a cursor is only ever good for
+  // the feed that issued it: fed to another, some field of that other's key
+  // fails to read it, and the request is refused rather than answered with a
+  // page cut from the wrong place.
+  it.each(
+    SORTS.flatMap((from) =>
+      SORTS.filter((to) => to !== from).map((to) => ({ from, to })),
+    ),
+  )(
+    'refuses a cursor cut from $from when sorting by $to',
+    async ({ from, to }) => {
+      const author = await createUser();
+      await seedFeed(author.id);
+      const { nextCursor } = await caller().sprite.list({
+        limit: 2,
+        sort: from,
+        seed: SEED,
+      });
+
+      await expect(
+        caller().sprite.list({
+          limit: 2,
+          sort: to,
+          seed: SEED,
+          cursor: nextCursor ?? '',
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    },
+  );
 });
 
 describe('sprite.list cursor', () => {

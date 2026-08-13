@@ -1,5 +1,10 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { SPRITE_PAGE_SIZE, type SpriteCategory } from '@repo/contract/sprite';
+import {
+  DEFAULT_SPRITE_SORT,
+  SPRITE_PAGE_SIZE,
+  type SpriteCategory,
+  type SpriteSort,
+} from '@repo/contract/sprite';
 
 import { trpc } from '#/lib/trpc';
 
@@ -8,10 +13,29 @@ import { trpc } from '#/lib/trpc';
 const getNextPageParam = (lastPage: { nextCursor: string | null }) =>
   lastPage.nextCursor ?? undefined;
 
+/** What the feed is narrowed and ordered by — the home page's URL, in short. */
+export type SpriteFeed = {
+  category?: SpriteCategory;
+  sort?: SpriteSort;
+  seed?: number;
+};
+
 /** The public feed, optionally narrowed to one category. */
-export const spriteListQueryOptions = (category?: SpriteCategory) =>
+export const spriteListQueryOptions = ({
+  category,
+  sort = DEFAULT_SPRITE_SORT,
+  seed,
+}: SpriteFeed = {}) =>
   trpc.sprite.list.infiniteQueryOptions(
-    { category, limit: SPRITE_PAGE_SIZE },
+    {
+      category,
+      sort,
+      // Read by « au hasard » alone. Dropped for the other two rather than sent
+      // and ignored: it is part of the query key, and a seed left over from a
+      // shuffle would split their cache for nothing.
+      seed: sort === 'random' ? seed : undefined,
+      limit: SPRITE_PAGE_SIZE,
+    },
     { getNextPageParam },
   );
 
@@ -22,10 +46,8 @@ export const mySpritesQueryOptions = () =>
     { getNextPageParam },
   );
 
-export function useSpriteListQuery(category?: SpriteCategory, mine = false) {
-  return useInfiniteQuery(
-    mine ? mySpritesQueryOptions() : spriteListQueryOptions(category),
-  );
+export function useSpriteListQuery(feed: SpriteFeed) {
+  return useInfiniteQuery(spriteListQueryOptions(feed));
 }
 
 export function useMySpritesQuery() {

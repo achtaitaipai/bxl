@@ -55,7 +55,7 @@ src/
 │   └── sprite/
 │       ├── api/            # one file per operation
 │       ├── components/
-│       ├── constants.ts    # the wording key of each category and colour
+│       ├── constants.ts    # the wording key of each category, sort and colour
 │       └── format.ts       # the byline's date, shared by the card and the page
 ├── hooks/                  # shared hooks
 ├── lib/                    # third-party seams only: trpc, query-client
