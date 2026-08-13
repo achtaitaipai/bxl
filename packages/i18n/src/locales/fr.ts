@@ -110,6 +110,23 @@ export const fr = {
   'sprite.form.grid': 'Repères',
   'sprite.form.fullscreen': 'Plein écran',
   'sprite.form.transparent': 'Transparent',
+  // The editor's second bar. Every one of these names a button with no text
+  // but an icon, so the wording is both its tooltip and everything a screen
+  // reader gets.
+  'sprite.form.tools': 'Outils',
+  'sprite.form.pen': 'Crayon',
+  'sprite.form.fill': 'Pot de peinture',
+  'sprite.form.move': 'Déplacer le dessin',
+  // Not « Annuler » on its own: that is `common.cancel`, which the edit screen
+  // renders as a button of its own a few centimetres away. Two controls with
+  // the same name on one page is a coin toss for anyone not looking at it.
+  'sprite.form.undo': 'Annuler la dernière action',
+  'sprite.form.redo': 'Rétablir',
+  'sprite.form.rotate': "Pivoter d'un quart de tour",
+  // Named after what moves rather than after the axis it turns about: a
+  // « miroir horizontal » swaps left and right.
+  'sprite.form.mirrorHorizontal': 'Miroir horizontal',
+  'sprite.form.mirrorVertical': 'Miroir vertical',
   // One of the sixty-four cells of the artboard, as a screen reader reads it.
   'sprite.form.cell': 'Ligne {{row}}, colonne {{column}}, {{color}}',
   'sprite.form.category': 'Catégorie',

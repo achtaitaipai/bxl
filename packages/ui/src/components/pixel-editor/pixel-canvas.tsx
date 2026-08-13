@@ -12,8 +12,12 @@ import {
   decodePixel,
   PIXEL_GRID_SIZE,
 } from '#components/pixel-editor/palette';
+import type { PixelTool } from '#components/pixel-editor/pixel-toolbar';
 
 const ROWS = Array.from({ length: PIXEL_GRID_SIZE }, (_, row) => row);
+
+const clamp = (value: number) =>
+  Math.min(PIXEL_GRID_SIZE - 1, Math.max(0, value));
 
 const ARROWS: Record<string, { row: number; column: number } | undefined> = {
   ArrowUp: { row: -1, column: 0 },
@@ -67,11 +71,37 @@ function segment(from: number, to: number) {
 export type PixelCanvasProps = {
   value: Sprite;
   /**
+   * Which tool is in hand. The canvas does not know what any of them *do* — it
+   * reports gestures and the editor decides — but it does have to know which
+   * one to shape the cursor for, and whether the arrow keys are moving a focus
+   * ring or the drawing itself.
+   */
+  tool: PixelTool;
+  /**
+   * The press landed on `position`, and the gesture it starts is what one undo
+   * step is drawn around. What it means is the caller's business: the pen
+   * paints that pixel, the bucket floods from it, the move tool remembers it.
+   */
+  onStrokeStart?: (position: number) => void;
+  /** The gesture is over. Paired with `onStrokeStart`, once each. */
+  onStrokeEnd?: () => void;
+  /**
    * Handed every pixel a stroke crossed since the last call, in one array: a
    * caller applying them one at a time would read the same stale sprite for
    * each and keep only the last.
    */
   onPaint: (positions: readonly number[]) => void;
+  /**
+   * An arrow key, while the move tool is in hand — where the roving focus has
+   * nothing to designate, since what moves is the whole drawing.
+   */
+  onNudge?: (columns: number, rows: number) => void;
+  /**
+   * The cells the next press would affect, outlined under the pointer. The
+   * bucket's region: a single hovered pixel says nothing about how far a fill
+   * would run.
+   */
+  preview?: readonly number[];
   /**
    * The pixel the pointer is over or the keyboard is on, and `null` once the
    * grid has neither. The canvas knows it either way — it is what the hover
@@ -108,7 +138,12 @@ export type PixelCanvasProps = {
 
 export function PixelCanvas({
   value,
+  tool,
+  onStrokeStart,
+  onStrokeEnd,
   onPaint,
+  onNudge,
+  preview,
   onCursorChange,
   disabled,
   rules = true,
@@ -133,7 +168,7 @@ export function PixelCanvas({
   // it. Sixty-four tab stops would make the editor impossible to tab past.
   const [focused, setFocused] = useState(0);
 
-  const positionFrom = (event: PointerEvent<HTMLDivElement>) => {
+  const cellFrom = (event: PointerEvent<HTMLDivElement>) => {
     // Derived from the grid's own box rather than from `event.target`: once the
     // pointer is captured the events all report the grid as their target, and
     // on touch they would anyway keep reporting the cell the finger started on.
@@ -144,14 +179,20 @@ export function PixelCanvas({
     const grid = event.currentTarget;
     const rect = grid.getBoundingClientRect();
 
-    const column = Math.floor(
-      ((event.clientX - rect.left - grid.clientLeft) / grid.clientWidth) *
-        PIXEL_GRID_SIZE,
-    );
-    const row = Math.floor(
-      ((event.clientY - rect.top - grid.clientTop) / grid.clientHeight) *
-        PIXEL_GRID_SIZE,
-    );
+    return {
+      column: Math.floor(
+        ((event.clientX - rect.left - grid.clientLeft) / grid.clientWidth) *
+          PIXEL_GRID_SIZE,
+      ),
+      row: Math.floor(
+        ((event.clientY - rect.top - grid.clientTop) / grid.clientHeight) *
+          PIXEL_GRID_SIZE,
+      ),
+    };
+  };
+
+  const positionFrom = (event: PointerEvent<HTMLDivElement>) => {
+    const { row, column } = cellFrom(event);
 
     const outside =
       row < 0 ||
@@ -160,6 +201,21 @@ export function PixelCanvas({
       column >= PIXEL_GRID_SIZE;
 
     return outside ? null : row * PIXEL_GRID_SIZE + column;
+  };
+
+  /**
+   * The same cell, but never `null`: the pointer outside the grid is read as
+   * the edge cell nearest it.
+   *
+   * For the move tool only, and the one place the two readings differ. Dragging
+   * a whole drawing takes the finger off the artboard constantly — that is what
+   * moving something to the edge looks like — and a `null` there would freeze
+   * the drawing until it came back, when what it means is « keep going ».
+   */
+  const draggedPositionFrom = (event: PointerEvent<HTMLDivElement>) => {
+    const { row, column } = cellFrom(event);
+
+    return clamp(row) * PIXEL_GRID_SIZE + clamp(column);
   };
 
   const paint = (position: number | null) => {
@@ -174,11 +230,19 @@ export function PixelCanvas({
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (disabled || !event.isPrimary || event.button !== 0) return;
 
+    const position = positionFrom(event);
+
+    if (position === null) return;
+
     // Capture keeps the moves coming when the finger wanders off the grid, and
     // guarantees the pointerup that ends the stroke lands here.
     event.currentTarget.setPointerCapture(event.pointerId);
     drawing.current = true;
-    paint(positionFrom(event));
+    // The anchor the first segment interpolates from. The pressed cell itself
+    // is not painted here: `onStrokeStart` hands it over, and what happens to
+    // it depends on a tool this component knows nothing about.
+    lastPosition.current = position;
+    onStrokeStart?.(position);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -191,12 +255,18 @@ export function PixelCanvas({
 
     if (!drawing.current) return;
 
-    paint(position);
+    paint(tool === 'move' ? draggedPositionFrom(event) : position);
   };
 
   const endStroke = () => {
+    // Guarded because the three events that end a stroke can fire in sequence
+    // for the same one — `pointerup` releases the capture, and the
+    // `lostpointercapture` that follows must not seal a second undo step.
+    if (!drawing.current) return;
+
     drawing.current = false;
     lastPosition.current = null;
+    onStrokeEnd?.();
   };
 
   // Focus and hover both feed the cursor, so tabbing in or arrowing across the
@@ -219,6 +289,17 @@ export function PixelCanvas({
 
     if (!arrow) return;
 
+    // Moving the drawing is the only thing an arrow can usefully mean while the
+    // move tool is in hand: the roving ring designates a cell, and this tool
+    // has no use for one. No edge guard either — the drawing wraps, so there is
+    // no border to stop at.
+    if (tool === 'move') {
+      event.preventDefault();
+      onNudge?.(arrow.column, arrow.row);
+
+      return;
+    }
+
     const row = Math.floor(focused / PIXEL_GRID_SIZE) + arrow.row;
     const column = (focused % PIXEL_GRID_SIZE) + arrow.column;
 
@@ -235,6 +316,10 @@ export function PixelCanvas({
     event.preventDefault();
     moveFocus(row * PIXEL_GRID_SIZE + column);
   };
+
+  // Built once per render rather than scanned per cell: a fill can cover the
+  // whole artboard, and sixty-four `includes` over it is the same work squared.
+  const previewed = new Set(preview);
 
   return (
     <div
@@ -270,6 +355,7 @@ export function PixelCanvas({
                 type="button"
                 role="gridcell"
                 data-position={position}
+                data-preview={previewed.has(position) || undefined}
                 disabled={disabled}
                 tabIndex={position === focused ? 0 : -1}
                 // The colour is named, not numbered: `color 4` tells a screen
@@ -292,9 +378,15 @@ export function PixelCanvas({
                   onCursorChange?.(position);
                 }}
                 // The keyboard's way in: Enter and Space fire a click on a real
-                // button. It repeats what pointerdown already did on a mouse
-                // click, which is harmless — painting a pixel is idempotent.
-                onClick={() => onPaint([position])}
+                // button, and a whole gesture is what one press is — so the
+                // keyboard gets the same tools and the same undo steps as the
+                // pointer. A mouse click fires this too, after the stroke it
+                // already made; the second gesture paints the same pixel the
+                // same colour, so it changes nothing and seals nothing.
+                onClick={() => {
+                  onStrokeStart?.(position);
+                  onStrokeEnd?.();
+                }}
               />
             );
           })}

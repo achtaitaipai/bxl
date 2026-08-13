@@ -64,6 +64,41 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await row.getByRole('gridcell').nth(2).click();
   await row.getByRole('gridcell').nth(3).click();
 
+  // The second bar, exercised on the drawing that is about to be submitted —
+  // and put back exactly as it was found, because those two red pixels are what
+  // the rest of this spec identifies the sprite by, and what
+  // `sprite_pixels_unique` refuses a second copy of at the very end.
+  const cell = (rowIndex: number, column: number) =>
+    canvas.getByRole('row').nth(rowIndex).getByRole('gridcell').nth(column);
+  const named = (rowIndex: number, column: number, color: string) =>
+    t('sprite.form.cell', { row: rowIndex + 1, column: column + 1, color });
+
+  await page.getByRole('radio', { name: t('sprite.form.fill') }).click();
+  // The transparent ground is a single region, so one press floods everything
+  // around the two pixels above.
+  await cell(0, 0).click();
+  await expect(cell(7, 7)).toHaveAccessibleName(
+    named(7, 7, t('sprite.color.red')),
+  );
+
+  // One press back, not one pixel: the whole fill was one gesture.
+  await page.getByRole('button', { name: t('sprite.form.undo') }).click();
+  await expect(cell(7, 7)).toHaveAccessibleName(
+    named(7, 7, t('sprite.form.transparent')),
+  );
+
+  // A quarter turn clockwise carries the pixel at row 4, column 3 to row 3,
+  // column 5 — and undo carries it back, which is what leaves the drawing the
+  // one the rest of this spec submits.
+  await page.getByRole('button', { name: t('sprite.form.rotate') }).click();
+  await expect(cell(2, 4)).toHaveAccessibleName(
+    named(2, 4, t('sprite.color.red')),
+  );
+  await page.getByRole('button', { name: t('sprite.form.undo') }).click();
+  await expect(cell(3, 2)).toHaveAccessibleName(
+    named(3, 2, t('sprite.color.red')),
+  );
+
   // Set aside rather than published, so the whole lifecycle starts where an
   // author's does. Which of the two buttons was pressed is the whole choice —
   // there is no field to fill in for it.

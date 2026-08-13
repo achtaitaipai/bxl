@@ -105,6 +105,59 @@ export const Controlled: Story = {
   },
 };
 
+/**
+ * The second bar. Three tools on the left — pen, bucket, move — then undo and
+ * redo, then the three transforms.
+ *
+ * The tools are a radiogroup rather than three toggles, because exactly one of
+ * them is ever in hand. They differ in what a press means, and the artboard
+ * says which one is coming: the pen tints the cell under the pointer, the
+ * bucket outlines the whole region it would flood, and the move tool tints
+ * nothing at all — it paints no colour, so promising one would be a lie. Try
+ * the bucket on the transparent ground: it is one region, which is what makes
+ * it the quickest way to lay a background down.
+ *
+ * The transforms are one-shots rather than modes, so they need no tool. The
+ * move tool wraps rather than clips — drag the drawing off one edge and it
+ * arrives at the other, which is what makes eight nudges the identity and a
+ * misjudged drag nothing to regret. The arrow keys nudge it by one cell while
+ * the tool is in hand, since a roving focus ring designates nothing when what
+ * moves is the whole drawing.
+ */
+export const Tools: Story = {
+  decorators: [constrained],
+  args: { defaultValue: TORII },
+};
+
+/**
+ * Undo is cut on the gesture, not on the write.
+ *
+ * The value below still changes on every pixel a drag crosses — that contract
+ * has not moved — but a drag across ten of them is one thing the author did and
+ * takes one press to take back. Draw a long diagonal, then press undo once: the
+ * whole stroke goes, not its last pixel. Clearing, a transform and an arrow
+ * nudge are each a step of their own.
+ *
+ * `Ctrl`/`Cmd`+`Z` and `Ctrl`/`Cmd`+`Shift`+`Z` do the same, and are listened
+ * for on the editor rather than on the window — a text field on the same page
+ * keeps its own undo.
+ */
+export const History: Story = {
+  decorators: [constrained],
+  render: function History(args) {
+    const [sprite, setSprite] = useState(TORII);
+
+    return (
+      <div className="flex flex-col gap-3">
+        <PixelEditor {...args} value={sprite} onValueChange={setSprite} />
+        <code className="text-label break-all text-muted-foreground">
+          {sprite}
+        </code>
+      </div>
+    );
+  },
+};
+
 export const Disabled: Story = {
   decorators: [constrained],
   args: { defaultValue: TORII, disabled: true },

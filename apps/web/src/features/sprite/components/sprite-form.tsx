@@ -155,10 +155,32 @@ export function SpriteForm({
             hint={t('sprite.form.pixelsHint')}
           >
             <PixelEditor
-              // The editor takes the width it is given, and the form column is
-              // wide enough to blow one pixel up to eighty. Capped so the
-              // palette and the submit button stay on the same screen as it.
-              className="max-w-sm"
+              // The full width of the form column, because this is the field
+              // the screen exists for and it should not sit in a corner of it —
+              // but never so wide that it stops fitting on the screen at all.
+              //
+              // Width is what height is bought with here: the artboard is
+              // square, so the editor stands its own width plus the three decks
+              // around it, and the app header takes its share off the top too.
+              // Capping the width by what is left of the viewport height is
+              // what keeps the palette on the same screen as the drawing it
+              // paints, which is the whole point of the cap.
+              //
+              // The reserve is the deep end of that sum rather than the usual
+              // one, because the decks are not a fixed height: under 30rem the
+              // palette folds onto a second row, which is 100px the estimate
+              // has to already contain — and a cap that lands just under 30rem
+              // is exactly what a short, wide window asks for. Sized so the
+              // editor fits whether the palette folds or not, at the price of
+              // some width on a tall screen, where there is width to spare.
+              //
+              // With a floor under it, because the sum runs out before the
+              // screen does: a window 400px tall would be handed a 70px
+              // artboard, and an editor nobody can draw in is worse than one
+              // that has to be scrolled to. Below 16rem the guarantee is not
+              // reachable anyway — no 8×8 grid worth pressing fits in a window
+              // that short — so the floor is where it stops being pursued.
+              className="max-w-[max(16rem,calc(100dvh-20rem))]"
               value={field.state.value}
               onValueChange={field.handleChange}
               canvasLabel={t('sprite.form.canvas')}
@@ -167,6 +189,15 @@ export function SpriteForm({
               gridLabel={t('sprite.form.grid')}
               fullscreenLabel={t('sprite.form.fullscreen')}
               transparentLabel={t('sprite.form.transparent')}
+              toolsLabel={t('sprite.form.tools')}
+              penLabel={t('sprite.form.pen')}
+              fillLabel={t('sprite.form.fill')}
+              moveLabel={t('sprite.form.move')}
+              undoLabel={t('sprite.form.undo')}
+              redoLabel={t('sprite.form.redo')}
+              rotateLabel={t('sprite.form.rotate')}
+              mirrorHorizontalLabel={t('sprite.form.mirrorHorizontal')}
+              mirrorVerticalLabel={t('sprite.form.mirrorVertical')}
               cellLabel={({ row, column, color }) =>
                 t('sprite.form.cell', { row, column, color })
               }

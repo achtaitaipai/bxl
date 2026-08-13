@@ -1,4 +1,4 @@
-import type { ComponentProps, CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties, KeyboardEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -13,15 +13,22 @@ import { Button } from '#components/button';
 import type { Sprite } from '#components/pixel-editor/palette';
 import {
   createEmptySprite,
+  fillRegion,
+  mirrorSprite,
   normalizeSprite,
   paintPixels,
   PIXEL_COLOR_NAMES,
   PIXEL_GRID_SIZE,
   PIXEL_PALETTE,
+  rotateSprite,
+  translateSprite,
 } from '#components/pixel-editor/palette';
 import { PixelCanvas } from '#components/pixel-editor/pixel-canvas';
 import { PixelPalette } from '#components/pixel-editor/pixel-palette';
+import type { PixelTool } from '#components/pixel-editor/pixel-toolbar';
+import { PixelToolbar } from '#components/pixel-editor/pixel-toolbar';
 import { useControllableValue } from '#components/pixel-editor/use-controllable-value';
+import { useHistory } from '#components/pixel-editor/use-history';
 import { useStoredFlag } from '#components/pixel-editor/use-stored-flag';
 import { tv } from '#lib/tv';
 
@@ -77,6 +84,27 @@ export const pixelEditorVariants = tv({
     // size's, since a 40px button in a 40px *bordered* header overflows it by
     // the border and paints its hover over the rule underneath.
     action: 'h-full w-10 px-0',
+    // A second bar, for the things that change the drawing rather than the way
+    // it is looked at. It wraps rather than scrolls: eight square controls want
+    // 320px, which the narrowest column this editor is used in does not always
+    // have. A second line still reads as a toolbar; a scrollbar under eight
+    // icons reads as a bug, and hides half of them besides.
+    toolbar:
+      'flex min-h-10 shrink-0 flex-wrap items-center border-b border-border',
+    toolGroup: 'flex h-10 items-center',
+    // Between the groups only. The header carries none because it holds one
+    // group of controls; three of them in a row have to be told apart, and a
+    // gap wide enough to do that on its own would push the last group off a
+    // narrow bar.
+    divider: 'mx-1 h-5 w-px shrink-0 bg-border',
+    toolAction: 'h-10 w-10 px-0',
+    toolButton: [
+      'h-10 w-10 px-0',
+      // The same reading as the palette's chosen swatch — a frame in the
+      // foreground colour — rather than a fill, which at ghost weight is what
+      // hover already looks like.
+      'aria-checked:bg-muted aria-checked:inset-ring-2 aria-checked:inset-ring-foreground',
+    ],
     canvas: [
       'relative grid aspect-square w-full grid-rows-8 pixel-checkerboard',
       // The two classes the whole mobile story rests on: without `touch-none`
@@ -86,13 +114,14 @@ export const pixelEditorVariants = tv({
     ],
     rules: 'pointer-events-none absolute inset-0 pixel-rules',
     cell: [
-      'relative aspect-square cursor-crosshair outline-none',
-      // The hover preview: the pixel wears the colour it is about to be
-      // painted, at enough opacity to read over whatever is already there.
-      // On a 64-pixel sprite the cells are large enough that guessing which one
-      // the pointer is in is the editor's one real ambiguity.
+      'relative aspect-square outline-none',
+      // The preview: the pixel wears the colour it is about to be painted, at
+      // enough opacity to read over whatever is already there. On a 64-pixel
+      // sprite the cells are large enough that guessing which one the pointer
+      // is in is the editor's one real ambiguity. What triggers it is the
+      // `tool` variant's business — see there.
       'after:pointer-events-none after:absolute after:inset-0',
-      'after:bg-[var(--pixel-active)] after:opacity-0 hover:after:opacity-70',
+      'after:bg-[var(--pixel-active)] after:opacity-0',
       'after:transition-opacity after:duration-75',
       // Inset, and raised over the rules overlay, which is painted above every
       // cell and would otherwise cross the ring.
@@ -126,21 +155,43 @@ export const pixelEditorVariants = tv({
     ],
   },
   variants: {
+    /*
+     * What the pointer is about to do, said by the cursor and by what lights
+     * up under it.
+     *
+     * The three differ in what « about to be painted » even means. The pen
+     * paints the cell under the pointer, so hover is the preview. The bucket
+     * paints a region the hovered cell says nothing about, so the preview is
+     * the region, marked on the cells the editor works out and handed down as
+     * `data-preview`. The move tool paints nothing at all — a tinted cell under
+     * it would promise a colour that is never coming.
+     */
+    tool: {
+      pen: { cell: 'cursor-crosshair hover:after:opacity-70' },
+      fill: { cell: 'cursor-cell data-preview:after:opacity-70' },
+      move: { cell: 'cursor-move' },
+    },
     fullscreen: {
       true: {
         backdrop: [
           'fixed inset-0 z-50 bg-background p-4',
-          // The editor is a square plus two decks, so height is what runs out
+          // The editor is a square plus three decks, so height is what runs out
           // first: one centred column, as wide as the viewport allows but never
-          // wider than the height left once the header and the palette have
-          // taken theirs. `overflow-auto` is the safety valve, since that
-          // allowance is an estimate and the palette wraps on a narrow screen.
-          'grid grid-cols-[min(100%,calc(100dvh-10rem))] content-center justify-center',
+          // wider than the height left once the header, the toolbar and the
+          // palette have taken theirs. `overflow-auto` is the safety valve,
+          // since that allowance is an estimate and both the toolbar and the
+          // palette wrap on a narrow screen.
+          'grid grid-cols-[min(100%,calc(100dvh-12.5rem))] content-center justify-center',
           'overflow-auto overscroll-contain',
         ],
       },
     },
   },
+  // The editor always says which tool is in hand, so this is for the other
+  // caller: `pixelEditorVariants` is exported, and a slot list asked for
+  // without a tool would come back with cells that have no cursor and no
+  // preview at all. The pen is what the editor itself opens on.
+  defaultVariants: { tool: 'pen' },
 });
 
 export type PixelEditorProps = Omit<
@@ -165,6 +216,17 @@ export type PixelEditorProps = Omit<
   gridLabel?: string;
   fullscreenLabel?: string;
   transparentLabel?: string;
+  /** Names the tool group; the three below name its members. */
+  toolsLabel?: string;
+  penLabel?: string;
+  fillLabel?: string;
+  moveLabel?: string;
+  undoLabel?: string;
+  redoLabel?: string;
+  rotateLabel?: string;
+  /** Named after the motion: « horizontal » swaps left and right. */
+  mirrorHorizontalLabel?: string;
+  mirrorVerticalLabel?: string;
   /** Index-aligned with `PIXEL_PALETTE` — ten names, in palette order. */
   colorLabels?: readonly string[];
   /**
@@ -197,11 +259,24 @@ export function PixelEditor({
   gridLabel = 'Grid',
   fullscreenLabel = 'Fullscreen',
   transparentLabel = 'Transparent',
+  toolsLabel = 'Tool',
+  penLabel = 'Pen',
+  fillLabel = 'Fill',
+  moveLabel = 'Move',
+  undoLabel = 'Undo',
+  redoLabel = 'Redo',
+  rotateLabel = 'Rotate',
+  mirrorHorizontalLabel = 'Mirror horizontally',
+  mirrorVerticalLabel = 'Mirror vertically',
   colorLabels = PIXEL_COLOR_NAMES,
   cellLabel = ({ row, column, color }) =>
     `Row ${row}, column ${column}, ${color}`,
   className,
   style,
+  // Pulled out of `props` for the same reason `style` is: the editor puts its
+  // own on the frame, and a spread would drop it for whichever the caller
+  // passed — here silently taking the undo shortcut with it.
+  onKeyDown,
   ...props
 }: PixelEditorProps) {
   const [sprite, setSprite] = useControllableValue(
@@ -209,10 +284,24 @@ export function PixelEditor({
     normalizeSprite(defaultValue ?? createEmptySprite()),
     onValueChange,
   );
+  const history = useHistory(sprite, setSprite);
   // The active colour is the component's own business: keeping it internal is
-  // what lets the editor be dropped in with nothing but a `defaultValue`.
+  // what lets the editor be dropped in with nothing but a `defaultValue`. The
+  // tool is the same kind of thing, and forgotten on unmount for the same
+  // reason `fullscreen` is — it describes the hand, not the drawing.
   const [color, setColor] = useState(0);
+  const [tool, setTool] = useState<PixelTool>('pen');
   const [cursor, setCursor] = useState<number | null>(null);
+  /*
+   * The drawing as the move gesture found it.
+   *
+   * Every frame of the drag is computed from this and never from the frame
+   * before it: translating by one cell eight times and translating by eight
+   * once have to agree, and on a wrapping grid they only do if the whole
+   * distance is applied at once. It is also what makes the drag one undo step
+   * rather than one per cell crossed.
+   */
+  const dragged = useRef<{ origin: number; sprite: Sprite } | null>(null);
   const [rules, setRules] = useStoredFlag(RULES_STORAGE_KEY, true);
   // A mode rather than a preference, so it is not remembered: nobody wants to
   // open a page and find one field covering it.
@@ -249,8 +338,10 @@ export function PixelEditor({
       if (!document.fullscreenElement) setFullscreen(false);
     };
 
-    // The overlay's own Escape, for when there was no API to hand it to.
-    const close = (event: KeyboardEvent) => {
+    // The overlay's own Escape, for when there was no API to hand it to. The
+    // DOM event, spelled out: `KeyboardEvent` in this file is React's, which
+    // the editor's own shortcuts take.
+    const close = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') setFullscreen(false);
     };
 
@@ -266,12 +357,87 @@ export function PixelEditor({
     };
   }, [fullscreen]);
 
-  const slots = pixelEditorVariants({ fullscreen });
+  const slots = pixelEditorVariants({ fullscreen, tool });
+
+  /*
+   * Where each tool says what its gesture means, and the only place any of them
+   * is spelled out — the canvas reports a press, a trail and a release, and
+   * knows nothing of pens or buckets.
+   */
+  const handleStrokeStart = (position: number) => {
+    history.open();
+
+    if (tool === 'pen') {
+      history.amend((current) => paintPixels(current, [position], color));
+    }
+
+    if (tool === 'fill') {
+      history.amend((current) =>
+        paintPixels(current, fillRegion(current, position), color),
+      );
+    }
+
+    // Nothing is painted yet: the move tool only takes the snapshot the rest of
+    // the drag is measured from. `history.current()` rather than `sprite`,
+    // which is what the last render was handed — the same reason every change
+    // above is written as a function of the value in hand.
+    if (tool === 'move') {
+      dragged.current = { origin: position, sprite: history.current() };
+    }
+  };
 
   const handlePaint = (positions: readonly number[]) => {
-    const next = paintPixels(sprite, positions, color);
+    if (tool === 'pen') {
+      history.amend((current) => paintPixels(current, positions, color));
 
-    if (next !== sprite) setSprite(next);
+      return;
+    }
+
+    if (tool !== 'move') return;
+
+    const drag = dragged.current;
+    // The trail is interpolated for the pen's benefit; a move only cares where
+    // the pointer has got to.
+    const position = positions.at(-1);
+
+    if (!drag || position === undefined) return;
+
+    history.amend(() =>
+      translateSprite(
+        drag.sprite,
+        (position % PIXEL_GRID_SIZE) - (drag.origin % PIXEL_GRID_SIZE),
+        Math.floor(position / PIXEL_GRID_SIZE) -
+          Math.floor(drag.origin / PIXEL_GRID_SIZE),
+      ),
+    );
+  };
+
+  const handleStrokeEnd = () => {
+    dragged.current = null;
+    history.seal();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+
+    // Scoped to the editor rather than to the window, which is the whole point:
+    // the title field sits right above this one in the form, and Ctrl+Z there
+    // has to keep undoing the typing.
+    if (!(event.metaKey || event.ctrlKey)) return;
+
+    const key = event.key.toLowerCase();
+    // Ctrl+Y is the other redo, the one Windows writes. Under Ctrl only and
+    // never under Cmd: on macOS that combination is the browser's own history,
+    // and an editor has no business taking a window shortcut off it.
+    const redoing =
+      (key === 'z' && event.shiftKey) || (key === 'y' && event.ctrlKey);
+    const undoing = key === 'z' && !event.shiftKey;
+
+    if (!undoing && !redoing) return;
+
+    // Otherwise the browser undoes something of its own on the way past.
+    event.preventDefault();
+    (redoing ? history.redo : history.undo)();
   };
 
   const empty = createEmptySprite();
@@ -290,6 +456,7 @@ export function PixelEditor({
             '--pixel-active': PIXEL_PALETTE[color] ?? 'var(--color-surface)',
           } as CSSProperties
         }
+        onKeyDown={handleKeyDown}
         {...props}
       >
         <div className={slots.header()}>
@@ -350,18 +517,60 @@ export function PixelEditor({
               aria-label={clearLabel}
               title={clearLabel}
               className={slots.action()}
-              // Nothing to undo once the artboard is empty, and a live button
-              // next to a blank canvas reads as if it did something.
+              // A live button next to a blank canvas reads as if it did
+              // something, and there is nothing left for this one to do.
               disabled={disabled || sprite === empty}
-              onClick={() => setSprite(empty)}
+              onClick={() => history.commit(() => empty)}
             >
               <Trash2Icon className="size-4.5" aria-hidden="true" />
             </Button>
           </div>
         </div>
+        <PixelToolbar
+          tool={tool}
+          onToolChange={setTool}
+          onUndo={history.undo}
+          onRedo={history.redo}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+          onRotate={() => history.commit(rotateSprite)}
+          onMirror={(axis) =>
+            history.commit((current) => mirrorSprite(current, axis))
+          }
+          // The same reading as the clear button above, from the same value.
+          canTransform={sprite !== empty}
+          disabled={disabled}
+          toolsLabel={toolsLabel}
+          toolLabels={{ pen: penLabel, fill: fillLabel, move: moveLabel }}
+          undoLabel={undoLabel}
+          redoLabel={redoLabel}
+          rotateLabel={rotateLabel}
+          mirrorHorizontalLabel={mirrorHorizontalLabel}
+          mirrorVerticalLabel={mirrorVerticalLabel}
+          className={slots.toolbar()}
+          groupClassName={slots.toolGroup()}
+          actionClassName={slots.toolAction()}
+          toolClassName={slots.toolButton()}
+          dividerClassName={slots.divider()}
+        />
         <PixelCanvas
           value={sprite}
+          tool={tool}
+          onStrokeStart={handleStrokeStart}
+          onStrokeEnd={handleStrokeEnd}
           onPaint={handlePaint}
+          // One press, one cell, one step — the same as any other one-shot, and
+          // what an author expects to take back after pressing an arrow.
+          onNudge={(columns, rows) =>
+            history.commit((current) => translateSprite(current, columns, rows))
+          }
+          // The region the bucket would cover, so the cell under the pointer is
+          // not the only thing saying what a press is about to do.
+          preview={
+            tool === 'fill' && cursor !== null
+              ? fillRegion(sprite, cursor)
+              : undefined
+          }
           onCursorChange={setCursor}
           disabled={disabled}
           rules={rules}

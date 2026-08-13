@@ -174,3 +174,150 @@ export function paintPixels(
 
   return painted;
 }
+
+/** The four cells a fill spreads through, as row and column steps. */
+const NEIGHBOURS = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+] as const;
+
+/**
+ * The pixels a bucket dropped on `origin` would cover: the run of cells reached
+ * from it through neighbours of the same colour, orthogonally — a diagonal
+ * touch is not a join, or every drawing with a checkerboard in it would flood
+ * whole.
+ *
+ * Transparency is one of the colours here rather than a hole in the drawing:
+ * filling the background is the most common thing anyone asks a bucket for.
+ *
+ * The region rather than the painted sprite, because the two callers want
+ * different things from it — one paints it, the other outlines it under the
+ * pointer — and painting is already `paintPixels`' job.
+ */
+export function fillRegion(sprite: Sprite, origin: number): number[] {
+  if (origin < 0 || origin >= PIXEL_COUNT) return [];
+
+  const target = sprite[origin];
+  const seen = new Array<boolean>(PIXEL_COUNT).fill(false);
+  // An explicit stack rather than recursion: sixty-four cells would never blow
+  // one, but the frontier is the thing worth being able to read.
+  const stack = [origin];
+  const region: number[] = [];
+
+  seen[origin] = true;
+
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    region.push(next);
+
+    const row = Math.floor(next / PIXEL_GRID_SIZE);
+    const column = next % PIXEL_GRID_SIZE;
+
+    // Stepped in rows and columns rather than by ±1 and ±PIXEL_GRID_SIZE on the
+    // position: the linear form walks off the right edge straight onto the left
+    // of the next row, and the fill leaks through the side of the sprite.
+    for (const [rowStep, columnStep] of NEIGHBOURS) {
+      const neighbourRow = row + rowStep;
+      const neighbourColumn = column + columnStep;
+
+      if (neighbourRow < 0 || neighbourRow >= PIXEL_GRID_SIZE) continue;
+      if (neighbourColumn < 0 || neighbourColumn >= PIXEL_GRID_SIZE) continue;
+
+      const neighbour = neighbourRow * PIXEL_GRID_SIZE + neighbourColumn;
+
+      if (seen[neighbour] || sprite[neighbour] !== target) continue;
+
+      seen[neighbour] = true;
+      stack.push(neighbour);
+    }
+  }
+
+  return region;
+}
+
+/**
+ * A sprite whose pixels have moved. `source` names, for every cell of the
+ * result, the cell of the original it takes its colour from — the inverse of
+ * the transformation rather than the transformation itself, which is what
+ * writing the result row by row asks for.
+ *
+ * One primitive for the three transforms below: they differ by two lines of
+ * arithmetic, and three copies of the same nested loop would be three places to
+ * get the row-major order wrong.
+ */
+function remapSprite(
+  sprite: Sprite,
+  source: (row: number, column: number) => { row: number; column: number },
+): Sprite {
+  let remapped = '';
+
+  for (let row = 0; row < PIXEL_GRID_SIZE; row += 1) {
+    for (let column = 0; column < PIXEL_GRID_SIZE; column += 1) {
+      const from = source(row, column);
+
+      remapped +=
+        sprite[from.row * PIXEL_GRID_SIZE + from.column] ?? TRANSPARENT_CHAR;
+    }
+  }
+
+  return remapped;
+}
+
+/**
+ * A quarter turn clockwise. The only direction offered: the artboard is square,
+ * so four presses come back to the drawing that was there, and a second button
+ * turning the other way would say nothing the first cannot.
+ */
+export function rotateSprite(sprite: Sprite): Sprite {
+  return remapSprite(sprite, (row, column) => ({
+    row: PIXEL_GRID_SIZE - 1 - column,
+    column: row,
+  }));
+}
+
+/**
+ * The drawing reflected. Named after the motion rather than after the axis it
+ * happens about — a « horizontal mirror » swaps left and right, which is the
+ * reading a button has to survive being pressed on.
+ */
+export function mirrorSprite(
+  sprite: Sprite,
+  axis: 'horizontal' | 'vertical',
+): Sprite {
+  return axis === 'horizontal'
+    ? remapSprite(sprite, (row, column) => ({
+        row,
+        column: PIXEL_GRID_SIZE - 1 - column,
+      }))
+    : remapSprite(sprite, (row, column) => ({
+        row: PIXEL_GRID_SIZE - 1 - row,
+        column,
+      }));
+}
+
+/**
+ * The whole drawing moved, wrapping at the edges rather than clipping.
+ *
+ * Wrapping because the artboard is sixty-four pixels: a drawing nudged one cell
+ * too far and clipped has lost a row nothing brings back, whereas a wrap is its
+ * own undo — eight of them return the sprite that went in. The offsets are
+ * folded into `0..7` first, so a drag of minus forty behaves like any other.
+ */
+export function translateSprite(
+  sprite: Sprite,
+  columns: number,
+  rows: number,
+): Sprite {
+  const columnOffset =
+    ((columns % PIXEL_GRID_SIZE) + PIXEL_GRID_SIZE) % PIXEL_GRID_SIZE;
+  const rowOffset =
+    ((rows % PIXEL_GRID_SIZE) + PIXEL_GRID_SIZE) % PIXEL_GRID_SIZE;
+
+  if (columnOffset === 0 && rowOffset === 0) return sprite;
+
+  return remapSprite(sprite, (row, column) => ({
+    row: (row - rowOffset + PIXEL_GRID_SIZE) % PIXEL_GRID_SIZE,
+    column: (column - columnOffset + PIXEL_GRID_SIZE) % PIXEL_GRID_SIZE,
+  }));
+}
