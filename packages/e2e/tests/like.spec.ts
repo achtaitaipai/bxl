@@ -54,7 +54,25 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   const total = Number(await count.textContent());
   await count.click();
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveCount(total);
+
+  // Agreeing about the whole list, not about its first page: the dialog is
+  // paginated, so a sprite with more likes than one page holds would have made
+  // this pass on a list it had only half read. Walked to the end by the foot
+  // rather than measured against the page size, which is `SPRITE_PAGE_SIZE` in
+  // `@repo/contract` — a package this one deliberately does not depend on.
+  const rows = dialog.getByRole('listitem');
+  const more = dialog.getByRole('button', { name: t('common.showMore') });
+
+  for (
+    let shown = await rows.count();
+    shown < total;
+    shown = await rows.count()
+  ) {
+    await more.click();
+    await expect.poll(() => rows.count()).toBeGreaterThan(shown);
+  }
+
+  await expect(rows).toHaveCount(total);
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
