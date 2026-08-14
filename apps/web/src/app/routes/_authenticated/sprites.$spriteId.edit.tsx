@@ -13,11 +13,8 @@ import { useInvalidateSprites } from '#/features/sprite/api/invalidate-sprites';
 import { usePublishSprite } from '#/features/sprite/api/publish-sprite';
 import { useUpdateSprite } from '#/features/sprite/api/update-sprite';
 import { DeleteSpriteButton } from '#/features/sprite/components/delete-sprite-button';
-import { LicenseNotice } from '#/features/sprite/components/license-notice';
-import {
-  SpriteForm,
-  type SpriteFormValues,
-} from '#/features/sprite/components/sprite-form';
+import { SpriteStudio } from '#/features/sprite/components/sprite-studio';
+import type { SpriteFormValues } from '#/features/sprite/form';
 import { MessageScreen } from '#/app/components/message-screen';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
@@ -98,76 +95,73 @@ function EditSprite() {
     );
   }
 
+  // The screen is the artboard, and there is nothing to draw on until the
+  // sprite is here. A line rather than a skeleton: this is one query against a
+  // warmed cache, and the studio that follows is the page itself.
+  if (sprite.isPending) {
+    return (
+      <main className="flex min-h-[calc(100dvh-var(--app-header))] items-center justify-center px-4">
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      </main>
+    );
+  }
+
+  const isDraft = sprite.data.status === SPRITE_DRAFT;
+
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 py-10">
-      <h1 className="text-3xl font-bold">{t('editSprite.title')}</h1>
-      {sprite.data && (
-        // Read-only, and not a form field: the slug is derived once, on create,
-        // and stays put so the links already shared keep working. A link
-        // rather than a readout, because it is one — the author can follow it
-        // to the page everyone else sees.
-        <p className="mt-2 font-mono text-sm text-muted-foreground">
+    // Keyed on the id: `defaultValues` is only read when the form is created,
+    // so navigating straight from one edit page to another needs a remount to
+    // pick up the new sprite.
+    <SpriteStudio
+      key={sprite.data.id}
+      heading={t('editSprite.title')}
+      defaultValues={sprite.data}
+      meta={
+        <>
+          {/* The author is editing something nobody else can reach yet, which
+              is what the second button below is about. */}
+          {isDraft && <>{t('sprite.status.draft')} · </>}
+          {/* Read-only, and not a form field: the slug is derived once, on
+              create, and stays put so the links already shared keep working. A
+              link rather than a readout, because it is one — the author can
+              follow it to the page everyone else sees. Not in capitals with
+              the rest of the line: it is an address, and an address is typed
+              the way it is written. */}
           <Link
             to="/$slug"
             params={{ slug: sprite.data.slug }}
-            className="hover:underline"
+            search={{}}
+            className="normal-case hover:text-foreground hover:underline"
           >
             {t('editSprite.slug', { slug: sprite.data.slug })}
           </Link>
-        </p>
-      )}
-
-      {/* Only while there is something left to publish — the same condition the
-          second submit button carries below, because this is what pressing it
-          does. A sprite already out there has been released; saying so again
-          over a form that can only retitle it would read as a warning about the
-          save. */}
-      {sprite.data?.status === SPRITE_DRAFT && (
-        <div className="mt-2">
-          <LicenseNotice message={t('sprite.license.notice')} />
-        </div>
-      )}
-
-      <div className="mt-8">
-        {sprite.isPending && (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-        )}
-
-        {sprite.data && (
-          // Keyed on the id: `defaultValues` is only read when the form is
-          // created, so navigating straight from one edit page to another needs
-          // a remount to pick up the new sprite.
-          <SpriteForm
-            key={sprite.data.id}
-            defaultValues={sprite.data}
-            submitLabel={t('editSprite.submit')}
-            // Only while there is something to publish: a sprite already out
-            // there has no second gesture, publishing being one-way.
-            secondarySubmit={
-              sprite.data.status === SPRITE_DRAFT
-                ? {
-                    label: t('editSprite.publish'),
-                    onSubmit: (values) => save(values, true),
-                  }
-                : undefined
+        </>
+      }
+      submit={{
+        label: t('editSprite.submit'),
+        onSubmit: (values) => save(values, false),
+      }}
+      // Only while there is something to publish: a sprite already out there
+      // has no second gesture, publishing being one-way. And it asks first,
+      // like the create screen's own publishing button — this one saves on the
+      // way, but what it costs is the same.
+      secondarySubmit={
+        isDraft
+          ? {
+              label: t('editSprite.publish'),
+              confirm: true,
+              onSubmit: (values) => save(values, true),
             }
-            pending={update.isPending || publish.isPending}
-            error={failure ? apiErrorMessage(t, failure) : null}
-            onSubmit={(values) => save(values, false)}
-            actions={
-              <>
-                <Button variant="ghost" asChild>
-                  <Link to="/my-sprites">{t('common.cancel')}</Link>
-                </Button>
-                <DeleteSpriteButton
-                  onConfirm={() => remove.mutate({ id: spriteId })}
-                  pending={remove.isPending}
-                />
-              </>
-            }
-          />
-        )}
-      </div>
-    </main>
+          : undefined
+      }
+      pending={update.isPending || publish.isPending}
+      error={failure ? apiErrorMessage(t, failure) : null}
+      actions={
+        <DeleteSpriteButton
+          onConfirm={() => remove.mutate({ id: spriteId })}
+          pending={remove.isPending}
+        />
+      }
+    />
   );
 }

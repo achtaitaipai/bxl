@@ -39,7 +39,12 @@ test('a guest keeps their sprites when they open an account', async ({
   await row.getByRole('gridcell').nth(2).click();
   await row.getByRole('gridcell').nth(3).click();
 
+  // The create screen asks before it publishes — publish.spec.ts is where that
+  // confirmation is checked; here it is only on the way to the sign-up.
   await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  await page
+    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
+    .click();
   await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 

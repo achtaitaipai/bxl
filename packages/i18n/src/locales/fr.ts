@@ -100,9 +100,6 @@ export const fr = {
   // Sprite form
   'sprite.form.title': 'Titre',
   'sprite.form.titlePlaceholder': 'Château fort',
-  'sprite.form.pixels': 'Le dessin',
-  'sprite.form.pixelsHint':
-    'Huit pixels sur huit. Choisissez une couleur, puis dessinez.',
   // An untouched artboard, which the schema refuses. Zod has no vocabulary for
   // that rule, so the wording is reached through the `rule` marker on it — see
   // `zodErrorMap` in apps/web.
@@ -111,7 +108,6 @@ export const fr = {
   'sprite.form.palette': 'Couleur',
   'sprite.form.clear': 'Effacer le dessin',
   'sprite.form.grid': 'Repères',
-  'sprite.form.fullscreen': 'Plein écran',
   'sprite.form.transparent': 'Transparent',
   // The editor's second bar. Every one of these names a button with no text
   // but an icon, so the wording is both its tooltip and everything a screen
@@ -181,6 +177,18 @@ export const fr = {
     "En publiant, vous placez ce dessin dans le domaine public sous licence CC0 1.0 : n'importe qui pourra le reprendre, le modifier et s'en servir, même commercialement, sans vous demander. C'est définitif.",
   'sprite.license.link': 'Conditions et licence',
 
+  // The confirmation the publishing button opens, on both screens that draw —
+  // « Publier » when creating, « Enregistrer et publier » on a draft. The
+  // notice above is what it reads, at the moment it is true rather than over an
+  // artboard nothing has been drawn on yet.
+  //
+  // Named after the drawing, since an author may have several on the go, and
+  // the two ways out say which gesture they are rather than « oui » and
+  // « non ».
+  'sprite.publish.confirmTitle': 'Publier « {{title}} » ?',
+  'sprite.publish.confirmSubmit': 'Publier pour de bon',
+  'sprite.publish.confirmCancel': 'Revenir au dessin',
+
   // Home — the public feed
   'home.title': 'Tous les sprites',
   // The two controls of the toolbar. Each label is both the word printed beside
@@ -220,19 +228,19 @@ export const fr = {
     'Publier un brouillon place le dessin dans le domaine public sous licence CC0 1.0, pour de bon.',
 
   // New sprite
+  // Only the tab wears it: the screen is the artboard, and the title an author
+  // types on it is the one heading it has room for.
   'newSprite.title': 'Dessiner un sprite',
-  'newSprite.subtitle':
-    "Huit pixels sur huit, dix couleurs, et un dessin que personne n'a encore publié.",
   'newSprite.submit': 'Publier',
   'newSprite.submitDraft': 'Enregistrer',
-  // What the two buttons mean, beside them rather than on them: the words
-  // « publier » and « enregistrer » say which is which, not what each costs.
-  'newSprite.statusHint':
-    'Publier met le sprite dans le feed, à son adresse, pour de bon. Enregistrer le garde en brouillon, visible de vous seul.',
 
   // Edit sprite
   'editSprite.title': 'Modifier le sprite',
-  'editSprite.slug': 'Adresse : /{{slug}}',
+  // The address itself and nothing else: it sits in the cartel line beside the
+  // category, where a word introducing it would be longer than the thing it
+  // introduces — and where a path reads as one. Same shape as the one a card
+  // prints, deliberately.
+  'editSprite.slug': '/{{slug}}',
   'editSprite.submit': 'Enregistrer',
   'editSprite.notFoundTitle': 'Sprite introuvable',
   'editSprite.notFound':

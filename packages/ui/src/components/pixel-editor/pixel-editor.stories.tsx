@@ -162,3 +162,23 @@ export const Disabled: Story = {
   decorators: [constrained],
   args: { defaultValue: TORII, disabled: true },
 };
+
+/**
+ * `layout="stage"` is the same instrument set down on a whole screen rather
+ * than in a form: the decks come off the frame and stand at the edges of the
+ * room, and the artboard takes whatever is left — capped by the height as much
+ * as by the width, which is what the frame cannot do.
+ *
+ * It needs a parent with a height, since that is what it measures against —
+ * here a box, on a page the space under the header. Narrow the window past
+ * `sm` and the three decks stack under the drawing, where a thumb reaches them.
+ */
+export const Stage: Story = {
+  parameters: { layout: 'fullscreen' },
+  args: { defaultValue: TORII, layout: 'stage' },
+  render: (args) => (
+    <div className="h-[36rem] w-full bg-background">
+      <PixelEditor {...args} />
+    </div>
+  ),
+};

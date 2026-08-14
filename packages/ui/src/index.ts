@@ -10,6 +10,18 @@ export type { CardProps } from '#components/card';
 export { Combobox, comboboxVariants } from '#components/combobox';
 export type { ComboboxItem, ComboboxProps } from '#components/combobox';
 
+export {
+  Dialog,
+  DialogBackdrop,
+  DialogCloseTrigger,
+  DialogContent,
+  DialogDescription,
+  DialogPortal,
+  DialogPositioner,
+  DialogTitle,
+  DialogTrigger,
+} from '#components/dialog';
+
 export { Field } from '#components/field';
 export type { FieldProps } from '#components/field';
 

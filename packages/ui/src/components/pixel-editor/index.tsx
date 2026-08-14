@@ -45,19 +45,26 @@ const RULES_STORAGE_KEY = 'ui:pixel-editor:rules';
  * A multipart component, so the styles come as slots rather than as one class
  * list — the frame, the cells and the swatches are different things.
  *
- * The editor is drawn as one instrument: a header, the artboard, a palette
- * deck, divided by the same 1px rule the rest of the system uses for a border.
- * The frame is the point — an artboard whose transparent pixels are near-white
- * has no edge of its own, and without one it dissolves into the page.
+ * The editor is drawn as one instrument, and `layout` says how it is set down.
  *
- * There is no size axis: the editor fills the width it is given and the grid
- * squares itself off from there, so a parent picks the size with a `max-w-*`,
- * a column or a grid cell. That also lets the palette use the full width when
- * there is one and fold onto a second row when there is not.
+ * `boxed` is the field: a header, the artboard, a palette deck, divided by the
+ * same 1px rule the rest of the system uses for a border. The frame is the
+ * point — an artboard whose transparent pixels are near-white has no edge of
+ * its own, and without one it dissolves into the page. There is no size axis:
+ * the editor fills the width it is given and the grid squares itself off from
+ * there, so a parent picks the size with a `max-w-*`, a column or a grid cell.
+ * That also lets the palette use the full width when there is one and fold onto
+ * a second row when there is not.
  *
- * Fullscreen is the one exception, and it is the wrapper's business rather than
- * the frame's: the editor keeps taking the width it is given, and what changes
- * is the box giving it.
+ * `stage` is the screen: the same parts, taken off the frame and set around the
+ * artboard, which is then sized by whatever room is left rather than by a
+ * column. The decks are the only boxes with an edge, and they float over the
+ * page on a wide screen and stack under the drawing on a narrow one — where an
+ * instrument's controls belong on a phone, within reach of a thumb.
+ *
+ * Fullscreen belongs to `boxed` alone, and it is the wrapper's business rather
+ * than the frame's: the editor keeps taking the width it is given, and what
+ * changes is the box giving it. A stage is already the whole screen.
  */
 export const pixelEditorVariants = tv({
   slots: {
@@ -65,40 +72,23 @@ export const pixelEditorVariants = tv({
     // out of the layout entirely, so an editor in a flex row or a grid cell
     // sits where it would with no wrapper around it.
     backdrop: 'contents',
-    root: [
-      'flex w-full flex-col border border-border bg-surface',
-      // The palette lays itself out against the editor's width, not the
-      // viewport's — the same editor is a phone-wide field on one page and a
-      // narrow sidebar control on another.
-      '@container',
-      'data-disabled:pointer-events-none data-disabled:opacity-50',
-    ],
-    header: 'flex h-10 shrink-0 items-center border-b border-border',
+    root: 'data-disabled:pointer-events-none data-disabled:opacity-50',
+    header: '',
     readout:
       'px-3 text-label tracking-[0.08em] tabular-nums text-muted-foreground',
-    // The controls sit together at the far end, the readout at the other. No
-    // rules between them: the header holds two icons and one reading, and a
-    // divider would be separating nothing. The frame is what anchors them.
-    actions: 'ml-auto flex h-full items-center',
-    // Square, so a lone icon gets a touch target rather than the padding
-    // `Button` sizes for a label — and the header's own height rather than the
-    // size's, since a 40px button in a 40px *bordered* header overflows it by
-    // the border and paints its hover over the rule underneath.
-    action: 'h-full w-10 px-0',
-    // A second bar, for the things that change the drawing rather than the way
-    // it is looked at. It wraps rather than scrolls: nine square controls want
-    // 360px, which the narrowest column this editor is used in does not always
-    // have. A second line still reads as a toolbar; a scrollbar under nine
-    // icons reads as a bug, and hides half of them besides.
-    toolbar:
-      'flex min-h-10 shrink-0 flex-wrap items-center border-b border-border',
-    toolGroup: 'flex h-10 items-center',
-    // Between the groups only. The header carries none because it holds one
-    // group of controls; three of them in a row have to be told apart, and a
-    // gap wide enough to do that on its own would push the last group off a
-    // narrow bar.
-    divider: 'mx-1 h-5 w-px shrink-0 bg-border',
+    actions: '',
+    action: 'w-10 px-0',
+    toolbar: '',
+    toolGroup: 'flex items-center',
+    divider: 'shrink-0 bg-border',
     toolAction: 'h-10 w-10 px-0',
+    // The stage's own four: the room the artboard is measured against, the
+    // square it takes there, and the two decks that are boxes of their own.
+    // Empty in a boxed editor, which has none of them.
+    stage: '',
+    plate: '',
+    decks: '',
+    paletteDock: '',
     toolButton: [
       'h-10 w-10 px-0',
       // The same reading as the palette's chosen swatch — a frame in the
@@ -112,6 +102,12 @@ export const pixelEditorVariants = tv({
       // a finger drag scrolls the page instead of drawing, and without
       // `select-none` a long press starts selecting text mid-stroke.
       'touch-none select-none',
+      // A refused drawing says so on itself. An outline rather than a border or
+      // a ring: it is painted outside the box and takes no room, so an artboard
+      // measured against the space it was given does not change size on being
+      // told it is empty. Offset, so the red is around the drawing and not one
+      // more thing drawn on it.
+      'aria-invalid:outline-2 aria-invalid:outline-offset-2 aria-invalid:outline-destructive',
     ],
     rules: 'pointer-events-none absolute inset-0 pixel-rules',
     cell: [
@@ -128,17 +124,9 @@ export const pixelEditorVariants = tv({
       // cell and would otherwise cross the ring.
       'focus-visible:z-10 focus-visible:inset-ring-2 focus-visible:inset-ring-ring',
     ],
-    // Two counts, and no `auto-fit`. Eleven is prime, so a track count derived
-    // from the available width lands on a ragged tail at almost every size —
-    // 9 + 2, or a single orphan on a third row, which reads as a bug rather
-    // than as a wrap. Six is the one count that breaks eleven evenly enough to
-    // look deliberate, and it holds a 32px swatch down to the narrowest column
-    // the editor is used in. Past 30rem all eleven fit on one line at that size,
-    // which is where the palette lines up with the artboard above it.
-    palette:
-      'grid grid-cols-6 gap-2 border-t border-border p-3 @min-[30rem]:grid-cols-11',
+    palette: '',
     swatch: [
-      'aspect-square w-full cursor-pointer rounded-field outline-none',
+      'cursor-pointer rounded-field outline-none',
       // An edge of its own: the two near-white swatches are otherwise invisible
       // against the surface they sit on.
       'inset-ring inset-ring-black/15',
@@ -156,6 +144,151 @@ export const pixelEditorVariants = tv({
     ],
   },
   variants: {
+    layout: {
+      boxed: {
+        root: [
+          'flex w-full flex-col border border-border bg-surface',
+          // The palette lays itself out against the editor's width, not the
+          // viewport's — the same editor is a phone-wide field on one page and
+          // a narrow sidebar control on another.
+          '@container',
+        ],
+        header: 'flex h-10 shrink-0 items-center border-b border-border',
+        // The controls sit together at the far end, the readout at the other.
+        // No rules between them: the header holds two icons and one reading,
+        // and a divider would be separating nothing. The frame is what anchors
+        // them.
+        actions: 'ml-auto flex h-full items-center',
+        // Square, so a lone icon gets a touch target rather than the padding
+        // `Button` sizes for a label — and the header's own height rather than
+        // the size's, since a 40px button in a 40px *bordered* header overflows
+        // it by the border and paints its hover over the rule underneath.
+        action: 'h-full',
+        // A second bar, for the things that change the drawing rather than the
+        // way it is looked at. It wraps rather than scrolls: nine square
+        // controls want 360px, which the narrowest column this editor is used
+        // in does not always have. A second line still reads as a toolbar; a
+        // scrollbar under nine icons reads as a bug, and hides half of them
+        // besides.
+        toolbar:
+          'flex min-h-10 shrink-0 flex-wrap items-center border-b border-border',
+        toolGroup: 'h-10',
+        // Between the groups only. The header carries none because it holds one
+        // group of controls; three of them in a row have to be told apart, and
+        // a gap wide enough to do that on its own would push the last group off
+        // a narrow bar.
+        divider: 'mx-1 h-5 w-px',
+        // Two counts, and no `auto-fit`. Eleven is prime, so a track count
+        // derived from the available width lands on a ragged tail at almost
+        // every size — 9 + 2, or a single orphan on a third row, which reads as
+        // a bug rather than as a wrap. Six is the one count that breaks eleven
+        // evenly enough to look deliberate, and it holds a 32px swatch down to
+        // the narrowest column the editor is used in. Past 30rem all eleven fit
+        // on one line at that size, which is where the palette lines up with
+        // the artboard above it.
+        palette:
+          'grid grid-cols-6 gap-2 border-t border-border p-3 @min-[30rem]:grid-cols-11',
+        swatch: 'aspect-square w-full',
+      },
+      /*
+       * The decks come off the frame and are set around the artboard.
+       *
+       * One column on a narrow screen — the drawing, then the decks under it,
+       * in the order a hand reaches for them — and the same three boxes pinned
+       * to the edges of the room from `sm` up, where there is width beside the
+       * artboard to pin them to. `absolute` is what takes them out of the flow
+       * there, which is what leaves the stage the whole height to measure
+       * against; the padding on the stage is the room they are given back.
+       *
+       * The decks are `bg-surface` over the page's own ground rather than
+       * transparent: they sit over the drawing's drop shadow at the edges, and
+       * a dock one can see the artboard through reads as a smudge on it.
+       */
+      stage: {
+        /*
+         * A floor under the room, because « whatever is left » runs out before
+         * the screen does: a phone held sideways leaves some 160px under the
+         * cartel, and the decks take most of that. Below this the stage stops
+         * shrinking and the page scrolls instead — an artboard nobody can aim
+         * at is worse than one that has to be scrolled to, which is the same
+         * trade the boxed editor's own floor makes.
+         *
+         * 26rem is what the tool deck standing on its side actually measures:
+         * nine controls and three rules. Any less and a deck centred on the
+         * room overflows it at both ends, and the top of it lands in whatever
+         * the page put above the editor.
+         *
+         * It is also what a caller laying the stage out as a flex item needs
+         * instead of a `min-h-0` of its own: a definite minimum is what lifts
+         * `min-height: auto` off a flex item, so this floor is what lets the
+         * stage shrink at all. A caller adding one would merge this one away.
+         */
+        root: 'relative flex h-full min-h-[26rem] w-full flex-col items-center gap-2 p-2',
+        // `container-type: size` rather than the usual inline one: the artboard
+        // is square and has to be capped by whichever of the two runs out
+        // first, so the height has to be queryable too. It is a definite height
+        // — `flex-1` off a root that has one — which is what that container
+        // type requires. The units resolve against the content box, so the
+        // padding below is subtracted for free.
+        stage:
+          'flex min-h-0 w-full flex-1 items-center justify-center [container-type:size] sm:px-20 sm:pb-20',
+        plate: 'w-[min(100cqw,100cqh)]',
+        /*
+         * One deck on a phone, two on a wide screen.
+         *
+         * The controls are the same either way, and the difference is only how
+         * many boxes they are drawn in: two docks stacked under a 390px
+         * artboard cost a border, a gap and a row of height each, which the
+         * drawing is what pays for. So this box is the deck there, and the two
+         * inside it are `display: contents` — their groups flow into it and
+         * wrap as one bar. From `sm` up it is the boxes that are real and this
+         * one that disappears.
+         */
+        decks:
+          'flex w-full flex-wrap items-center justify-center border border-border bg-surface sm:contents',
+        /*
+         * The three decks below are pinned by opposite insets and centred with
+         * an auto margin, rather than by `left-1/2` and a translate: an
+         * absolutely positioned box offset from one edge only is laid out in
+         * what is left of the room from that edge, so the palette deck came out
+         * half the width and wrapped in two — a translate moves it afterwards,
+         * and cannot give the width back.
+         */
+        toolbar: [
+          'contents',
+          'sm:absolute sm:inset-y-0 sm:left-4 sm:my-auto sm:flex sm:h-fit sm:w-10 sm:flex-col sm:flex-wrap sm:items-center sm:justify-center',
+          'sm:border sm:border-border sm:bg-surface',
+        ],
+        actions: [
+          'contents',
+          'sm:absolute sm:inset-y-0 sm:right-4 sm:my-auto sm:flex sm:h-fit sm:w-10 sm:flex-col sm:items-center sm:justify-center',
+          'sm:border sm:border-border sm:bg-surface',
+        ],
+        action: 'h-10',
+        toolGroup: 'h-10 sm:h-auto sm:w-10 sm:flex-col',
+        divider: 'mx-1 h-5 w-px sm:mx-auto sm:my-1 sm:h-px sm:w-5',
+        /*
+         * The width is stated rather than left to the four characters that are
+         * always in there: this deck is centred on the stage rather than pinned
+         * to the corner of a header, so anything that changes the reading's
+         * width slides every swatch beside it half that distance. `ch` and a
+         * little over, the face being monospace and the label tracked.
+         *
+         * Gone on a phone: the deck is already two rows of swatches there, and
+         * a reading that exists for the arrow keys is not worth a third.
+         */
+        readout: 'hidden w-[5ch] px-0 sm:inline-block',
+        paletteDock: [
+          'flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2',
+          'border border-border bg-surface px-3 py-2',
+          'sm:absolute sm:inset-x-0 sm:bottom-4 sm:mx-auto sm:w-fit',
+        ],
+        palette: 'flex flex-wrap justify-center gap-2',
+        // A fixed square rather than a track's share: the deck is as wide as
+        // its swatches, not the other way round.
+        swatch: 'size-8',
+      },
+    },
     /*
      * What the pointer is about to do, said by the cursor and by what lights
      * up under it.
@@ -188,11 +321,12 @@ export const pixelEditorVariants = tv({
       },
     },
   },
-  // The editor always says which tool is in hand, so this is for the other
-  // caller: `pixelEditorVariants` is exported, and a slot list asked for
-  // without a tool would come back with cells that have no cursor and no
-  // preview at all. The pen is what the editor itself opens on.
-  defaultVariants: { tool: 'pen' },
+  // The editor always says which tool is in hand, so the tool default is for
+  // the other caller: `pixelEditorVariants` is exported, and a slot list asked
+  // for without one would come back with cells that have no cursor and no
+  // preview at all. The pen is what the editor itself opens on, and the frame
+  // is how it is set down unless a screen asks for the stage.
+  defaultVariants: { layout: 'boxed', tool: 'pen' },
 });
 
 export type PixelEditorProps = Omit<
@@ -209,6 +343,11 @@ export type PixelEditorProps = Omit<
    */
   onValueChange?: (value: Sprite) => void;
   disabled?: boolean;
+  /**
+   * How the instrument is set down — a bordered field in a form, or a whole
+   * screen with the decks around the artboard. See `pixelEditorVariants`.
+   */
+  layout?: 'boxed' | 'stage';
   /** Overridable so the wording can come from the app's own translations. */
   canvasLabel?: string;
   paletteLabel?: string;
@@ -248,6 +387,7 @@ export function PixelEditor({
   defaultValue,
   onValueChange,
   disabled,
+  layout = 'boxed',
   // Pulled out of `props` rather than spread with it: these describe the
   // control, and the control here is the artboard — the frame around it is a
   // plain `div` a screen reader has no reason to stop on. `Field` hands them
@@ -360,7 +500,7 @@ export function PixelEditor({
     };
   }, [fullscreen]);
 
-  const slots = pixelEditorVariants({ fullscreen, tool });
+  const slots = pixelEditorVariants({ fullscreen, layout, tool });
 
   /*
    * Where each tool says what its gesture means, and the only place any of them
@@ -445,6 +585,165 @@ export function PixelEditor({
 
   const empty = createEmptySprite();
 
+  /* Where the pointer or the keyboard is, in the grid's own coordinates. Its
+   * real work is for the keyboard: arrowing across the artboard otherwise moves
+   * nothing but a focus ring. Hidden from screen readers, which already hear
+   * the position from the cell they are on.
+   *
+   * A pair of dashes when the grid has no cursor, rather than nothing at all:
+   * the reading is then a fixture of the deck that says « no position » instead
+   * of a thing that comes and goes, and the two numbers appear where a reader
+   * has already seen something to read. */
+  const readout = (
+    <span aria-hidden="true" className={slots.readout()}>
+      {cursor === null
+        ? '-, -'
+        : `${(cursor % PIXEL_GRID_SIZE) + 1}, ${
+            Math.floor(cursor / PIXEL_GRID_SIZE) + 1
+          }`}
+    </span>
+  );
+
+  /* The controls for the way the artboard is looked at rather than for what is
+   * drawn on it. Toggle buttons, not checkboxes: `aria-pressed` is what says
+   * which way they are, so a label stays the same in both states and only the
+   * icon changes. */
+  const viewActions = (
+    <>
+      <Button
+        variant="ghost"
+        size="md"
+        aria-pressed={rules}
+        aria-label={gridLabel}
+        title={gridLabel}
+        className={slots.action()}
+        disabled={disabled}
+        onClick={() => setRules(!rules)}
+      >
+        {rules ? (
+          <Grid2x2Icon className="size-4.5" aria-hidden="true" />
+        ) : (
+          <Grid2x2XIcon className="size-4.5" aria-hidden="true" />
+        )}
+      </Button>
+      {/* Not on a stage, which is already the whole screen: a button offering
+          the room the page has just given would take one away. */}
+      {layout === 'boxed' && (
+        <Button
+          variant="ghost"
+          size="md"
+          aria-pressed={fullscreen}
+          aria-label={fullscreenLabel}
+          title={fullscreenLabel}
+          className={slots.action()}
+          disabled={disabled}
+          onClick={() => setFullscreen(!fullscreen)}
+        >
+          {fullscreen ? (
+            <Minimize2Icon className="size-4.5" aria-hidden="true" />
+          ) : (
+            <Maximize2Icon className="size-4.5" aria-hidden="true" />
+          )}
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="md"
+        aria-label={clearLabel}
+        title={clearLabel}
+        className={slots.action()}
+        // A live button next to a blank canvas reads as if it did something,
+        // and there is nothing left for this one to do.
+        disabled={disabled || sprite === empty}
+        onClick={() => history.commit(() => empty)}
+      >
+        <Trash2Icon className="size-4.5" aria-hidden="true" />
+      </Button>
+    </>
+  );
+
+  const toolbar = (
+    <PixelToolbar
+      tool={tool}
+      onToolChange={setTool}
+      onUndo={history.undo}
+      onRedo={history.redo}
+      canUndo={history.canUndo}
+      canRedo={history.canRedo}
+      onRotate={() => history.commit(rotateSprite)}
+      onMirror={(axis) =>
+        history.commit((current) => mirrorSprite(current, axis))
+      }
+      // The same reading as the clear button above, from the same value.
+      canTransform={sprite !== empty}
+      // A commit like any other, so the drawing it replaces is one Ctrl+Z
+      // away — which is what lets the button be pressed again and again.
+      onRandom={() => history.commit(() => randomSprite())}
+      disabled={disabled}
+      toolsLabel={toolsLabel}
+      toolLabels={{ pen: penLabel, fill: fillLabel, move: moveLabel }}
+      undoLabel={undoLabel}
+      redoLabel={redoLabel}
+      rotateLabel={rotateLabel}
+      mirrorHorizontalLabel={mirrorHorizontalLabel}
+      mirrorVerticalLabel={mirrorVerticalLabel}
+      randomLabel={randomLabel}
+      className={slots.toolbar()}
+      groupClassName={slots.toolGroup()}
+      actionClassName={slots.toolAction()}
+      toolClassName={slots.toolButton()}
+      dividerClassName={slots.divider()}
+    />
+  );
+
+  const canvas = (
+    <PixelCanvas
+      value={sprite}
+      tool={tool}
+      onStrokeStart={handleStrokeStart}
+      onStrokeEnd={handleStrokeEnd}
+      onPaint={handlePaint}
+      // One press, one cell, one step — the same as any other one-shot, and
+      // what an author expects to take back after pressing an arrow.
+      onNudge={(columns, rows) =>
+        history.commit((current) => translateSprite(current, columns, rows))
+      }
+      // The region the bucket would cover, so the cell under the pointer is
+      // not the only thing saying what a press is about to do.
+      preview={
+        tool === 'fill' && cursor !== null
+          ? fillRegion(sprite, cursor)
+          : undefined
+      }
+      onCursorChange={setCursor}
+      disabled={disabled}
+      rules={rules}
+      label={canvasLabel}
+      describedBy={describedBy}
+      invalid={invalid}
+      errorMessageId={errorMessageId}
+      colorLabels={colorLabels}
+      transparentLabel={transparentLabel}
+      cellLabel={cellLabel}
+      className={slots.canvas()}
+      cellClassName={slots.cell()}
+      rulesClassName={slots.rules()}
+    />
+  );
+
+  const palette = (
+    <PixelPalette
+      value={color}
+      onChange={setColor}
+      disabled={disabled}
+      label={paletteLabel}
+      colorLabels={colorLabels}
+      transparentLabel={transparentLabel}
+      className={slots.palette()}
+      swatchClassName={slots.swatch()}
+    />
+  );
+
   return (
     <div ref={backdropRef} className={slots.backdrop()}>
       <div
@@ -462,146 +761,35 @@ export function PixelEditor({
         onKeyDown={handleKeyDown}
         {...props}
       >
-        <div className={slots.header()}>
-          {/* Where the pointer or the keyboard is, in the grid's own
-           * coordinates. Its real work is for the keyboard: arrowing across the
-           * artboard otherwise moves nothing but a focus ring. Hidden from
-           * screen readers, which already hear the position from the cell they
-           * are on.
-           *
-           * Empty when the grid has no cursor, rather than a placeholder: the
-           * header is a fixed height, so nothing moves when a reading appears,
-           * and a dash would only be one more thing to decipher. */}
-          <span aria-hidden="true" className={slots.readout()}>
-            {cursor !== null &&
-              `${(cursor % PIXEL_GRID_SIZE) + 1}, ${
-                Math.floor(cursor / PIXEL_GRID_SIZE) + 1
-              }`}
-          </span>
-          <div className={slots.actions()}>
-            {/* Toggle buttons, not checkboxes: `aria-pressed` is what says which
-             * way they are, so a label stays the same in both states and only
-             * the icon changes. */}
-            <Button
-              variant="ghost"
-              size="md"
-              aria-pressed={rules}
-              aria-label={gridLabel}
-              title={gridLabel}
-              className={slots.action()}
-              disabled={disabled}
-              onClick={() => setRules(!rules)}
-            >
-              {rules ? (
-                <Grid2x2Icon className="size-4.5" aria-hidden="true" />
-              ) : (
-                <Grid2x2XIcon className="size-4.5" aria-hidden="true" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="md"
-              aria-pressed={fullscreen}
-              aria-label={fullscreenLabel}
-              title={fullscreenLabel}
-              className={slots.action()}
-              disabled={disabled}
-              onClick={() => setFullscreen(!fullscreen)}
-            >
-              {fullscreen ? (
-                <Minimize2Icon className="size-4.5" aria-hidden="true" />
-              ) : (
-                <Maximize2Icon className="size-4.5" aria-hidden="true" />
-              )}
-            </Button>
-            <Button
-              variant="ghost"
-              size="md"
-              aria-label={clearLabel}
-              title={clearLabel}
-              className={slots.action()}
-              // A live button next to a blank canvas reads as if it did
-              // something, and there is nothing left for this one to do.
-              disabled={disabled || sprite === empty}
-              onClick={() => history.commit(() => empty)}
-            >
-              <Trash2Icon className="size-4.5" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-        <PixelToolbar
-          tool={tool}
-          onToolChange={setTool}
-          onUndo={history.undo}
-          onRedo={history.redo}
-          canUndo={history.canUndo}
-          canRedo={history.canRedo}
-          onRotate={() => history.commit(rotateSprite)}
-          onMirror={(axis) =>
-            history.commit((current) => mirrorSprite(current, axis))
-          }
-          // The same reading as the clear button above, from the same value.
-          canTransform={sprite !== empty}
-          // A commit like any other, so the drawing it replaces is one Ctrl+Z
-          // away — which is what lets the button be pressed again and again.
-          onRandom={() => history.commit(() => randomSprite())}
-          disabled={disabled}
-          toolsLabel={toolsLabel}
-          toolLabels={{ pen: penLabel, fill: fillLabel, move: moveLabel }}
-          undoLabel={undoLabel}
-          redoLabel={redoLabel}
-          rotateLabel={rotateLabel}
-          mirrorHorizontalLabel={mirrorHorizontalLabel}
-          mirrorVerticalLabel={mirrorVerticalLabel}
-          randomLabel={randomLabel}
-          className={slots.toolbar()}
-          groupClassName={slots.toolGroup()}
-          actionClassName={slots.toolAction()}
-          toolClassName={slots.toolButton()}
-          dividerClassName={slots.divider()}
-        />
-        <PixelCanvas
-          value={sprite}
-          tool={tool}
-          onStrokeStart={handleStrokeStart}
-          onStrokeEnd={handleStrokeEnd}
-          onPaint={handlePaint}
-          // One press, one cell, one step — the same as any other one-shot, and
-          // what an author expects to take back after pressing an arrow.
-          onNudge={(columns, rows) =>
-            history.commit((current) => translateSprite(current, columns, rows))
-          }
-          // The region the bucket would cover, so the cell under the pointer is
-          // not the only thing saying what a press is about to do.
-          preview={
-            tool === 'fill' && cursor !== null
-              ? fillRegion(sprite, cursor)
-              : undefined
-          }
-          onCursorChange={setCursor}
-          disabled={disabled}
-          rules={rules}
-          label={canvasLabel}
-          describedBy={describedBy}
-          invalid={invalid}
-          errorMessageId={errorMessageId}
-          colorLabels={colorLabels}
-          transparentLabel={transparentLabel}
-          cellLabel={cellLabel}
-          className={slots.canvas()}
-          cellClassName={slots.cell()}
-          rulesClassName={slots.rules()}
-        />
-        <PixelPalette
-          value={color}
-          onChange={setColor}
-          disabled={disabled}
-          label={paletteLabel}
-          colorLabels={colorLabels}
-          transparentLabel={transparentLabel}
-          className={slots.palette()}
-          swatchClassName={slots.swatch()}
-        />
+        {layout === 'stage' ? (
+          // The drawing first, and the decks after it: that is the reading
+          // order on a phone, where they stack under it, and the order a
+          // screen reader hears either way. The three decks are the same
+          // three the frame holds, in the same order.
+          <>
+            <div className={slots.stage()}>
+              <div className={slots.plate()}>{canvas}</div>
+            </div>
+            <div className={slots.decks()}>
+              {toolbar}
+              <div className={slots.actions()}>{viewActions}</div>
+            </div>
+            <div className={slots.paletteDock()}>
+              {readout}
+              {palette}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={slots.header()}>
+              {readout}
+              <div className={slots.actions()}>{viewActions}</div>
+            </div>
+            {toolbar}
+            {canvas}
+            {palette}
+          </>
+        )}
       </div>
     </div>
   );

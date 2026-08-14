@@ -158,7 +158,18 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
 
   const editedTitle = `${title} (corrigée)`;
   await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
+  // Publishing asks first here too, and over the title as it has just been
+  // edited — which is the assertion this whole detour exists for: what the
+  // confirmation names is what the save is about to carry.
   await page.getByRole('button', { name: t('editSprite.publish') }).click();
+  await expect(
+    page.getByRole('dialog', {
+      name: t('sprite.publish.confirmTitle', { title: editedTitle }),
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
+    .click();
 
   await expect(page).toHaveURL(/\/my-sprites$/);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
@@ -205,7 +216,17 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // refusal is worded rather than a driver message, which is the whole point of
   // the check that precedes the insert.
   await page.getByLabel(t('sprite.form.title')).fill(`${title} (copie)`);
+  // Two presses, not one: the create screen asks before it publishes, over the
+  // title it is about to publish. Nothing leaves the browser until the second.
   await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  await expect(
+    page.getByRole('dialog', {
+      name: t('sprite.publish.confirmTitle', { title: `${title} (copie)` }),
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
+    .click();
   await expect(page.getByRole('alert')).toHaveText(
     t('error.sprite.duplicatePixels'),
   );
