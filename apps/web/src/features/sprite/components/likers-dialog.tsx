@@ -50,18 +50,25 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
         </button>
       }
     >
-      {likers.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('sprite.detail.listError', {
-            message: apiErrorMessage(t, likers.error),
-          })}
-        </p>
-      ) : likers.isPending ? (
+      {likers.isPending ? (
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('sprite.like.empty')}
-        </p>
+      ) : /* Only when nothing is on screen does the error get to be the whole
+             answer, as in `SpriteGrid`: an infinite query keeps the pages it
+             holds when a *next* one fails, and replacing the readers already
+             listed with one line of error would take the answer away to report
+             a failure the foot below is already reporting. */
+      items.length === 0 ? (
+        likers.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t('sprite.detail.listError', {
+              message: apiErrorMessage(t, likers.error),
+            })}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t('sprite.like.empty')}
+          </p>
+        )
       ) : (
         <ul className="flex flex-col">
           {items.map((liker) => (

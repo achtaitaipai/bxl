@@ -71,18 +71,22 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
         </button>
       }
     >
-      {forks.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {t('sprite.detail.listError', {
-            message: apiErrorMessage(t, forks.error),
-          })}
-        </p>
-      ) : forks.isPending ? (
+      {forks.isPending ? (
         <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-      ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('sprite.fork.empty')}
-        </p>
+      ) : /* Only when nothing is on screen — see the same branch in
+             `LikersDialog`. */
+      items.length === 0 ? (
+        forks.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {t('sprite.detail.listError', {
+              message: apiErrorMessage(t, forks.error),
+            })}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t('sprite.fork.empty')}
+          </p>
+        )
       ) : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
           {items.map((fork) => (
