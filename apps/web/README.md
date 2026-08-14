@@ -56,7 +56,9 @@ src/
 │       ├── api/            # one file per operation
 │       ├── components/
 │       ├── constants.ts    # the wording key of each category, sort and colour
-│       └── format.ts       # the byline's date, shared by the card and the page
+│       ├── form.ts         # what an author fills in: schema, values, empty sprite
+│       ├── format.ts       # the byline's date, shared by the card and the page
+│       └── tile-size.ts    # how big the home draws its grid — steps, default, classes
 ├── hooks/                  # shared hooks
 ├── lib/                    # third-party seams only: trpc, query-client
 └── utils/                  # pure helpers: document-title, form-validation, internal-path
@@ -102,15 +104,50 @@ way to write a path.
 `beforeLoad`, `loader`, `head`, and navigation. Data fetching goes in
 `features/<name>/api/`, rendering in `features/<name>/components/`.
 
-**The home scrolls the document, one sprite per screen.** `SpriteGallery`
-gives each sprite a section as tall as the viewport minus the pinned chrome,
-and the snapping that goes with it is a property of the scroller — which is the
-document, not a box inside the page. So the component switches it on with a
-`data-gallery` attribute on `<html>` while it is mounted, and the rules live in
-`src/styles.css` alongside `--app-header` / `--app-toolbar`, the two heights
-everything else measures against. Keeping the viewport as the scroller is what
-lets `useInfiniteScroll` observe the sentinel the same way it does on
-`/my-sprites`, which still renders the compact `SpriteList`.
+**The feed has two faces, and the home is the grid.** `SpriteGrid` lays the
+published sprites out as drawings with a title under each — nothing else, since
+who made one and what it is made of is what following it opens. Three of its
+four sizes are one declaration and no breakpoints, the RAM pattern:
+
+```
+grid-cols-[repeat(auto-fill,minmax(min(var(--tile),100%),1fr))]
+```
+
+`auto-fill` rather than `auto-fit`, deliberately: a search narrowed to two
+sprites would have `auto-fit` collapse the empty tracks and blow those two up to
+half a screen each, and a drawing eight pixels across belongs at a thumbnail's
+size. The `min()` is the pattern's usual guard against a track wider than the
+column it sits in. `/my-sprites` renders the other face, `SpriteList` — a row
+per sprite, with the owner's controls beside it.
+
+**The size of the grid is the reader's, and lives in `?size=`.**
+`features/sprite/tile-size.ts` owns the whole vocabulary — the four steps, the
+default, their wording keys, and the class each one puts on the `<ul>`. It is
+web-only on purpose: the server never sees this parameter, so it is _not_ in
+`@repo/contract`, and the route builds its schema from the tuple here. It stays
+out of `loaderDeps`, so changing the size redraws the page without refetching it.
+
+Each grid step sets `--tile`, the floor of a track, twice — a phone has to
+disagree, since at 11rem a 375px screen holds a single column. The last step is
+of another kind: one sprite per row, bounded by the _height_
+(`max-w-[calc(100dvh-14rem)]`), because a square given the full width of a wide
+screen is taller than the screen and one per row has to mean one per screen. The
+14rem is everything the drawing shares the viewport with — chrome, gutters, and
+its own title line.
+
+The document is the scroller on both, which is what lets `useInfiniteScroll`
+observe its sentinel against the viewport — and it is also why snapping cannot
+be expressed in the grid's own markup. `SpriteGrid` puts `data-snap="<size>"` on
+`<html>` while it is mounted and marks every cell `snap-start`; the rules are in
+`src/styles.css`, `proximity` for the grid steps and `mandatory` for the
+one-per-row one, where a row is a screen and snapping is the point. Both feet of
+the list — the retry after a failed page, the end-of-feed line — are snap
+positions too, or `mandatory` would scroll them back off.
+
+`--app-header` and `--app-toolbar` in `src/styles.css` are the measurements that
+have to be shared rather than written as classes: the strip sizes itself with
+them, and `scroll-padding-top` reads them so a snapped row does not come to rest
+underneath it.
 
 **The tRPC proxy is a module singleton, not a hook.** `#/lib/trpc` exports
 `trpc` — built with `createTRPCOptionsProxy`, tRPC's documented setup for an SPA

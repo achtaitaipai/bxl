@@ -72,8 +72,8 @@ export function AppHeader() {
   const isGuest = Boolean(account?.isAnonymous);
 
   return (
-    // Pinned: the gallery scrolls a full screen at a time, and a header that
-    // scrolls away with the first sprite takes the way out with it.
+    // Pinned: the feed is unbounded, and a header that scrolls away with the
+    // first row of the grid takes the way out with it.
     <header className="sticky top-0 z-30 h-[var(--app-header)] border-b border-foreground bg-background">
       {/* Full width rather than centred on a measure: the page under it is
           edge-to-edge, and the two bars have to start on the same line. */}

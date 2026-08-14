@@ -7,25 +7,82 @@ test.describe('the public feed', () => {
   test('renders the seeded sprites signed out', async ({ page }) => {
     await page.goto('/');
 
-    // The gallery gives every screen to one sprite, so the page's own heading
-    // is there for the document rather than for the eye.
+    // The toolbar under the header says what the grid is narrowed to, so the
+    // page's own heading is there for the document rather than for the eye.
     await expect(
       page.getByRole('heading', { level: 1, name: t('home.title') }),
     ).toBeAttached();
-    // A sprite is an <article> with the title as its heading.
-    const card = page.getByRole('article').first();
-    await expect(card).toBeVisible();
+    // A cell of the grid is an <article> with the title as its heading.
+    const tile = page.getByRole('article').first();
+    await expect(tile).toBeVisible();
     // …and the drawing itself, which `SpriteView` renders as an <svg role="img">
     // named after the sprite. Asserted here rather than in a spec of its own:
     // this one is signed out, so it costs nothing against the rate limiter.
-    await expect(card.getByRole('img')).toBeVisible();
+    await expect(tile.getByRole('img')).toBeVisible();
+    // The two of them and nothing else: a cell is a drawing and a title, and
+    // the one link it carries is the way to everything the grid leaves out.
+    await expect(tile.getByRole('link')).toHaveCount(1);
+  });
+
+  test('draws the grid at the size the URL asks for', async ({ page }) => {
+    await page.goto('/');
+
+    const group = page.getByRole('group', { name: t('home.sizeLabel') });
+    // Four steps, and exactly one of them held down — which is what says the
+    // control shows its own state rather than only setting it.
+    const current = group.getByRole('button', { pressed: true });
+    await expect(group.getByRole('button')).toHaveCount(4);
+    await expect(current).toHaveAccessibleName(t('home.size.medium'));
+
+    // The last step is « une sprite par ligne », and pressing it says so in the
+    // address — a layout worth choosing is worth handing to someone else.
+    await page.getByRole('button', { name: t('home.size.full') }).click();
+
+    await expect(page).toHaveURL(/[?&]size=full/);
+    await expect(current).toHaveAccessibleName(t('home.size.full'));
+    // One column, and the drawing no taller than what the viewport has left:
+    // the reader asked for one sprite per row, not for one per scroll.
+    const viewport = page.viewportSize();
+    const drawing = await page
+      .getByRole('article')
+      .first()
+      .getByRole('img')
+      .boundingBox();
+    expect(drawing?.height ?? Infinity).toBeLessThan(viewport?.height ?? 0);
+
+    // …and the rows snap, harder at this step than at the others. Read off the
+    // document rather than off the list: snapping is a property of the scroller,
+    // and the scroller being the document is the whole reason the grid has to
+    // reach outside its own markup for it.
+    const snapType = () =>
+      page.evaluate(
+        () => getComputedStyle(document.documentElement).scrollSnapType,
+      );
+    await expect(page.locator('html')).toHaveAttribute('data-snap', 'full');
+    expect(await snapType()).toBe('y mandatory');
+
+    // And back to the default, which the address writes by leaving it out — as
+    // with the ordering.
+    await page
+      .getByRole('button', { name: t('home.size.medium'), exact: true })
+      .click();
+
+    await expect(page).not.toHaveURL(/[?&]size=/);
+    // A grid of thumbnails only tidies the landing: a row of nine of them is a
+    // couple of centimetres tall, and `mandatory` at that pitch would take the
+    // scroll away from the reader every few pixels. The value reads as a bare
+    // axis because `proximity` is the initial strictness, which the browser
+    // leaves out of the computed value — « snapping, but not mandatory » is
+    // exactly what has to hold here.
+    expect(await snapType()).toBe('y');
   });
 
   test('filters by category through the URL', async ({ page }) => {
     await page.goto('/');
 
-    // One control for the whole filter, pinned under the header: a chip bar has
-    // nowhere to live once a sprite takes the screen.
+    // One control for the whole filter, pinned under the header: the grid is
+    // paginated and unbounded, and a chip bar left on the first screen is a
+    // filter nobody halfway down can reach.
     // Exact, like every `getByLabel` here: the page labels each sprite with its
     // own title, and a substring match would one day find one of those rather
     // than the control — as a strict-mode violation, far from the copy that
@@ -113,20 +170,5 @@ test.describe('the public feed', () => {
     await expect(search).toHaveValue('');
     await expect(page).not.toHaveURL(/[?&]q=/);
     await expect(page.getByRole('article').first()).toBeVisible();
-  });
-
-  test('sends a signed-out reader to sign-in, and back again', async ({
-    page,
-  }) => {
-    await page.goto('/');
-
-    // Signed out the like control is a link rather than a disabled button, and
-    // it carries the way back in `?redirect=`.
-    await page.getByTitle(t('sprite.like.signIn')).first().click();
-
-    await expect(page).toHaveURL(/\/sign-in\?.*redirect=/);
-    await expect(
-      page.getByRole('button', { name: t('auth.signIn.submit') }),
-    ).toBeVisible();
   });
 });

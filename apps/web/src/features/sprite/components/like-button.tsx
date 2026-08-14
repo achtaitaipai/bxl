@@ -16,8 +16,8 @@ type LikeButtonProps = {
   isSignedIn: boolean;
   /**
    * Spells the count out — « 39 j'aime » rather than a heart and a number.
-   * For the gallery, where the control is one of two on a whole screen and has
-   * the room; the feed's rows keep the compact face.
+   * For the fiche, where the control is one of three under a drawing given the
+   * page and has the room; the rows of « mes sprites » keep the compact face.
    */
   labelled?: boolean;
   variant?: ButtonProps['variant'];
@@ -42,7 +42,8 @@ export function LikeButton({
   const { t } = useTranslations();
   // Where to return after signing in — the same contract `_authenticated`
   // uses, plus the like itself: the click carries its intent through the
-  // sign-in round trip, and the home route pushes it once a session exists.
+  // sign-in round trip, and the page it came from pushes it once a session
+  // exists — the fiche, which is where this control lives.
   // `set` rather than `append`, so a marker already in the URL — a shared
   // link's, say — is replaced instead of doubled.
   const href = useLocation({

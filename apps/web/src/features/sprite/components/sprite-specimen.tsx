@@ -25,10 +25,10 @@ type SpriteSpecimenProps = {
 /**
  * One sprite at its own address: the drawing, and what it is made of.
  *
- * The gallery already gives every sprite a screen with its title and its
- * byline, so a page that stopped there would be the same screen twice. What it
- * adds is the specimen sheet around the drawing — the format, and the colours
- * the author actually reached for, counted off the sixty-four pixels.
+ * The grid on the home shows a drawing and its title, and nothing else — this
+ * is where the rest of it is said: who made it, when, under what licence, and
+ * the colours the author actually reached for, counted off the sixty-four
+ * pixels.
  */
 export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
   const { t } = useTranslations();
@@ -54,8 +54,8 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
         {t('common.backHome')}
       </Link>
 
-      {/* The title is the page, at the size the gallery sets for a display
-          line — the fiche is not a quieter version of the screen it came from. */}
+      {/* The title is the page, at display size: on the grid it was a caption
+          under a thumbnail, and following it has to arrive somewhere. */}
       <h1 className="mt-6 font-display text-display tracking-[0.005em] text-balance uppercase">
         {title}
       </h1>
@@ -107,7 +107,7 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
           stretched over a width they had nothing to fill it with. */}
       <div className="mt-6 grid gap-10 border-t border-foreground pt-8 md:grid-cols-[3fr_2fr] md:gap-16">
         {/* The plate carries the margin, so the sprite's own box stays the
-            square its viewBox describes — as in the gallery, drop shadow and no
+            square its viewBox describes — as in the grid, drop shadow and no
             frame included.
 
             No cap of its own: the track is the cap now, and the drawing takes

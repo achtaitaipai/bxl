@@ -1,13 +1,17 @@
+import { useEffect, useRef } from 'react';
 import { Link, createFileRoute, notFound } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
+import { spriteId } from '@repo/contract/sprite';
+import { z } from 'zod';
 
 import { useSession } from '#/features/auth/api/session';
 import {
   spriteBySlugQueryOptions,
   useSpriteBySlugQuery,
 } from '#/features/sprite/api/get-sprite-by-slug';
+import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { MessageScreen } from '#/app/components/message-screen';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
@@ -22,7 +26,17 @@ import { pageTitle } from '#/utils/document-title';
  * 404 now arrives here — which is why an unclaimed address has to become one
  * again, in the loader.
  */
+// The one thing this address carries besides the slug: a like clicked while
+// signed out, taken through `/sign-in?redirect=` and pushed on return — see the
+// effect in `SpritePage`. Parsed rather than read raw, and as an id, so a forged
+// value falls away here rather than reaching the server; `.catch` drops it
+// instead of throwing, since a bad marker must not cost the reader the page.
+const searchInput = z.object({
+  like: spriteId.optional().catch(undefined),
+});
+
 export const Route = createFileRoute('/$slug')({
+  validateSearch: searchInput,
   loader: async ({ context: { queryClient }, params: { slug } }) => {
     try {
       // Awaited rather than prefetched: the title below is the tab's, and the
@@ -52,10 +66,33 @@ export const Route = createFileRoute('/$slug')({
 
 function SpritePage() {
   const { slug } = Route.useParams();
+  const { like } = Route.useSearch();
   const { t } = useTranslations();
+  const navigate = Route.useNavigate();
   // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
   const sprite = useSpriteBySlugQuery(slug);
+  const toggle = useToggleSpriteLike();
+
+  // The like the visitor clicked before signing in, pushed now that they can.
+  // Here rather than on the home, which is where it used to live: the grid shows
+  // a drawing and its title, so this page is now the only one that offers the
+  // control — and a page's own search params are the page's to consume.
+  //
+  // Gated on `session`: right after sign-in the cache still holds the signed-out
+  // answer until its refetch lands, so the effect simply waits for it — and a
+  // visitor who arrives with the marker but never signs in pushes nothing.
+  const replayed = useRef(false);
+  useEffect(() => {
+    if (!like || !session || replayed.current) return;
+    // Once only: the mutation object changes identity every render, and the
+    // effect must not push again on the re-render its own mutation causes.
+    replayed.current = true;
+    toggle.mutate({ id: like, liked: true });
+    // The marker is consumed — a reload, or the URL passed around, must not
+    // re-like. `replace` keeps the back button on the page, not the marker.
+    void navigate({ search: {}, replace: true });
+  }, [like, session, toggle, navigate]);
 
   // The loader resolved this entry before the route rendered, so both branches
   // below are for what happens afterwards: an invalidation whose refetch fails,

@@ -21,46 +21,50 @@ body {
 }
 
 /*
- * The height of the sticky chrome: the header, plus the toolbar the home adds
- * under it. A page sizing itself to "the viewport minus what is pinned over it"
- * needs the number, and so does the scroll padding below.
+ * The height of what is pinned to the top of the page: the header, plus the
+ * toolbar the home stacks directly under it — two rows of controls until `lg`,
+ * one from there on.
+ *
+ * Tokens rather than Tailwind classes because more than one file has to agree on
+ * them: the strip sizes itself with them, and so does the scroll padding below,
+ * which is what keeps a snapped row from coming to rest underneath the strip.
  */
 :root {
   --app-header: 3.5rem;
-  --app-toolbar: 0rem;
+  --app-toolbar: 5rem;
   --app-chrome: calc(var(--app-header) + var(--app-toolbar));
 }
 
-/*
- * The gallery scrolls the document — one sprite per screen, snapped.
- *
- * The property has to sit on the scroller, which is the document itself, so it
- * is switched on by the attribute `SpriteGallery` sets on <html> while it is
- * mounted rather than declared once for every page. `scroll-padding-top` is
- * what keeps a snapped section from landing under the sticky chrome.
- */
-html[data-gallery] {
-  /*
-   * The home pins a toolbar of its own under the header. Two lines of it until
-   * there is room for the search field beside the filters — the toolbar wraps,
-   * and this is the one number that has to know it did: the gallery sizes its
-   * sections against `--app-chrome`, and the scroll padding below reads it too.
-   */
-  --app-toolbar: 5rem;
-  scroll-snap-type: y mandatory;
-  scroll-padding-top: var(--app-chrome);
-  scroll-behavior: smooth;
-}
-
-/* Tailwind's `sm`, where the toolbar stops wrapping. */
-@media (width >= 40rem) {
-  html[data-gallery] {
+/* Tailwind's `lg`, where the toolbar folds into a single row. */
+@media (width >= 64rem) {
+  :root {
     --app-toolbar: 2.75rem;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html[data-gallery] {
-    scroll-behavior: auto;
-  }
+/*
+ * The home's grid snaps, one row at a time.
+ *
+ * `scroll-snap-type` has to sit on the scroller, and the scroller is the
+ * document itself — keeping it that way is what lets `useInfiniteScroll` watch
+ * its sentinel against the viewport, and what leaves the browser's own scroll
+ * restoration working. So the property cannot live in the component's markup:
+ * `SpriteGrid` sets `data-snap` on <html> for as long as it is mounted, and the
+ * rules are here.
+ *
+ * `proximity` while the sprites are laid out as a grid: a row of nine thumbnails
+ * is a couple of centimetres tall, and `mandatory` at that pitch takes the
+ * scroll away from the reader every few pixels. It only tidies the landing.
+ *
+ * The value of the attribute is the size step, so the one step that puts a
+ * single sprite on a row can ask for more — there, snapping is the point rather
+ * than a nicety: one sprite per row, one row per screen.
+ */
+html[data-snap] {
+  scroll-snap-type: y proximity;
+  scroll-padding-top: var(--app-chrome);
+}
+
+html[data-snap='full'] {
+  scroll-snap-type: y mandatory;
 }

@@ -1,0 +1,159 @@
+import { useLayoutEffect } from 'react';
+import type { SpriteListItem } from '@repo/api';
+import { Button } from '@repo/ui';
+import { useTranslations } from '@repo/i18n/react';
+
+import { useInfiniteScroll } from '#/hooks/use-infinite-scroll';
+import { SpriteTile } from '#/features/sprite/components/sprite-tile';
+import {
+  TILE_GRID_CLASS,
+  type SpriteTileSize,
+} from '#/features/sprite/tile-size';
+import { apiErrorMessage } from '#/utils/api-error';
+
+type SpriteGridProps = {
+  sprites: SpriteListItem[];
+  /** Which step the reader is on — the floor of every track. See `tile-size.ts`. */
+  size: SpriteTileSize;
+  isPending: boolean;
+  /** The query's failure, worded here — see the same prop on `SpriteList`. */
+  error?: unknown;
+  /** Translated by the calling route: what « rien » means depends on the screen. */
+  emptyMessage: string;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  /** Ignored result: see the same prop on `useInfiniteScroll`. */
+  fetchNextPage: () => void | Promise<unknown>;
+};
+
+/*
+ * All four steps of the size control have this much in common, and no more: it
+ * is a grid. The tracks, the gutters and the size of a caption are the step's —
+ * the RAM pattern for three of them, one height-bounded column for the last —
+ * and they live in `tile-size.ts`, along with the reasoning.
+ */
+const GRID_CLASS = 'grid';
+
+/**
+ * The public feed as a grid of drawings, a page at a time.
+ *
+ * `SpriteList` is the other face of the same data — a row per sprite, with the
+ * owner's controls beside it, which is what « mes sprites » needs. Here the
+ * sprite is the whole point, so the cell is a drawing with a title under it and
+ * nothing more.
+ *
+ * The rows snap. Which is a property of the scroller rather than of this list,
+ * and the scroller is the document — so the component switches it on with an
+ * attribute on <html> while it is mounted, and the rules live in `styles.css`.
+ */
+export function SpriteGrid({
+  sprites,
+  size,
+  isPending,
+  error,
+  emptyMessage,
+  hasNextPage,
+  isFetchingNextPage,
+  fetchNextPage,
+}: SpriteGridProps) {
+  const { t } = useTranslations();
+  const sentinelRef = useInfiniteScroll({
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  });
+
+  // Only once there are rows to come to rest on: the loading, empty and failed
+  // screens below are a line of text, and snapping a document that has nothing
+  // to snap to would leave the attribute describing a grid that is not there.
+  const snapping = !isPending && sprites.length > 0;
+
+  // Before the paint rather than after: an effect that runs late shows one frame
+  // of unsnapped page. The attribute carries the step, since the one that stands
+  // a sprite on a row of its own snaps harder than the others — see `styles.css`.
+  useLayoutEffect(() => {
+    if (!snapping) return;
+    document.documentElement.setAttribute('data-snap', size);
+    return () => document.documentElement.removeAttribute('data-snap');
+  }, [size, snapping]);
+
+  const errorMessage = error ? apiErrorMessage(t, error) : undefined;
+
+  if (isPending) {
+    return <Note>{t('common.loading')}</Note>;
+  }
+
+  // Only when nothing is on screen does the error get to be the whole answer;
+  // past the first page it is reported at the foot, below.
+  if (sprites.length === 0) {
+    return errorMessage ? (
+      <Note alert>{t('sprite.list.error', { message: errorMessage })}</Note>
+    ) : (
+      <Note>{emptyMessage}</Note>
+    );
+  }
+
+  return (
+    <>
+      <ul className={`${GRID_CLASS} ${TILE_GRID_CLASS[size]}`}>
+        {sprites.map((sprite) => (
+          // Every cell is a snap position, which for a grid means every row is
+          // one: the cells of a row share a top edge, so the scroller comes to
+          // rest on the row rather than on whichever cell it was nearest.
+          <li key={sprite.id} className="snap-start">
+            <SpriteTile sprite={sprite} />
+          </li>
+        ))}
+      </ul>
+
+      {/* Watched by the observer, and kept out of the list so it is not
+          announced as a cell. Unmounted while the last fetch is in error — see
+          the same note on `SpriteList`. */}
+      {!errorMessage && <div ref={sentinelRef} aria-hidden className="h-px" />}
+
+      {/* Both feet are snap positions of their own. Under `mandatory` — which is
+          what the last size step asks for — a scroller has to come to rest on
+          one, and anything trailing the last row without one is scrolled back
+          off: the retry below is the only way out of a failed page, and the end
+          of the feed is worth arriving at. */}
+      {errorMessage ? (
+        <div className="flex snap-start flex-col items-center gap-2 py-8">
+          <p role="alert" className="text-sm text-destructive">
+            {t('sprite.list.moreError', { message: errorMessage })}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void fetchNextPage()}
+          >
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : (
+        <p className="snap-start py-8 text-center font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+          {isFetchingNextPage
+            ? t('common.loading')
+            : hasNextPage
+              ? null
+              : t('sprite.list.end')}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Loading, empty and first-page error all read as a line where the grid would start. */
+function Note({ children, alert }: { children: string; alert?: boolean }) {
+  return (
+    <p
+      role={alert ? 'alert' : undefined}
+      className={
+        alert
+          ? 'py-8 text-body text-destructive'
+          : 'py-8 text-body text-muted-foreground'
+      }
+    >
+      {children}
+    </p>
+  );
+}

@@ -1,28 +1,40 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { t } from '@repo/i18n';
+
+/**
+ * The intent starts on a sprite's own page rather than on the home: the grid
+ * there shows a drawing and its title, and the like control lives on the fiche
+ * the title opens — which is also the address the round trip has to come back
+ * to, marker consumed.
+ */
+async function openFirstSprite(page: Page) {
+  await page.goto('/');
+  await page.getByRole('article').first().getByRole('link').click();
+
+  return new URL(page.url()).pathname;
+}
+
+/** The page's only toggle — see the note in like.spec.ts. */
+const likeToggle = (page: Page) => page.locator('article button[aria-pressed]');
 
 test('a like clicked while signed out is pushed after signing in', async ({
   page,
 }) => {
-  await page.goto('/');
+  const address = await openFirstSprite(page);
 
   // Signed out the like control is a link to /sign-in, recognisable by its
   // tooltip; clicking it is the intent the round trip must not lose.
-  await page
-    .getByRole('article')
-    .first()
-    .getByTitle(t('sprite.like.signIn'))
-    .click();
+  await page.getByTitle(t('sprite.like.signIn')).click();
   await expect(page).toHaveURL(/\/sign-in/);
 
   await page.getByRole('button', { name: t('auth.signIn.guest') }).click();
 
-  // Back on the feed, the same card's control is a pressed toggle: the click
-  // from before the sign-in reached the server without being repeated.
-  const like = page.getByRole('article').first().getByRole('button').first();
-  await expect(like).toHaveAttribute('aria-pressed', 'true');
+  // Back on the sprite, the same control is a pressed toggle: the click from
+  // before the sign-in reached the server without being repeated.
+  await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
   // And the marker is consumed — a reload must not like anything again.
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL(address);
 });
 
 test('the like survives switching from sign-in to sign-up', async ({
@@ -32,12 +44,8 @@ test('the like survives switching from sign-in to sign-up', async ({
   // publish.spec.ts.
   const stamp = Date.now();
 
-  await page.goto('/');
-  await page
-    .getByRole('article')
-    .first()
-    .getByTitle(t('sprite.like.signIn'))
-    .click();
+  const address = await openFirstSprite(page);
+  await page.getByTitle(t('sprite.like.signIn')).click();
 
   // Choosing to sign up instead must carry the return address along — the
   // footer link forwards `?redirect=`, and the like marker inside it.
@@ -55,7 +63,6 @@ test('the like survives switching from sign-in to sign-up', async ({
 
   // With a redirect in hand the sign-up bypasses its /my-sprites default and
   // honours the interrupted action instead.
-  const like = page.getByRole('article').first().getByRole('button').first();
-  await expect(like).toHaveAttribute('aria-pressed', 'true');
-  await expect(page).toHaveURL('/');
+  await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(address);
 });

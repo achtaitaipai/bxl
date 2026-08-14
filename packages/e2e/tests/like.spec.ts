@@ -16,11 +16,18 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await expect(page.getByText(DEMO_EMAIL)).toBeVisible();
 
   await page.goto('/');
+  // A drawing is voted on at its own address: the grid on the home shows the
+  // sprite and its title, and its one link is the way to the rest.
+  await page.getByRole('article').first().getByRole('link').click();
 
   // Toggled from whatever the seed left rather than from an assumed state: it
-  // ranks the feed by like count, so which of the top cards this account has
+  // ranks the feed by like count, so which of the top sprites this account has
   // already liked is its business, not the test's.
-  const like = page.getByRole('article').first().getByRole('button').first();
+  //
+  // Found by the attribute rather than by a role and a name: the control is the
+  // page's only toggle, and it is named after the count — which is the seed's,
+  // and not something this spec can spell out.
+  const like = page.locator('article button[aria-pressed]');
   await expect(like).toBeVisible();
   const wasPressed = (await like.getAttribute('aria-pressed')) === 'true';
 

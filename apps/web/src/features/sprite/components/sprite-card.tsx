@@ -41,6 +41,7 @@ export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
             <Link
               to="/$slug"
               params={{ slug: sprite.slug }}
+              search={{}}
               className="hover:underline"
             >
               {sprite.title}

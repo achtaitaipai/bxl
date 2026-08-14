@@ -94,7 +94,11 @@ export const fr = {
   'sprite.card.byline': 'par {{author}} · {{date}}',
   'sprite.card.slug': '/{{slug}}',
   'sprite.list.error': 'Impossible de charger les sprites : {{message}}',
-  'sprite.list.end': 'Vous avez tout vu. Bravo.',
+  // The one place the app lets itself joke, at the foot of a feed the reader
+  // has got to the end of — and the one place it says `tu`, deliberately: the
+  // line is an aside rather than the app addressing anyone, and the rest of
+  // this file stays on `vous`.
+  'sprite.list.end': "C'est fini... Va toucher de l'herbe :)",
   'sprite.list.moreError': 'Impossible de charger la suite : {{message}}',
 
   // Sprite form
@@ -208,14 +212,24 @@ export const fr = {
   // whole gesture for whoever hears it rather than sees it.
   'home.reshuffle': 'Retirer au hasard',
   'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
-  'home.counter': '{{index}} / {{total}}',
-  'home.hint': "Défilez, ou ↑ ↓ pour passer d'un sprite à l'autre",
-  'home.openSprite': 'Voir la fiche',
   'home.searchLabel': 'Recherche',
   'home.searchPlaceholder': 'Rechercher un sprite…',
   'home.searchClear': 'Effacer la recherche',
   'home.searchNoSuggestion': 'Aucune suggestion',
   'home.searchEmpty': 'Aucun sprite ne correspond à « {{query}} ».',
+  // How big the grid draws its sprites, as four buttons named one by one: each
+  // is icon-only, and the group's own label names what the four of them are
+  // about. Keyed by the `SPRITE_TILE_SIZES` values in apps/web — the one control
+  // of the strip the server knows nothing about.
+  //
+  // Three of them are a thumbnail at three sizes and say so; the last is a step
+  // of another kind, so it is named after what it does rather than after a
+  // size that no longer means anything at one drawing per row.
+  'home.sizeLabel': 'Taille des vignettes',
+  'home.size.small': 'Petites vignettes',
+  'home.size.medium': 'Vignettes moyennes',
+  'home.size.large': 'Grandes vignettes',
+  'home.size.full': 'Un sprite par ligne',
 
   // My sprites
   'mySprites.title': 'Mes sprites',
