@@ -59,6 +59,9 @@ export const fr = {
   'auth.signUp.failed': 'Création du compte impossible.',
   'auth.signUp.hasAccount': 'Déjà inscrit ?',
   'auth.signUp.signIn': 'Se connecter',
+  'auth.signUp.terms':
+    "En créant un compte, vous acceptez les conditions d'utilisation — dont le fait que tout sprite publié est versé dans le domaine public sous licence CC0 1.0.",
+  'auth.signUp.termsLink': 'Lire les conditions',
 
   // Auth form fields
   'auth.field.name': 'Nom',
@@ -163,7 +166,20 @@ export const fr = {
   'sprite.detail.duplicate': 'Repartir de ce dessin',
   'sprite.detail.download': 'Télécharger en PNG',
   'sprite.detail.downloadError': 'Téléchargement impossible.',
+  // Parenthesised rather than joined by a middot: the byline it sits in is
+  // itself a row of middots, and a third one inside the item read as two more
+  // items rather than as one thing said twice.
+  'sprite.detail.license': 'Domaine public (CC0 1.0)',
   'sprite.status.draft': 'Brouillon',
+
+  // What publishing costs, said wherever a button does it. This wording is for
+  // the two screens where one drawing is about to go out — the create screen and
+  // the edit screen of a draft. « Mes sprites » says the same rule about a list
+  // rather than about a drawing, and carries `mySprites.licenseNotice` for it;
+  // the link after either one goes to the same page.
+  'sprite.license.notice':
+    "En publiant, vous placez ce dessin dans le domaine public sous licence CC0 1.0 : n'importe qui pourra le reprendre, le modifier et s'en servir, même commercialement, sans vous demander. C'est définitif.",
+  'sprite.license.link': 'Conditions et licence',
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
@@ -200,6 +216,8 @@ export const fr = {
   'mySprites.deleteError': 'Suppression impossible : {{message}}',
   'mySprites.publish': 'Publier',
   'mySprites.publishError': 'Publication impossible : {{message}}',
+  'mySprites.licenseNotice':
+    'Publier un brouillon place le dessin dans le domaine public sous licence CC0 1.0, pour de bon.',
 
   // New sprite
   'newSprite.title': 'Dessiner un sprite',
@@ -221,6 +239,41 @@ export const fr = {
     'Ce sprite est introuvable, ou il ne vous appartient pas.',
   'editSprite.back': 'Retour à mes sprites',
   'editSprite.publish': 'Enregistrer et publier',
+
+  // Terms — the page the two consent notices link to.
+  //
+  // The whole page, wording and all, because that is where user-facing text
+  // lives here and a legal clause is no exception: the rule the app enforces in
+  // `@repo/api` is written down once, in the reader's language, at an address
+  // that can be linked to.
+  'terms.title': "Conditions d'utilisation",
+  'terms.intro':
+    'Baxel est une galerie de sprites de huit pixels sur huit. En créant un compte, ou en publiant un dessin sans compte, vous acceptez ce qui suit.',
+  'terms.license.title': 'Les sprites publiés sont dans le domaine public',
+  'terms.license.body':
+    "Tout sprite publié sur Baxel est placé sous licence CC0 1.0 Universal. Vous renoncez, dans la mesure permise par la loi, à vos droits sur le dessin : n'importe qui peut le copier, le modifier et l'utiliser, y compris à des fins commerciales, sans vous demander la permission ni vous créditer.",
+  'terms.license.irrevocable':
+    "Cette renonciation est définitive. Supprimer un sprite le retire de la galerie, mais ne reprend pas les droits sur les copies déjà faites. Un brouillon n'est sous aucune licence tant qu'il n'est pas publié : lui seul est encore entièrement à vous.",
+  'terms.license.link': 'Lire le texte de la licence CC0 1.0',
+  // No example named, and none to add later: a rule that puts one symbol
+  // forward ranks the rest behind it, and every reader who came to argue starts
+  // from that ranking. The category is the rule.
+  //
+  // Both halves of a sprite are covered, because a hateful drawing fits in
+  // sixty-four pixels as easily as a hateful sentence fits in a title — and the
+  // title is the free text of the two.
+  'terms.conduct.title': 'Rien de haineux',
+  'terms.conduct.body':
+    "Les symboles de haine, les insultes et tout ce qui s'en prend à des personnes pour ce qu'elles sont n'ont pas leur place ici. Cela vaut pour le dessin comme pour le titre que vous lui donnez.",
+  'terms.account.title': 'Votre compte',
+  'terms.account.body':
+    "Votre nom d'affichage est public, votre adresse e-mail ne l'est pas. Vous pouvez aussi dessiner en invité, sans compte : les règles ci-dessus valent de la même manière pour ce que vous publiez ainsi.",
+  // Last, because it is what happens when the clauses above are not kept — and
+  // the account, not only the sprite: a licence cannot be taken back, so the
+  // only thing left to withdraw is the drawing from the gallery and the way in.
+  'terms.moderation.title': 'Retrait',
+  'terms.moderation.body':
+    "Un sprite qui enfreint ces règles peut être retiré de la galerie sans préavis, et le compte qui l'a publié fermé. Le retrait vaut pour l'avenir : le dessin quitte la galerie, mais la renonciation faite en le publiant reste faite.",
 
   // Not found — an unknown URL, or a notFound() thrown by a route
   'notFound.title': 'Page introuvable',

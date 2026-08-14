@@ -13,6 +13,7 @@ import { useInvalidateSprites } from '#/features/sprite/api/invalidate-sprites';
 import { usePublishSprite } from '#/features/sprite/api/publish-sprite';
 import { useUpdateSprite } from '#/features/sprite/api/update-sprite';
 import { DeleteSpriteButton } from '#/features/sprite/components/delete-sprite-button';
+import { LicenseNotice } from '#/features/sprite/components/license-notice';
 import {
   SpriteForm,
   type SpriteFormValues,
@@ -114,6 +115,17 @@ function EditSprite() {
             {t('editSprite.slug', { slug: sprite.data.slug })}
           </Link>
         </p>
+      )}
+
+      {/* Only while there is something left to publish — the same condition the
+          second submit button carries below, because this is what pressing it
+          does. A sprite already out there has been released; saying so again
+          over a form that can only retitle it would read as a warning about the
+          save. */}
+      {sprite.data?.status === SPRITE_DRAFT && (
+        <div className="mt-2">
+          <LicenseNotice message={t('sprite.license.notice')} />
+        </div>
       )}
 
       <div className="mt-8">

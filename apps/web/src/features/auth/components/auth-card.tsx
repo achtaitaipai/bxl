@@ -10,6 +10,14 @@ type AuthCardProps = {
   /** Server-side failure for the whole form (bad credentials, taken email...). */
   error: string | null;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  /**
+   * What pressing the submit button commits to, printed just under it.
+   *
+   * Above `secondary` rather than below, because it qualifies the button it
+   * sits under and not the other way in — and inside the form, so it is read as
+   * part of the gesture rather than as a footnote about the page.
+   */
+  consent?: ReactNode;
   /** Rendered under the submit button — an alternative way in, not a submit. */
   secondary?: ReactNode;
   children: ReactNode;
@@ -23,6 +31,7 @@ export function AuthCard({
   pending,
   error,
   onSubmit,
+  consent,
   secondary,
   children,
   footer,
@@ -54,6 +63,7 @@ export function AuthCard({
           <Button type="submit" disabled={pending}>
             {pending ? t('common.pending') : submitLabel}
           </Button>
+          {consent}
           {secondary}
         </form>
 

@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 
 import { useCreateSprite } from '#/features/sprite/api/create-sprite';
+import { LicenseNotice } from '#/features/sprite/components/license-notice';
 import {
   EMPTY_SPRITE,
   SpriteForm,
@@ -54,6 +55,12 @@ function NewSprite() {
       <p className="mt-2 text-sm text-muted-foreground">
         {t('newSprite.statusHint')}
       </p>
+      {/* And what the first of the two buttons costs, which the hint above
+          deliberately does not fold in: « pour de bon » is about the address,
+          this is about the drawing itself leaving the author's hands. */}
+      <div className="mt-2">
+        <LicenseNotice message={t('sprite.license.notice')} />
+      </div>
 
       <div className="mt-8">
         <SpriteForm

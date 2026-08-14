@@ -1,5 +1,6 @@
 import { db } from '@repo/db';
 import { sprite, user } from '@repo/db/schema';
+import { SPRITE_LICENSE, SPRITE_PUBLISHED } from '@repo/contract/sprite';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -128,6 +129,9 @@ export async function createSpriteRow(
 ) {
   sequence += 1;
   const n = sequence;
+  // The column's own default, read here because the licence below follows from
+  // it and this insert has not reached the database yet.
+  const status = values.status ?? SPRITE_PUBLISHED;
 
   const [row] = await db
     .insert(sprite)
@@ -136,6 +140,12 @@ export async function createSpriteRow(
       slug: `sprite-${n}`,
       pixels: pixelsFor(n),
       category: 'objects',
+      // Stamped the way the service stamps it, so a fixture is a row the app
+      // could have written: published under the licence, or a draft under none.
+      // A published sprite with an empty licence cannot happen through any
+      // procedure, and a test reading one would be proving something about a
+      // state that does not exist.
+      license: status === SPRITE_PUBLISHED ? SPRITE_LICENSE : null,
       ...values,
     })
     .returning();

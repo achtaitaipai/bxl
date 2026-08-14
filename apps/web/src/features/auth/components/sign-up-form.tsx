@@ -42,6 +42,23 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
         event.preventDefault();
         void form.handleSubmit();
       }}
+      // Stated rather than ticked: the terms bind whoever creates an account,
+      // so a checkbox would be a box every visitor has to tick before the only
+      // button on the screen works. What it has to be is legible at the moment
+      // the account is created, which is where this sits.
+      //
+      // And it is not what licenses a drawing — the terms bind an account, and
+      // a drawing is released by the gesture that publishes it, one sprite at a
+      // time. A visitor drawing as a guest never sees this form at all, which is
+      // why `LicenseNotice` stands beside every publish button rather than here.
+      consent={
+        <p className="text-xs text-muted-foreground">
+          {t('auth.signUp.terms')}{' '}
+          <Link to="/conditions" className="text-foreground hover:underline">
+            {t('auth.signUp.termsLink')}
+          </Link>
+        </p>
+      }
       footer={
         <>
           {t('auth.signUp.hasAccount')}{' '}

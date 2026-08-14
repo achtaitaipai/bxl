@@ -137,6 +137,21 @@ export const sprite = sqliteTable(
     status: text('status', { enum: SPRITE_STATUSES })
       .notNull()
       .default(SPRITE_PUBLISHED),
+    // The licence the author released the drawing under, stamped by the same
+    // write that puts the sprite in the world and never moved again. Null while
+    // it is a draft: a sprite nobody can reach has been licensed to nobody.
+    //
+    // A column rather than a constant every reader could import from
+    // `@repo/contract`, because what it records is not the rule but this
+    // author's release under the rule as it stood that day. A licence that
+    // changes for new sprites must not change under the ones already out there,
+    // and a row carrying its own is the only thing that can say which it was.
+    //
+    // No CHECK, for the reason `status` gives just above — this table can no
+    // longer take a table constraint. `SPRITE_LICENSE` on the way in is the
+    // vocabulary, and it is written by `@repo/api` alone: nothing a client
+    // sends reaches this column.
+    license: text('license'),
     authorId: text('author_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),

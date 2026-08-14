@@ -11,6 +11,7 @@ import { auth } from '@repo/auth';
 import { closeDb, db } from '@repo/db';
 import { sprite, spriteLike, user } from '@repo/db/schema';
 import { env } from '@repo/env/server';
+import { SPRITE_LICENSE } from '@repo/contract/sprite';
 import { SPRITES } from '#data/sprites';
 import { DEMO_PASSWORD, DEMO_USERS } from '#data/users';
 import { eq } from 'drizzle-orm';
@@ -87,6 +88,11 @@ async function seed() {
       authorId,
       createdAt,
       updatedAt: createdAt,
+      // These rows go in through drizzle rather than through `createSprite`,
+      // so the stamp that procedure applies has to be applied here too — a
+      // seeded gallery is a published one, and a published sprite carries the
+      // terms it went out under.
+      license: SPRITE_LICENSE,
       // The counter is a cache of `sprite_like`; both come from the spread
       // above, so they agree without a recount pass.
       likeCount: likersFor(index).length,

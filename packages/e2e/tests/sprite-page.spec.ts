@@ -43,6 +43,16 @@ test.describe('a sprite at its own address', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTitle(t('sprite.like.signIn'))).toBeVisible();
+
+    // What the stranger who followed the link is allowed to do with the drawing,
+    // which is half of what publishing means and the half nothing else on the
+    // page says. The address is matched rather than imported from
+    // `@repo/contract`: this tier takes `@repo/i18n` and `@repo/env` and nothing
+    // else, and what it has to pin is that the reader is handed a way out to the
+    // deed itself.
+    await expect(
+      page.getByRole('link', { name: t('sprite.detail.license') }),
+    ).toHaveAttribute('href', /^https:\/\/creativecommons\.org\//);
   });
 
   test('hands its drawing to the editor, through sign-in if need be', async ({

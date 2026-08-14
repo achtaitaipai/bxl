@@ -9,7 +9,7 @@ import {
   SpriteView,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
-import { SPRITE_DRAFT } from '@repo/contract/sprite';
+import { SPRITE_DRAFT, SPRITE_LICENSE_URL } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
@@ -77,6 +77,28 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
             date: formatSpriteDate(createdAt),
           })}
         </span>
+        {/* Read off the row rather than assumed from the status: the sprite
+            carries the terms it was published under, and a page that printed
+            the current ones would be speaking for an author who agreed to
+            something else. Absent on a draft — its author has released it to
+            nobody yet — which is exactly what a null licence means.
+
+            Beside the byline because that is what it belongs to: who made the
+            drawing, and what they let the reader do with it. And a link, since
+            « CC0 1.0 » is only an answer to someone who already knows it. */}
+        {sprite.license && (
+          <>
+            <span aria-hidden>·</span>
+            <a
+              href={SPRITE_LICENSE_URL}
+              target="_blank"
+              rel="license noreferrer"
+              className="hover:text-foreground hover:underline"
+            >
+              {t('sprite.detail.license')}
+            </a>
+          </>
+        )}
       </p>
 
       {/* Two uneven columns rather than two halves: the drawing is what the

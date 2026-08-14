@@ -185,6 +185,31 @@ export const SPRITE_DRAFT = 'draft' satisfies SpriteStatus;
 
 export const spriteStatusInput = z.enum(SPRITE_STATUSES);
 
+/**
+ * The licence a sprite carries once it is out in the world.
+ *
+ * The one thing publishing means beyond « the feed can see it »: the author
+ * waives what the law lets them waive, and anyone may then copy, alter and sell
+ * the drawing without asking. Irrevocable, which is the same shape the status
+ * above has — a sprite goes out and never comes back — so the two facts are
+ * stamped by the same gesture and neither can be taken back by a later one.
+ *
+ * An SPDX identifier rather than « CC0 1.0 », because what it names is stored:
+ * `@repo/db` keeps it on the row and `@repo/api` writes it at publication, and a
+ * record has to stay readable by something other than this app's French
+ * wording. The reading is `sprite.detail.license` in `@repo/i18n`, and the deed
+ * itself is at the address below — served by Creative Commons in the reader's
+ * own language, so there is no French URL to pick here.
+ *
+ * A draft is under no licence at all: it has been handed to nobody. That is why
+ * the column is nullable rather than defaulted, and why nothing here is a
+ * default — it is written by the two paths that publish, and by no other.
+ */
+export const SPRITE_LICENSE = 'CC0-1.0';
+
+export const SPRITE_LICENSE_URL =
+  'https://creativecommons.org/publicdomain/zero/1.0/';
+
 // No `slug` here, deliberately: it never arrives from a client. The server
 // derives it from the title on create, and it is read-only from then on.
 export const createSpriteInput = z.object({

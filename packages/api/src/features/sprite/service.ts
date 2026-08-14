@@ -9,6 +9,7 @@ import { and, desc, eq, exists, like, lt, ne, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import {
   SLUG_MAX_LENGTH,
+  SPRITE_LICENSE,
   SPRITE_PUBLISHED,
   spriteId,
 } from '@repo/contract/sprite';
@@ -297,6 +298,9 @@ function spriteColumns(viewerId: string | undefined) {
     // below see to that — so this is only ever news on « mes sprites » and on
     // the author's own preview of a draft.
     status: sprite.status,
+    // Null on a draft, and so on nothing anyone but its author ever reads —
+    // which is what the page beside it says by printing no licence at all.
+    license: sprite.license,
     likeCount: sprite.likeCount,
     createdAt: sprite.createdAt,
     authorId: sprite.authorId,
@@ -314,6 +318,7 @@ type SpriteRow = Pick<
   | 'pixels'
   | 'category'
   | 'status'
+  | 'license'
   | 'likeCount'
   | 'createdAt'
   | 'authorId'
@@ -334,6 +339,7 @@ function toSpriteItem(row: SpriteRow) {
     pixels: row.pixels,
     category: row.category,
     status: row.status,
+    license: row.license,
     likeCount: row.likeCount,
     likedByMe: row.likedByMe,
     // Serialised here rather than left as a `Date`: without a transformer the
@@ -702,7 +708,18 @@ export async function createSprite({
 
     const [row] = await tx
       .insert(sprite)
-      .values({ ...input, slug, authorId })
+      .values({
+        ...input,
+        slug,
+        authorId,
+        // The licence is stamped by whichever write puts the sprite in the
+        // world — this one when the author publishes outright, `publishSprite`
+        // when they saved a draft first. Never taken from `input`: what a
+        // client may say about a sprite is its title, its drawing and its
+        // category, and the terms it goes out under are not up for negotiation
+        // per request.
+        license: input.status === SPRITE_PUBLISHED ? SPRITE_LICENSE : null,
+      })
       .returning({ id: sprite.id, slug: sprite.slug });
 
     if (!row) {
@@ -836,6 +853,12 @@ export async function publishSprite({
       .update(sprite)
       .set({
         status: SPRITE_PUBLISHED,
+        // The terms the drawing goes out under, written by the same statement
+        // that sends it out. The early return above is what makes this a
+        // stamp rather than a rewrite: a sprite already published keeps the
+        // licence it was published under, whatever `SPRITE_LICENSE` has become
+        // since.
+        license: SPRITE_LICENSE,
         // The date the gallery reads the sprite by, moved to the moment it
         // enters it. « Les plus récents » is the feed's default order and this
         // is the column it walks, so a drawing set aside for three weeks would

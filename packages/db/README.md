@@ -149,8 +149,8 @@ new composite unique — by recreating the table: it writes `__new_sprite`,
 copies the rows over with `insert into __new_sprite(…) select … from sprite`,
 drops the old one and renames. That column list holds every column, `color_key`
 included, and `color_key` is generated — SQLite refuses to insert into one, so
-the migration dies on its second statement. This is why `sprite.status` carries
-no CHECK where `sprite.category` does. Read the generated `.sql` before
+the migration dies on its second statement. This is why `sprite.status` and
+`sprite.license` carry no CHECK where `sprite.category` does. Read the generated `.sql` before
 committing it: a `__new_sprite` in a migration touching this table is the sign.
 Column-level constraints and indexes, partial ones included, are unaffected —
 they are plain `alter table … add column` and `create index`.
