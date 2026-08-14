@@ -256,6 +256,12 @@ function Home() {
               // who tried every step one press of « back » from the page they
               // arrived on.
               replace: true,
+              // And it must not be a departure either. The size is in the
+              // address and scroll positions are kept by address — see
+              // `getScrollRestorationKey` — so changing a step lands on a key
+              // nothing was ever scrolled at, and the reader is taken back to
+              // the top of a feed they were halfway down.
+              resetScroll: false,
             });
           }}
           className="order-2 shrink-0 justify-self-end lg:order-3"
