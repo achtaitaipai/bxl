@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /** Never hidden this close to the top: the header must not vanish with the
  *  page's first screen still showing. Roughly the chrome's own height. */
@@ -26,15 +26,20 @@ const INTENT_TTL = 500;
  * `resetKey` — the pathname — brings the chrome back on every new screen.
  */
 export function useAutoHideChrome(resetKey: string) {
+  // Where the last sample was, and how far the run has gone — a ref rather than
+  // two locals of the effect below, which is mounted once for the whole session:
+  // the new screen has to start from a standstill, and that is the other effect.
+  //
+  // `run` is signed, and reset on every change of direction: what matters is how
+  // far this one has gone, not where the page started.
+  const scroll = useRef({ lastY: 0, run: 0 });
+
   useEffect(() => {
     const html = document.documentElement;
     const show = () => html.removeAttribute('data-chrome-hidden');
     const hide = () => html.setAttribute('data-chrome-hidden', '');
 
-    let lastY = window.scrollY;
-    // Signed, and reset on every change of direction: what matters is how far
-    // this run has gone, not where the page started.
-    let run = 0;
+    scroll.current.lastY = window.scrollY;
     // Which way the reader last asked to go, and when — a wheel notch or a
     // finger, never the scroll events themselves.
     let intent = 0;
@@ -44,19 +49,23 @@ export function useAutoHideChrome(resetKey: string) {
 
     const measure = () => {
       const y = window.scrollY;
-      const delta = y - lastY;
-      lastY = y;
+      const delta = y - scroll.current.lastY;
+      scroll.current.lastY = y;
       if (delta === 0) return;
 
       // A jump taller than the screen is a restored offset or an anchor, not a
       // gesture — arrive with the chrome showing and start the run over.
       if (Math.abs(delta) > window.innerHeight) {
-        run = 0;
+        scroll.current.run = 0;
         show();
         return;
       }
 
-      run = Math.sign(delta) === Math.sign(run) ? run + delta : delta;
+      const run =
+        Math.sign(delta) === Math.sign(scroll.current.run)
+          ? scroll.current.run + delta
+          : delta;
+      scroll.current.run = run;
 
       if (y <= NEAR_TOP) {
         show();
@@ -111,7 +120,7 @@ export function useAutoHideChrome(resetKey: string) {
     const onFocusIn = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
       if (!event.target.closest('[data-app-chrome]')) return;
-      run = 0;
+      scroll.current.run = 0;
       show();
     };
 
@@ -132,7 +141,11 @@ export function useAutoHideChrome(resetKey: string) {
   }, []);
 
   // A new screen starts with its chrome showing, whatever the last one left
-  // behind. The run above corrects itself on the next sample.
+  // behind — and from a standstill, which is the run: the listener above is
+  // mounted once for the whole session, so a screen left halfway through a long
+  // downward run would otherwise hide its chrome on the first pixel of the next
+  // one. `lastY` goes with it, or the delta measured against the page just left
+  // would count as this page's first gesture.
   //
   // Showing, not on its way to showing: the bars carry a transition, so simply
   // dropping the attribute would ease them back down over the page that has
@@ -143,6 +156,9 @@ export function useAutoHideChrome(resetKey: string) {
   // rather than after — an effect that runs late shows the frame this exists to
   // prevent, the same reason `SpriteGrid` sets `data-snap` in a layout effect.
   useLayoutEffect(() => {
+    scroll.current.run = 0;
+    scroll.current.lastY = window.scrollY;
+
     const html = document.documentElement;
     if (!html.hasAttribute('data-chrome-hidden')) return;
 
