@@ -101,12 +101,18 @@ function SpritePage() {
   // answer until its refetch lands, so the effect simply waits for it — and a
   // visitor who arrives with the marker but never signs in pushes nothing.
   const replayed = useRef(false);
+  const shownId = sprite.data?.id;
   useEffect(() => {
-    if (!like || !session || replayed.current) return;
+    if (!like || !session || !shownId || replayed.current) return;
     // Once only: the mutation object changes identity every render, and the
     // effect must not push again on the re-render its own mutation causes.
     replayed.current = true;
-    toggle.mutate({ id: like, liked: true });
+    // The sprite on the page, and no other. The marker rides in the address, so
+    // `/<n'importe quel slug>?like=<un autre id>` is a link anybody can hand
+    // out — and a signed-in reader opening it would be voting on a drawing they
+    // were never shown. Dropped rather than refused: there is nothing to tell
+    // them, and the page they asked for is the page they get.
+    if (like === shownId) toggle.mutate({ id: like, liked: true });
     // The marker is consumed — a reload, or the URL passed around, must not
     // re-like. `replace` keeps the back button on the page, not the marker.
     //
@@ -114,7 +120,7 @@ function SpritePage() {
     // a replace writes a whole new entry, and without this the reader would be
     // liking their way out of the page they came from.
     void navigate({ search: {}, state: true, replace: true });
-  }, [like, session, toggle, navigate]);
+  }, [like, session, shownId, toggle, navigate]);
 
   // The loader resolved this entry before the route rendered, so both branches
   // below are for what happens afterwards: an invalidation whose refetch fails,
