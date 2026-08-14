@@ -267,7 +267,10 @@ function Home() {
       {/* The gutters are the route's, as on the fiche — so the grid's own line
           of « aucun sprite » lands where the drawings it is standing in for
           would have. */}
-      <div className="px-4 py-8 sm:px-8 sm:py-10">
+      {/* The vertical gutter is the token rather than a pair of classes: the
+          scroll padding has to add it to the pinned strip to know where a row
+          comes to rest. See `src/styles.css`. */}
+      <div className="px-4 py-[var(--app-gutter)] sm:px-8">
         <SpriteGrid
           sprites={sprites}
           size={size ?? DEFAULT_SPRITE_TILE_SIZE}

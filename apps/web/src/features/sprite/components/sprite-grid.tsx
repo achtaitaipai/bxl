@@ -42,9 +42,10 @@ const GRID_CLASS = 'grid';
  * sprite is the whole point, so the cell is a drawing with a title under it and
  * nothing more.
  *
- * The rows snap. Which is a property of the scroller rather than of this list,
- * and the scroller is the document — so the component switches it on with an
- * attribute on <html> while it is mounted, and the rules live in `styles.css`.
+ * At the last size step the rows snap. Which is a property of the scroller
+ * rather than of this list, and the scroller is the document — so the component
+ * switches it on with an attribute on <html> for as long as that step is the one
+ * showing, and the rules live in `styles.css`.
  */
 export function SpriteGrid({
   sprites,
@@ -63,19 +64,24 @@ export function SpriteGrid({
     fetchNextPage,
   });
 
-  // Only once there are rows to come to rest on: the loading, empty and failed
-  // screens below are a line of text, and snapping a document that has nothing
-  // to snap to would leave the attribute describing a grid that is not there.
-  const snapping = !isPending && sprites.length > 0;
+  // Only at the last step: there a row is a whole screen, and coming to rest on
+  // one is what « une sprite par ligne » was asking for. At the three grid steps
+  // a row is a couple of centimetres, and snapping that pitch takes the scroll
+  // away from the reader for nothing — see `styles.css`.
+  //
+  // And only once there are rows to come to rest on: the loading, empty and
+  // failed screens below are a line of text, and snapping a document that has
+  // nothing to snap to would leave the attribute describing a grid that is not
+  // there.
+  const snapping = size === 'full' && !isPending && sprites.length > 0;
 
   // Before the paint rather than after: an effect that runs late shows one frame
-  // of unsnapped page. The attribute carries the step, since the one that stands
-  // a sprite on a row of its own snaps harder than the others — see `styles.css`.
+  // of unsnapped page.
   useLayoutEffect(() => {
     if (!snapping) return;
-    document.documentElement.setAttribute('data-snap', size);
+    document.documentElement.setAttribute('data-snap', '');
     return () => document.documentElement.removeAttribute('data-snap');
-  }, [size, snapping]);
+  }, [snapping]);
 
   const errorMessage = error ? apiErrorMessage(t, error) : undefined;
 

@@ -50,7 +50,7 @@ test.describe('the public feed', () => {
       .boundingBox();
     expect(drawing?.height ?? Infinity).toBeLessThan(viewport?.height ?? 0);
 
-    // …and the rows snap, harder at this step than at the others. Read off the
+    // …and the rows snap, which at this step alone they do. Read off the
     // document rather than off the list: snapping is a property of the scroller,
     // and the scroller being the document is the whole reason the grid has to
     // reach outside its own markup for it.
@@ -58,7 +58,7 @@ test.describe('the public feed', () => {
       page.evaluate(
         () => getComputedStyle(document.documentElement).scrollSnapType,
       );
-    await expect(page.locator('html')).toHaveAttribute('data-snap', 'full');
+    await expect(page.locator('html')).toHaveAttribute('data-snap', '');
     expect(await snapType()).toBe('y mandatory');
 
     // And back to the default, which the address writes by leaving it out — as
@@ -68,13 +68,26 @@ test.describe('the public feed', () => {
       .click();
 
     await expect(page).not.toHaveURL(/[?&]size=/);
-    // A grid of thumbnails only tidies the landing: a row of nine of them is a
-    // couple of centimetres tall, and `mandatory` at that pitch would take the
-    // scroll away from the reader every few pixels. The value reads as a bare
-    // axis because `proximity` is the initial strictness, which the browser
-    // leaves out of the computed value — « snapping, but not mandatory » is
-    // exactly what has to hold here.
-    expect(await snapType()).toBe('y');
+    // And a grid of thumbnails does not snap at all: a row of nine of them is a
+    // couple of centimetres tall, and coming to rest on one every few pixels
+    // takes the scroll away from the reader for a landing they never asked to
+    // have tidied.
+    await expect(page.locator('html')).not.toHaveAttribute('data-snap', '');
+    expect(await snapType()).toBe('none');
+  });
+
+  test('opens the snapping step without scrolling itself', async ({ page }) => {
+    await page.goto('/?size=full');
+    await expect(page.getByRole('article').first()).toBeVisible();
+
+    // `mandatory` means the document has to rest on a snap position, and it
+    // takes the nearest one the moment the grid asks for snapping — so a page
+    // whose first row comes to rest anywhere but the top of the document opens
+    // already scrolled, before the reader has touched anything. Waited out
+    // rather than polled: what is asserted is that nothing moves, and a poll
+    // would agree with that on its first read whatever happened next.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('filters by category through the URL', async ({ page }) => {

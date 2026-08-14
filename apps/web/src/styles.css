@@ -33,6 +33,21 @@ body {
   --app-header: 3.5rem;
   --app-toolbar: 5rem;
   --app-chrome: calc(var(--app-header) + var(--app-toolbar));
+
+  /*
+   * And the air the page keeps between that strip and its first row. A token for
+   * the same reason: the scroll padding below has to add it, or the first row's
+   * resting place sits a gutter down the page — which under `mandatory` is where
+   * the page loads, already scrolled, before anyone has touched it.
+   */
+  --app-gutter: 2rem;
+}
+
+/* Tailwind's `sm`, where the page gives itself more room. */
+@media (width >= 40rem) {
+  :root {
+    --app-gutter: 2.5rem;
+  }
 }
 
 /* Tailwind's `lg`, where the toolbar folds into a single row. */
@@ -43,28 +58,29 @@ body {
 }
 
 /*
- * The home's grid snaps, one row at a time.
+ * The home's grid snaps at its last size step, and only there.
  *
  * `scroll-snap-type` has to sit on the scroller, and the scroller is the
  * document itself — keeping it that way is what lets `useInfiniteScroll` watch
  * its sentinel against the viewport, and what leaves the browser's own scroll
  * restoration working. So the property cannot live in the component's markup:
- * `SpriteGrid` sets `data-snap` on <html> for as long as it is mounted, and the
- * rules are here.
+ * `SpriteGrid` sets `data-snap` on <html> for as long as one sprite stands per
+ * row, and the rules are here.
  *
- * `proximity` while the sprites are laid out as a grid: a row of nine thumbnails
- * is a couple of centimetres tall, and `mandatory` at that pitch takes the
- * scroll away from the reader every few pixels. It only tidies the landing.
+ * `mandatory`, because at that step snapping is the point rather than a nicety:
+ * one sprite per row, one row per screen. The three steps below it lay out rows
+ * a couple of centimetres tall, where snapping at all — even `proximity` — takes
+ * the scroll away from the reader every few pixels for a landing nobody asked to
+ * have tidied. So they leave it alone.
  *
- * The value of the attribute is the size step, so the one step that puts a
- * single sprite on a row can ask for more — there, snapping is the point rather
- * than a nicety: one sprite per row, one row per screen.
+ * The padding is everything a row has to clear to be seen whole: the pinned
+ * strip, and the gutter the page keeps under it. Both, rather than the strip
+ * alone — a row landing hard against the toolbar's border reads as cropped, and
+ * more to the point the first row's landing is then a gutter below the top of
+ * the document, which is where `mandatory` would drop a reader who has only just
+ * opened the page.
  */
 html[data-snap] {
-  scroll-snap-type: y proximity;
-  scroll-padding-top: var(--app-chrome);
-}
-
-html[data-snap='full'] {
   scroll-snap-type: y mandatory;
+  scroll-padding-top: calc(var(--app-chrome) + var(--app-gutter));
 }
