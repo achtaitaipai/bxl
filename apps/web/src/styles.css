@@ -99,3 +99,17 @@ html[data-snap] {
  * strip above it.
  */
 @custom-variant chrome-hidden (html[data-chrome-hidden] &);
+
+/*
+ * …except on the way into a new page, where it does not slide at all.
+ *
+ * A reader who follows a link from halfway down a feed left the chrome stepped
+ * aside, and the next screen has to open with it in place — not with it easing
+ * itself back down over the first 200ms, which reads as the page arriving
+ * unfinished. `useAutoHideChrome` puts this on <html> for exactly one reflow
+ * while it takes the attribute above off, so the bars are where they belong
+ * before anything is painted, and every later move still slides.
+ */
+html[data-chrome-still] [data-app-chrome] {
+  transition: none;
+}

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 /** Never hidden this close to the top: the header must not vanish with the
  *  page's first screen still showing. Roughly the chrome's own height. */
@@ -133,7 +133,22 @@ export function useAutoHideChrome(resetKey: string) {
 
   // A new screen starts with its chrome showing, whatever the last one left
   // behind. The run above corrects itself on the next sample.
-  useEffect(() => {
-    document.documentElement.removeAttribute('data-chrome-hidden');
+  //
+  // Showing, not on its way to showing: the bars carry a transition, so simply
+  // dropping the attribute would ease them back down over the page that has
+  // just opened. `data-chrome-still` takes the transition off, measuring the
+  // document makes the browser settle both changes then and there — the value
+  // is thrown away, the reflow it forces is the point — and putting it back
+  // leaves every later move sliding as before. Before the paint
+  // rather than after — an effect that runs late shows the frame this exists to
+  // prevent, the same reason `SpriteGrid` sets `data-snap` in a layout effect.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    if (!html.hasAttribute('data-chrome-hidden')) return;
+
+    html.setAttribute('data-chrome-still', '');
+    html.removeAttribute('data-chrome-hidden');
+    html.getBoundingClientRect();
+    html.removeAttribute('data-chrome-still');
   }, [resetKey]);
 }
