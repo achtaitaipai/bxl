@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { useRef } from 'react';
 
 import {
+  DicesIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
   MoveIcon,
@@ -53,6 +54,12 @@ export type PixelToolbarProps = {
    * empty sprite is its own rotation.
    */
   canTransform: boolean;
+  /**
+   * Draws a whole sprite over whatever is there. No `canRandom` beside it:
+   * unlike a rotation, this one has something to say on a blank artboard — it
+   * is the only control here that does.
+   */
+  onRandom: () => void;
   disabled?: boolean;
   toolsLabel: string;
   /** Named by tool rather than positionally: three is few enough to say so. */
@@ -62,6 +69,7 @@ export type PixelToolbarProps = {
   rotateLabel: string;
   mirrorHorizontalLabel: string;
   mirrorVerticalLabel: string;
+  randomLabel: string;
   className?: string;
   groupClassName?: string;
   actionClassName?: string;
@@ -80,6 +88,7 @@ export function PixelToolbar({
   onRotate,
   onMirror,
   canTransform,
+  onRandom,
   disabled,
   toolsLabel,
   toolLabels,
@@ -88,6 +97,7 @@ export function PixelToolbar({
   rotateLabel,
   mirrorHorizontalLabel,
   mirrorVerticalLabel,
+  randomLabel,
   className,
   groupClassName,
   actionClassName,
@@ -221,6 +231,27 @@ export function PixelToolbar({
           onClick={() => onMirror('vertical')}
         >
           <FlipVerticalIcon className="size-4.5" aria-hidden="true" />
+        </Button>
+      </div>
+
+      <div aria-hidden="true" className={dividerClassName} />
+
+      {/* Its own group rather than a fourth icon among the transforms: those
+       * three keep the drawing and only move it about, whereas this one throws
+       * it away. The divider is the whole warning — undo is one group to the
+       * left, and a confirmation for something a press of it takes back would
+       * be in the way far more often than it would help. */}
+      <div className={groupClassName}>
+        <Button
+          variant="ghost"
+          size="md"
+          aria-label={randomLabel}
+          title={randomLabel}
+          className={actionClassName}
+          disabled={disabled}
+          onClick={onRandom}
+        >
+          <DicesIcon className="size-4.5" aria-hidden="true" />
         </Button>
       </div>
     </div>

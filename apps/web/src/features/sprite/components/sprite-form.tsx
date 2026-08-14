@@ -198,6 +198,7 @@ export function SpriteForm({
               rotateLabel={t('sprite.form.rotate')}
               mirrorHorizontalLabel={t('sprite.form.mirrorHorizontal')}
               mirrorVerticalLabel={t('sprite.form.mirrorVertical')}
+              randomLabel={t('sprite.form.random')}
               cellLabel={({ row, column, color }) =>
                 t('sprite.form.cell', { row, column, color })
               }

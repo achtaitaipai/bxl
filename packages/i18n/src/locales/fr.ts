@@ -127,6 +127,10 @@ export const fr = {
   // « miroir horizontal » swaps left and right.
   'sprite.form.mirrorHorizontal': 'Miroir horizontal',
   'sprite.form.mirrorVertical': 'Miroir vertical',
+  // A verb rather than « Aléatoire »: the button draws over what is there, and
+  // an adjective names a setting one might turn on rather than a thing about to
+  // happen to the drawing.
+  'sprite.form.random': 'Dessiner au hasard',
   // One of the sixty-four cells of the artboard, as a screen reader reads it.
   'sprite.form.cell': 'Ligne {{row}}, colonne {{column}}, {{color}}',
   'sprite.form.category': 'Catégorie',

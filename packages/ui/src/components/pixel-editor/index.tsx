@@ -25,6 +25,7 @@ import {
 } from '#components/pixel-editor/palette';
 import { PixelCanvas } from '#components/pixel-editor/pixel-canvas';
 import { PixelPalette } from '#components/pixel-editor/pixel-palette';
+import { randomSprite } from '#components/pixel-editor/random-sprite';
 import type { PixelTool } from '#components/pixel-editor/pixel-toolbar';
 import { PixelToolbar } from '#components/pixel-editor/pixel-toolbar';
 import { useControllableValue } from '#components/pixel-editor/use-controllable-value';
@@ -85,9 +86,9 @@ export const pixelEditorVariants = tv({
     // the border and paints its hover over the rule underneath.
     action: 'h-full w-10 px-0',
     // A second bar, for the things that change the drawing rather than the way
-    // it is looked at. It wraps rather than scrolls: eight square controls want
-    // 320px, which the narrowest column this editor is used in does not always
-    // have. A second line still reads as a toolbar; a scrollbar under eight
+    // it is looked at. It wraps rather than scrolls: nine square controls want
+    // 360px, which the narrowest column this editor is used in does not always
+    // have. A second line still reads as a toolbar; a scrollbar under nine
     // icons reads as a bug, and hides half of them besides.
     toolbar:
       'flex min-h-10 shrink-0 flex-wrap items-center border-b border-border',
@@ -227,6 +228,7 @@ export type PixelEditorProps = Omit<
   /** Named after the motion: « horizontal » swaps left and right. */
   mirrorHorizontalLabel?: string;
   mirrorVerticalLabel?: string;
+  randomLabel?: string;
   /** Index-aligned with `PIXEL_PALETTE` — ten names, in palette order. */
   colorLabels?: readonly string[];
   /**
@@ -268,6 +270,7 @@ export function PixelEditor({
   rotateLabel = 'Rotate',
   mirrorHorizontalLabel = 'Mirror horizontally',
   mirrorVerticalLabel = 'Mirror vertically',
+  randomLabel = 'Random drawing',
   colorLabels = PIXEL_COLOR_NAMES,
   cellLabel = ({ row, column, color }) =>
     `Row ${row}, column ${column}, ${color}`,
@@ -539,6 +542,9 @@ export function PixelEditor({
           }
           // The same reading as the clear button above, from the same value.
           canTransform={sprite !== empty}
+          // A commit like any other, so the drawing it replaces is one Ctrl+Z
+          // away — which is what lets the button be pressed again and again.
+          onRandom={() => history.commit(() => randomSprite())}
           disabled={disabled}
           toolsLabel={toolsLabel}
           toolLabels={{ pen: penLabel, fill: fillLabel, move: moveLabel }}
@@ -547,6 +553,7 @@ export function PixelEditor({
           rotateLabel={rotateLabel}
           mirrorHorizontalLabel={mirrorHorizontalLabel}
           mirrorVerticalLabel={mirrorVerticalLabel}
+          randomLabel={randomLabel}
           className={slots.toolbar()}
           groupClassName={slots.toolGroup()}
           actionClassName={slots.toolAction()}
