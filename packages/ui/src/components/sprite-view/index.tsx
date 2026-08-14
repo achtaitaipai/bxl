@@ -17,11 +17,6 @@ export type SpriteViewProps = Omit<
   value: Sprite;
   /** The sprite's title. An empty one renders the drawing as decoration. */
   label: string;
-  /**
-   * Draws the checkerboard behind the transparent pixels. Off by default: on a
-   * card, the surface underneath should show through.
-   */
-  checkerboard?: boolean;
 };
 
 /**
@@ -46,7 +41,6 @@ export type SpriteViewProps = Omit<
 export const SpriteView = memo(function SpriteView({
   value,
   label,
-  checkerboard,
   className,
   ...props
 }: SpriteViewProps) {
@@ -80,11 +74,11 @@ export const SpriteView = memo(function SpriteView({
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
-      className={cn(
-        'block aspect-square w-full',
-        checkerboard && 'pixel-checkerboard',
-        className,
-      )}
+      // The transparency checkerboard is not a prop here: nothing in the app
+      // wants one behind a finished drawing, and `pixel-checkerboard` is a
+      // utility a caller that does — a story, the editor's artboard — puts on
+      // `className` itself.
+      className={cn('drop-shadow-sm block aspect-square w-full', className)}
       {...props}
     >
       {pixels}

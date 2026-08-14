@@ -84,15 +84,16 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
           down the middle it read as the drawing's equal, and the bands were
           stretched over a width they had nothing to fill it with. */}
       <div className="mt-6 grid gap-10 border-t border-foreground pt-8 md:grid-cols-[3fr_2fr] md:gap-16">
-        {/* The plate carries the frame and the margin, so the sprite's own box
-            stays the square its viewBox describes — as in the gallery.
+        {/* The plate carries the margin, so the sprite's own box stays the
+            square its viewBox describes — as in the gallery, drop shadow and no
+            frame included.
 
             No cap of its own: the track is the cap now, and the drawing takes
             whatever the legend beside it does not. A fixed `max-w` on top of an
             uneven split only left a hole between the two columns, at the one
             width where the page has room to make the drawing bigger. */}
-        <div className="w-full border border-foreground p-[6%]">
-          <SpriteView value={pixels} label={title} checkerboard />
+        <div className="w-full p-2">
+          <SpriteView value={pixels} label={title} />
         </div>
 
         <SpritePalette pixels={pixels} />

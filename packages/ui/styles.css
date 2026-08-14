@@ -14,10 +14,11 @@
 @source "./src";
 
 @theme {
-  /* A cool concrete rather than a white page: the ten palette colours of a
-   * sprite are saturated and light, and they read as drawings on a ground that
-   * is a shade below them. The surface is the plate a sprite is shown on. */
-  --color-background: #dde2e6;
+  /* Level with the palette's own white, deliberately — this is `PIXEL_PALETTE[1]`
+   * to the digit. A ground a shade below the drawings tinted every one of them;
+   * a sprite is read off its drop shadow instead, which holds for a white one as
+   * much as for a saturated one. The surface is the plate a sprite is shown on. */
+  --color-background: #f8f9fa;
   --color-surface: #fbfcfc;
   --color-foreground: #0b0d10;
 
@@ -26,20 +27,22 @@
 
   --color-primary: #0b0d10;
   --color-primary-foreground: #fbfcfc;
-  /* Darker than the poster red it started as, because it is the ground of the
-   * default button and the colour of the focus ring: white on it has to clear
-   * 4.5:1, and the ring 3:1 against the background. The bright #fa5252 cleared
-   * neither. */
-  --color-accent: #c92a2a;
+  /* Ink rather than the poster red it started as: this is the ground of the
+   * default button, and on a page whose whole subject is ten saturated colours
+   * a red one competed with the drawings above it. Black is the one field the
+   * palette never uses. White on it clears 4.5:1 several times over, which is
+   * the constraint the reds before it were picked against. Hex like every other
+   * token here, rather than the `black` keyword. */
+  --color-accent: #000000;
   --color-accent-foreground: #fbfcfc;
 
-  /* A second red, deliberately: the accent marks what is current, this one
-   * marks what went wrong, and the two never sit side by side. */
+  /* Its own colour rather than the accent's: the accent marks what is current,
+   * this one marks what went wrong, and the two never sit side by side. */
   --color-destructive: #b91c1c;
   --color-destructive-foreground: #ffffff;
 
   --color-border: #b7c0c7;
-  --color-ring: #c92a2a;
+  --color-ring: #1971c2;
 
   --font-sans: 'Helvetica Neue', Helvetica, Arial, ui-sans-serif, sans-serif;
   /* A poster face, used for the wordmark and for the one display line a screen

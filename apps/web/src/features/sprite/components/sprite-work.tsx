@@ -64,13 +64,13 @@ export function SpriteWork({ sprite, isSignedIn }: SpriteWorkProps) {
         </div>
       </div>
 
-      {/* The plate carries the frame and the margin around the drawing, so the
-          sprite's own box stays exactly the square its viewBox describes. Its
-          checkerboard is the editor's transparency material, and it earns its
-          keep twice here: a white sprite on a white plate is invisible without
-          it. */}
-      <div className="w-[min(62vw,30dvh)] justify-self-start border border-foreground p-[7%] md:w-[min(44vw,56dvh)] md:justify-self-end">
-        <SpriteView value={sprite.pixels} label={sprite.title} checkerboard />
+      {/* The plate carries the margin around the drawing, so the sprite's own
+          box stays exactly the square its viewBox describes. No frame and no
+          checkerboard behind it: a drawing given a whole screen is read off its
+          own drop shadow, and a border around it would make it an exhibit of
+          itself. */}
+      <div className="w-[min(62vw,30dvh)] justify-self-start p-2 md:w-[min(44vw,56dvh)] md:justify-self-end">
+        <SpriteView value={sprite.pixels} label={sprite.title} />
       </div>
     </article>
   );

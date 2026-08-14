@@ -18,7 +18,6 @@ const meta = {
   args: {
     value: TORII,
     label: 'Torii',
-    checkerboard: false,
   },
   argTypes: {
     value: { table: { disable: true } },
@@ -40,10 +39,15 @@ export const Default: Story = {};
 
 /**
  * Every pixel transparent, which is what the editor starts from — and invisible
- * without the checkerboard behind it.
+ * without something behind it. `pixel-checkerboard` is that something, put on
+ * from the outside: the component draws opaque pixels and nothing else.
  */
 export const Empty: Story = {
-  args: { value: createEmptySprite(), label: '', checkerboard: true },
+  args: {
+    value: createEmptySprite(),
+    label: '',
+    className: 'pixel-checkerboard',
+  },
 };
 
 /** No size prop: the parent sets a width and the square follows it. */
