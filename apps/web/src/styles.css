@@ -84,3 +84,18 @@ html[data-snap] {
   scroll-snap-type: y mandatory;
   scroll-padding-top: calc(var(--app-chrome) + var(--app-gutter));
 }
+
+/*
+ * The chrome slides out of the way while the page goes down, and comes back the
+ * moment it goes up. `useAutoHideChrome` — mounted once by the root route —
+ * writes the attribute on <html> for the same reason `SpriteGrid` writes
+ * `data-snap` there: the scroller is the document, and the bars that move sit in
+ * different trees. This variant is how each of them reads it.
+ *
+ * `scroll-padding-top` above deliberately stays at the full chrome height. It is
+ * the snap geometry, and changing it while the page rests on a snap point makes
+ * the browser re-snap on the spot — a jump every time the header hides. Left
+ * alone, a snapped row keeps its landing and the chrome slides back over the
+ * strip above it.
+ */
+@custom-variant chrome-hidden (html[data-chrome-hidden] &);

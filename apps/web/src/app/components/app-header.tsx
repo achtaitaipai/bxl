@@ -14,6 +14,7 @@ import {
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
+import { CHROME_BAR_CLASS } from '#/app/chrome';
 import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
 import { setFavicon } from '#/utils/favicon';
@@ -73,8 +74,14 @@ export function AppHeader() {
 
   return (
     // Pinned: the feed is unbounded, and a header that scrolls away with the
-    // first row of the grid takes the way out with it.
-    <header className="sticky top-0 z-30 h-[var(--app-header)] border-b border-foreground bg-background">
+    // first row of the grid takes the way out with it. It steps aside while the
+    // page goes down all the same — see `useAutoHideChrome` — without giving up
+    // the height it occupies; how, and why it is not this file's to decide, is
+    // in `CHROME_BAR_CLASS`.
+    <header
+      data-app-chrome
+      className={`sticky top-0 z-30 h-[var(--app-header)] border-b border-foreground bg-background ${CHROME_BAR_CLASS}`}
+    >
       {/* Full width rather than centred on a measure: the page under it is
           edge-to-edge, and the two bars have to start on the same line. */}
       <div className="grid h-full w-full grid-cols-12 px-4 sm:px-8">

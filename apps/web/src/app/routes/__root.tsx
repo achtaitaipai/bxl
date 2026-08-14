@@ -3,6 +3,7 @@ import {
   HeadContent,
   Outlet,
   createRootRouteWithContext,
+  useRouterState,
 } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 
@@ -10,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 
 import { AppHeader } from '#/app/components/app-header';
+import { useAutoHideChrome } from '#/hooks/use-auto-hide-chrome';
 
 export type RouterContext = {
   queryClient: QueryClient;
@@ -23,6 +25,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function RootComponent() {
+  // Here rather than in the header itself: what it hides is the whole top
+  // chrome, the home's toolbar included, and the root is the one place that
+  // sees every screen. The pathname brings it back on each new one.
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  useAutoHideChrome(pathname);
+
   // A column that always fills the viewport, so a page can claim the space left
   // under the header — the fallback screens center themselves in it.
   return (

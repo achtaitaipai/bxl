@@ -15,6 +15,7 @@ import {
 import type { SpriteCategory, SpriteSort } from '@repo/contract/sprite';
 import { z } from 'zod';
 
+import { CHROME_BAR_CLASS } from '#/app/chrome';
 import {
   spriteListQueryOptions,
   useSpriteListQuery,
@@ -110,7 +111,12 @@ function Home() {
         keeps a snapped row clear of this strip has to read the same number. See
         `src/styles.css`.
       */}
-      <div className="sticky top-[var(--app-header)] z-20 grid h-[var(--app-toolbar)] grid-cols-[1fr_auto] content-center items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 sm:px-8 lg:flex">
+      {/* It leaves with the header rather than after it, which is what makes the
+          two read as one bar — see `CHROME_BAR_CLASS`. */}
+      <div
+        data-app-chrome
+        className={`sticky top-[var(--app-header)] z-20 grid h-[var(--app-toolbar)] grid-cols-[1fr_auto] content-center items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 sm:px-8 lg:flex ${CHROME_BAR_CLASS}`}
+      >
         <SpriteSearch
           value={q ?? ''}
           onSearch={(next) => {
