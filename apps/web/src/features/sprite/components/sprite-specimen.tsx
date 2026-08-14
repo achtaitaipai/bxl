@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { SpriteDetail } from '@repo/api';
-import { normalizeSprite, SpriteView } from '@repo/ui';
+import { AvatarView, Button, normalizeSprite, SpriteView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
@@ -18,6 +19,25 @@ type SpriteSpecimenProps = {
   sprite: SpriteDetail;
   /** Drilled down to the like button — see the note on its own prop. */
   isSignedIn: boolean;
+  /**
+   * Whether the reader drew this. Decided by the route, which is the only tier
+   * allowed to read the session.
+   *
+   * All it adds is a way into the editor. It matters more than it sounds: the
+   * author's own list is a public gallery now, with no controls beside a tile,
+   * so without this line a published sprite could be read by everyone and
+   * edited by nobody.
+   */
+  isOwner: boolean;
+  /**
+   * What else the author may do with this drawing, rendered beside « Modifier ».
+   *
+   * A slot rather than a component, because what goes in it belongs to another
+   * feature: wearing a sprite as an avatar is a profile write, and one feature
+   * never imports another — see `apps/web/README.md`. The route owns both and
+   * hands the control down.
+   */
+  ownerActions?: ReactNode;
   /**
    * Where the way out leads: the page the reader followed the sprite from, or
    * the home when they arrived by the address itself. Decided by the route,
@@ -45,6 +65,8 @@ type SpriteSpecimenProps = {
 export function SpriteSpecimen({
   sprite,
   isSignedIn,
+  isOwner,
+  ownerActions,
   backTo,
 }: SpriteSpecimenProps) {
   const { t } = useTranslations();
@@ -92,12 +114,35 @@ export function SpriteSpecimen({
         )}
         <span>{t(CATEGORY_KEYS[category])}</span>
         <span aria-hidden>·</span>
-        <span>
-          {t('sprite.card.byline', {
-            author: author.name,
-            date: formatSpriteDate(createdAt),
-          })}
-        </span>
+        {/* The one place on the page that says who drew this, so it is also the
+            way to the rest of what they drew. Plain text for an author with no
+            profile row — see `spriteColumns` in `@repo/api`. */}
+        {author.handle ? (
+          <Link
+            to="/u/$handle"
+            params={{ handle: author.handle }}
+            search={{}}
+            className="inline-flex items-center gap-1.5 hover:text-foreground hover:underline"
+          >
+            <AvatarView
+              pixels={author.avatar.pixels}
+              seed={author.avatar.seed}
+              label=""
+              className="size-4"
+            />
+            {t('sprite.card.byline', {
+              author: author.name,
+              date: formatSpriteDate(createdAt),
+            })}
+          </Link>
+        ) : (
+          <span>
+            {t('sprite.card.byline', {
+              author: author.name,
+              date: formatSpriteDate(createdAt),
+            })}
+          </span>
+        )}
         {/* No licence here any more. The row still carries the one it was
             published under — nothing about that changed — but the byline is
             about who made the drawing and when, and « Domaine public (CC0 1.0) »
@@ -156,6 +201,28 @@ export function SpriteSpecimen({
         {/* What the reader takes away, at the other end of the row: the left of
             it is what the sprite has been given, this is what it gives back. */}
         <div className="ml-auto flex items-center gap-1">
+          {/* The author's way back to their own drawing. Only theirs — the
+              server scopes the edit form to the owner anyway, so this is the
+              affordance rather than the rule. Beside « télécharger » rather
+              than among the votes: it is something done *to* the sprite, not a
+              reading of it. */}
+          {isOwner && (
+            <>
+              {/* « En faire mon avatar », when the route supplies it. Here
+                  rather than on the profile because this is where the drawing
+                  is shown at full size — which is the moment somebody decides
+                  it is the one they want to be known by. */}
+              {ownerActions}
+              <Button variant="ghost" size="sm" asChild>
+                <Link
+                  to="/sprites/$spriteId/edit"
+                  params={{ spriteId: sprite.id }}
+                >
+                  {t('common.edit')}
+                </Link>
+              </Button>
+            </>
+          )}
           {/* The normalised pixels, like the link beside it: what is downloaded
               is what is on the page, not the row as it was stored. */}
           <DownloadSpriteMenu pixels={pixels} slug={sprite.slug} />

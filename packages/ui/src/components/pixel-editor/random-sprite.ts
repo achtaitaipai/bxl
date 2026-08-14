@@ -10,6 +10,12 @@
  * its own: everything else in the editor is a pure `Sprite -> Sprite`, and a
  * generator that reads `Math.random` does not belong among them.
  *
+ * It no longer reads it directly, though — the source of randomness is a
+ * parameter, defaulting to `Math.random`. That is what makes `spriteFromSeed`
+ * below possible, and with it the avatar every profile has before its owner
+ * picks one: the same integer has to draw the same face on every page, in every
+ * browser, for as long as the account exists.
+ *
  * The shape of it, in two passes:
  *
  *   1. half the grid is drawn a cell at a time and mirrored as it goes, each
@@ -38,12 +44,15 @@ const DRIFT = 0.1;
 /** Two empty sides is a corner, and a corner is where an outline goes. */
 const OUTLINE_THRESHOLD = 2;
 
-function randBool(probability: number): boolean {
-  return Math.random() < probability;
+/** Whatever `Math.random` is: a number in `[0, 1)`, drawn afresh each call. */
+export type Random = () => number;
+
+function randBool(random: Random, probability: number): boolean {
+  return random() < probability;
 }
 
-function randomColor(): string {
-  return encodePixel(Math.floor(Math.random() * PIXEL_PALETTE.length));
+function randomColor(random: Random): string {
+  return encodePixel(Math.floor(random() * PIXEL_PALETTE.length));
 }
 
 /*
@@ -96,17 +105,17 @@ const TEMPLATES = [
  * confetti, and one per sprite would be a monochrome. Drifting one cell in ten
  * is what gives the drawings their bands.
  */
-function makeGrid(): string[] {
-  const template = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)]!;
+function makeGrid(random: Random): string[] {
+  const template = TEMPLATES[Math.floor(random() * TEMPLATES.length)]!;
   const grid = new Array<string>(PIXEL_GRID_SIZE * PIXEL_GRID_SIZE).fill(
     TRANSPARENT_CHAR,
   );
-  let color = randomColor();
+  let color = randomColor(random);
 
   for (let y = 0; y < PIXEL_GRID_SIZE; y += 1) {
     for (let x = 0; x < CENTER; x += 1) {
-      if (randBool(template(x, y))) continue;
-      if (randBool(DRIFT)) color = randomColor();
+      if (randBool(random, template(x, y))) continue;
+      if (randBool(random, DRIFT)) color = randomColor(random);
 
       const row = y * PIXEL_GRID_SIZE;
 
@@ -164,10 +173,50 @@ function outline(grid: string[]): void {
  * `losange` at `x = 0`, `circle` at the centre, `triangle` below the top row —
  * and `randBool(0)` is false, so at least one cell is always drawn.
  */
-export function randomSprite(): Sprite {
-  const grid = makeGrid();
+export function randomSprite(random: Random = Math.random): Sprite {
+  const grid = makeGrid(random);
 
   outline(grid);
 
   return grid.join('');
+}
+
+/**
+ * mulberry32 — thirty-two bits of state, one multiply-xorshift per draw.
+ *
+ * Chosen for what it is not: `Math.random` cannot be seeded, and everything
+ * stronger is a dependency. This is nine lines, has a period of 2³², and passes
+ * enough of the usual tests to draw a face. It is not cryptographic and nothing
+ * here wants it to be.
+ *
+ * The `>>> 0` and `>>> 15` are what keep the arithmetic in unsigned 32 bits;
+ * `Math.imul` is the 32-bit multiply JavaScript's own `*` is not.
+ */
+function mulberry32(seed: number): Random {
+  let state = seed >>> 0;
+
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The same drawing, every time, for one integer.
+ *
+ * This is the avatar a profile has before its owner picks a sprite. The seed
+ * lives in the database — see `AVATAR_SEED_MAX` in `@repo/contract/profile` —
+ * and the drawing is computed here rather than stored, which is why an avatar
+ * costs four bytes on the wire instead of sixty-four.
+ *
+ * Pure, and cheap enough to call during a render: sixty-four cells, two passes.
+ * The callers memoise it anyway, since a feed draws the same author's face
+ * twenty times a page.
+ */
+export function spriteFromSeed(seed: number): Sprite {
+  return randomSprite(mulberry32(seed));
 }

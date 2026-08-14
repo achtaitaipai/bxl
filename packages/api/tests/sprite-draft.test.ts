@@ -48,7 +48,24 @@ describe('a draft and the public feed', () => {
     expect(ids(found)).not.toContain(draft.id);
   });
 
-  it('is handed to its author by sprite.mine, with its status', async () => {
+  it('is handed to its author by profile.drafts, with its status', async () => {
+    const author = await createUser();
+    const draft = await createSpriteRow({
+      authorId: author.id,
+      status: 'draft',
+    });
+    await createSpriteRow({ authorId: author.id });
+
+    const mine = await caller(sessionFor(author)).profile.drafts({ limit: 10 });
+
+    // Drafts and nothing else: this list feeds the private strip, and a
+    // published sprite there would be a second copy of a tile in the gallery
+    // right below it.
+    expect(ids(mine)).toEqual([draft.id]);
+    expect(mine.items[0]?.status).toBe('draft');
+  });
+
+  it('is kept out of the gallery, its own author included', async () => {
     const author = await createUser();
     const draft = await createSpriteRow({
       authorId: author.id,
@@ -56,12 +73,18 @@ describe('a draft and the public feed', () => {
     });
     const published = await createSpriteRow({ authorId: author.id });
 
-    const mine = await caller(sessionFor(author)).sprite.mine({ limit: 10 });
+    // The same answer to both, which is the rule: a profile's gallery shows its
+    // owner exactly what it shows a stranger, or they cannot tell what they
+    // have actually put out.
+    for (const session of [null, sessionFor(author)]) {
+      const seen = await caller(session).profile.sprites({
+        handle: author.handle,
+        limit: 10,
+      });
 
-    expect(ids(mine)).toEqual(expect.arrayContaining([draft.id, published.id]));
-    expect(mine.items.find((item) => item.id === draft.id)?.status).toBe(
-      'draft',
-    );
+      expect(ids(seen)).toEqual([published.id]);
+      expect(ids(seen)).not.toContain(draft.id);
+    }
   });
 });
 

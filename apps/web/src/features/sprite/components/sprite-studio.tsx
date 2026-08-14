@@ -1,5 +1,4 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
 import {
   Button,
@@ -64,6 +63,15 @@ type SpriteStudioProps = {
   error: string | null;
   /** Extra controls beside the two submits — « Supprimer » when editing. */
   actions?: ReactNode;
+  /**
+   * Leaving without saving.
+   *
+   * A callback rather than the `<Link to="/my-sprites">` this used to be: the
+   * way out is now the author's own profile, which is addressed by a handle
+   * this feature is not allowed to look up — the route is, and it owns the
+   * navigation for the same reason it owns every other one on this screen.
+   */
+  onCancel: () => void;
 };
 
 /**
@@ -94,6 +102,7 @@ export function SpriteStudio({
   pending,
   error,
   actions,
+  onCancel,
 }: SpriteStudioProps) {
   const { t } = useTranslations();
   // One line for every message the screen can show — see it, below the cartel.
@@ -320,9 +329,11 @@ export function SpriteStudio({
             control is as far from the primary button as the row is wide. */}
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {actions}
-            {/* Quiet: leaving is not what this screen is for. */}
-            <Button variant="ghost" asChild>
-              <Link to="/my-sprites">{t('common.cancel')}</Link>
+            {/* Quiet: leaving is not what this screen is for. `type="button"`
+                spelled out, because this sits inside the form and a button with
+                no type submits it — which is the opposite of cancelling. */}
+            <Button type="button" variant="ghost" onClick={onCancel}>
+              {t('common.cancel')}
             </Button>
             {secondarySubmit && (
               // `value` is what the handler above reads back off the submitter.

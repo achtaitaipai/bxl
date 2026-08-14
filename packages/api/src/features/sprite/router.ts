@@ -18,7 +18,6 @@ import {
   listSprites,
   listSpriteForks,
   listSpriteLikers,
-  listSpritesByAuthor,
   publishSprite,
   unlikeSprite,
   updateSprite,
@@ -32,14 +31,6 @@ export const spriteRouter = router({
     .query(({ ctx, input }) =>
       listSprites({ ...input, viewerId: ctx.session?.user.id, t: ctx.t }),
     ),
-
-  mine: protectedProcedure.input(listSpritesInput).query(({ ctx, input }) =>
-    listSpritesByAuthor({
-      ...input,
-      authorId: ctx.session.user.id,
-      t: ctx.t,
-    }),
-  ),
 
   // The address the feed advertises, and the only other public read: an author
   // hands out `/chateau-fort`, and whoever follows it has no session yet.

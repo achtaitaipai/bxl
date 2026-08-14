@@ -11,6 +11,7 @@ import type { z } from 'zod';
  */
 const RULE_KEYS = {
   spriteDrawn: 'sprite.form.pixelsRequired',
+  nameAddressable: 'common.nameAddressable',
 } as const satisfies Record<string, TranslationKey>;
 
 // The literal union rather than `TranslationKey`: `t()` reads a message's
@@ -64,6 +65,23 @@ export function zodErrorMap(t: TranslateFn): z.core.$ZodErrorMap {
 }
 
 /**
+ * A zod path, spelled the way TanStack Form names its fields.
+ *
+ * The two disagree on arrays: zod hands back `['links', 0]`, and a field inside
+ * an array is registered as `links[0]` — which is the name the errors below are
+ * dispatched by, matched exactly. Joining on dots throughout would file the
+ * issue under `links.0`, a field nothing is mounted at, and the form would fail
+ * to submit showing nothing at all.
+ */
+function fieldPath(path: readonly PropertyKey[]): string {
+  return path.reduce<string>((name, segment) => {
+    if (typeof segment === 'number') return `${name}[${segment}]`;
+
+    return name ? `${name}.${String(segment)}` : String(segment);
+  }, '');
+}
+
+/**
  * A TanStack Form validator backed by a `@repo/contract` schema — the same object
  * the tRPC procedure validates with, so the browser cannot disagree with the
  * server about what it will accept.
@@ -84,7 +102,7 @@ export function zodValidator(schema: z.ZodType, t: TranslateFn) {
     let form: string | undefined;
 
     for (const issue of result.error.issues) {
-      const path = issue.path.join('.');
+      const path = fieldPath(issue.path);
       // First issue wins: `.min()` fires before `.max()` on the same field, and
       // showing the second one would be confusing.
       if (!path) form ??= issue.message;

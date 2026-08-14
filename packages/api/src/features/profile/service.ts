@@ -1,0 +1,383 @@
+import { db } from '@repo/db';
+import {
+  sprite,
+  spriteLike,
+  user,
+  userLink,
+  userProfile,
+} from '@repo/db/schema';
+import type { TranslateFn } from '@repo/i18n';
+import { TRPCError } from '@trpc/server';
+import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { SPRITE_PUBLISHED } from '@repo/contract/sprite';
+import { handleFromName } from '@repo/contract/profile';
+import type { UpdateProfileInput } from '@repo/contract/profile';
+
+import { toProfileAvatar } from '#features/profile/avatar';
+
+/**
+ * The page behind `/u/<handle>`, and the form that writes it.
+ *
+ * The lists under it are not here: a profile's sprites and its likes are the
+ * feed narrowed by an author or by a liker, and they are read through
+ * `features/sprite/service.ts` so they paginate, sort and shape a row exactly
+ * like the gallery does. This file owns the person; that one owns the drawings.
+ */
+
+/** The avatar sprite, under a second name — the row is joined beside its owner. */
+const avatarSprite = alias(sprite, 'avatar_sprite');
+
+const profileColumns = {
+  id: user.id,
+  name: user.name,
+  handle: userProfile.handle,
+  bio: userProfile.bio,
+  avatarSpriteId: userProfile.avatarSpriteId,
+  avatarSeed: userProfile.avatarSeed,
+  avatarPixels: avatarSprite.pixels,
+};
+
+type ProfileRow = {
+  id: string;
+  name: string;
+  handle: string;
+  bio: string;
+  avatarSpriteId: string | null;
+  avatarSeed: number;
+  avatarPixels: string | null;
+};
+
+/**
+ * How many sprites this author has out in the world, and how many drawings they
+ * have liked.
+ *
+ * Two correlated subqueries rather than two joins: a join would multiply the
+ * profile row by each count's rows and need a `group by` over every column
+ * above, which is a lot of SQL to say « two numbers ». Neither is denormalised
+ * the way `sprite.like_count` is, and for the reason that one gives — nothing
+ * *orders* by these, they are read one profile at a time, and both walk an index
+ * (`sprite_author_id_idx`, `sprite_like_user_id_idx`).
+ *
+ * Published only, on both. The count under a public page has to mean what the
+ * tab under it shows.
+ */
+function publishedSpriteCount() {
+  return sql<number>`(${db
+    .select({ total: count() })
+    .from(sprite)
+    .where(
+      and(eq(sprite.authorId, user.id), eq(sprite.status, SPRITE_PUBLISHED)),
+    )})`.mapWith(Number);
+}
+
+function likedSpriteCount() {
+  return sql<number>`(${db
+    .select({ total: count() })
+    .from(spriteLike)
+    // The join is what makes the count published-only, the way `listLikedSprites`
+    // is: a like survives its sprite being taken back out of the feed, and a
+    // number over a tab that will not show the row it counts is a number nobody
+    // can check.
+    .innerJoin(sprite, eq(spriteLike.spriteId, sprite.id))
+    .where(
+      and(eq(spriteLike.userId, user.id), eq(sprite.status, SPRITE_PUBLISHED)),
+    )})`.mapWith(Number);
+}
+
+async function linksFor(userId: string): Promise<string[]> {
+  const rows = await db
+    .select({ url: userLink.url })
+    .from(userLink)
+    .where(eq(userLink.userId, userId))
+    // The order is data — see the table's own comment. Ascending, which is the
+    // order they were dropped into the form.
+    .orderBy(asc(userLink.position));
+
+  return rows.map((row) => row.url);
+}
+
+function toProfile(row: ProfileRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    avatar: toProfileAvatar(row),
+    /**
+     * Which sprite the avatar *is*, when it is one. Null for the drawing the
+     * seed makes.
+     *
+     * It travels beside the pixels because one screen needs the identity rather
+     * than the image: a sprite's own page asks « am I the avatar », and answers
+     * with « en faire mon avatar » or with the way to take it off.
+     */
+    avatarSpriteId: row.avatarSpriteId,
+  };
+}
+
+/** Who drew this, as small as a byline needs them. */
+export type ProfileSummary = ReturnType<typeof toProfile>;
+
+export type ProfileDetail = ProfileSummary & {
+  bio: string;
+  links: string[];
+  spriteCount: number;
+  likeCount: number;
+  /**
+   * How many drawings this reader has set aside, or null when the page is not
+   * their own. Null rather than zero on purpose: the strip it feeds is private,
+   * and « no drafts » and « none of your business » must not be one answer.
+   */
+  draftCount: number | null;
+  /** Whether the reader is looking at themselves — what puts « Modifier » on the page. */
+  isMe: boolean;
+};
+
+/**
+ * One profile by the address it is reached at.
+ *
+ * Public, like the gallery it hangs off: a handle is what someone puts in a bio
+ * elsewhere, and the page behind it has to open for a reader who has never
+ * signed in.
+ */
+export async function getProfileByHandle({
+  handle,
+  viewerId,
+  t,
+}: {
+  handle: string;
+  viewerId?: string;
+  t: TranslateFn;
+}): Promise<ProfileDetail> {
+  const [row] = await db
+    .select({
+      ...profileColumns,
+      spriteCount: publishedSpriteCount(),
+      likeCount: likedSpriteCount(),
+    })
+    .from(userProfile)
+    .innerJoin(user, eq(userProfile.userId, user.id))
+    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .where(eq(userProfile.handle, handle))
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: t('error.profile.notFound'),
+    });
+  }
+
+  const isMe = row.id === viewerId;
+
+  return {
+    ...toProfile(row),
+    bio: row.bio,
+    links: await linksFor(row.id),
+    spriteCount: row.spriteCount,
+    likeCount: row.likeCount,
+    draftCount: isMe ? await draftCountFor(row.id) : null,
+    isMe,
+  };
+}
+
+async function draftCountFor(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(sprite)
+    .where(
+      and(eq(sprite.authorId, userId), ne(sprite.status, SPRITE_PUBLISHED)),
+    );
+
+  return row?.total ?? 0;
+}
+
+/**
+ * The reader's own profile, or null when they are signed out.
+ *
+ * It exists for one thing: the header needs a `/u/<handle>` to point « mon
+ * profil » at, and the handle is not in the session — see the note on
+ * `user_profile` in `@repo/db` for why it deliberately is not.
+ */
+export async function getMyProfile({
+  userId,
+}: {
+  userId: string;
+}): Promise<ProfileSummary | null> {
+  const [row] = await db
+    .select(profileColumns)
+    .from(userProfile)
+    .innerJoin(user, eq(userProfile.userId, user.id))
+    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .where(eq(userProfile.userId, userId))
+    .limit(1);
+
+  // Null rather than a 404: an account with no profile row is a bug on our side,
+  // and the header answering it by hiding one menu entry is better than a page
+  // that will not render. See `spriteColumns` in the sprite service for how the
+  // hole opens.
+  return row ? toProfile(row) : null;
+}
+
+/**
+ * The whole form, written at once.
+ *
+ * In one transaction because it spans three tables — `user` for the display
+ * name, `user_profile` for everything else, and `user_link` rewritten whole —
+ * and half of that is a profile nobody asked for.
+ *
+ * The name goes back into Better Auth's own table. Writing it here rather than
+ * through `auth.api.updateUser` keeps the whole form atomic, and the column is a
+ * plain string with no auth semantics behind it. One consequence is worth
+ * knowing: the session cookie is cached for five minutes, so the name in
+ * `session.user` lags the name on the page for that long. Every user-visible
+ * read of a name comes from a join rather than from the session, which is what
+ * keeps the lag invisible.
+ *
+ * The handle is re-derived from the name on every save rather than sent by the
+ * client — there is one field, and this is the write that keeps the address
+ * under it. Which means a rename moves the address, and every link already
+ * handed out to the old one stops working. That is the trade the single field
+ * was chosen for; see the note at the top of `@repo/contract/profile`.
+ */
+export async function updateProfile({
+  userId,
+  input,
+  t,
+}: {
+  userId: string;
+  input: UpdateProfileInput;
+  t: TranslateFn;
+}): Promise<void> {
+  const handle = handleFromName(input.name);
+
+  // `profileNameInput` has already refused a name that folds to nothing, on both
+  // sides of the wire. This is the type narrowing that follows from it, and a
+  // second line of defence for a caller that somehow skipped the schema.
+  if (!handle) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: t('error.profile.nameUnaddressable'),
+    });
+  }
+
+  await db.transaction(async (tx) => {
+    const [conflict] = await tx
+      .select({ userId: userProfile.userId })
+      .from(userProfile)
+      .where(
+        and(eq(userProfile.handle, handle), ne(userProfile.userId, userId)),
+      )
+      .limit(1);
+
+    // A SELECT rather than a branch on `user_profile_handle_unique`, for the
+    // reason `claimSlug` gives in the sprite service: catching the violation
+    // would mean matching the driver's `UNIQUE constraint failed` string, and
+    // the reader would be told about an index. The index stays as the backstop
+    // for two writers racing, where it fails as an INTERNAL_SERVER_ERROR.
+    //
+    // The collision is on the folded name, so this fires on « Alice Rirette »
+    // when somebody already answers to « alice rirette ». Which is the rule:
+    // one address, one account.
+    if (conflict) {
+      throw new TRPCError({
+        code: 'CONFLICT',
+        message: t('error.profile.nameTaken'),
+      });
+    }
+
+    await tx.update(user).set({ name: input.name }).where(eq(user.id, userId));
+
+    // No avatar among these: it is written by `setProfileAvatar` below, from
+    // the page of the drawing being worn.
+    await tx
+      .update(userProfile)
+      .set({ handle, bio: input.bio })
+      .where(eq(userProfile.userId, userId));
+
+    // Rewritten whole rather than diffed: `position` is half the primary key, so
+    // a reorder is a rewrite anyway, and the form always submits the list it
+    // holds. See the table's comment in `@repo/db`.
+    await tx.delete(userLink).where(eq(userLink.userId, userId));
+
+    if (input.links.length > 0) {
+      await tx
+        .insert(userLink)
+        .values(
+          input.links.map((url, position) => ({ userId, url, position })),
+        );
+    }
+  });
+}
+
+/**
+ * Wearing one of one's own drawings, or taking it off.
+ *
+ * Called from the sprite's own page rather than from a picker on the profile —
+ * see `setAvatarInput` in `@repo/contract/profile` for why. One consequence
+ * shapes this function: the caller names a sprite it is looking at, so this is
+ * also the only place that has to ask whether the sprite is theirs.
+ *
+ * Drafts are allowed. An avatar is worn, not published: it shows the drawing at
+ * the size of a thumbnail and hands nobody the address behind it, so a drawing
+ * still being worked on is a face like any other.
+ *
+ * No transaction: one row, one column. `null` puts the account back on the
+ * drawing its seed makes, which it has had all along.
+ */
+export async function setProfileAvatar({
+  userId,
+  spriteId,
+  t,
+}: {
+  userId: string;
+  spriteId: string | null;
+  t: TranslateFn;
+}): Promise<void> {
+  if (spriteId) {
+    const [owned] = await db
+      .select({ id: sprite.id })
+      .from(sprite)
+      .where(and(eq(sprite.id, spriteId), eq(sprite.authorId, userId)))
+      .limit(1);
+
+    // One's own drawings only. Same `NOT_FOUND` as an id naming nothing, for
+    // the reason `getSpriteBySlug` spells out: answering « it exists but is not
+    // yours » is answering that it exists.
+    if (!owned) {
+      throw new TRPCError({
+        code: 'NOT_FOUND',
+        message: t('error.sprite.notFound'),
+      });
+    }
+  }
+
+  await db
+    .update(userProfile)
+    .set({ avatarSpriteId: spriteId })
+    .where(eq(userProfile.userId, userId));
+}
+
+/** The account behind a handle, for the lists a profile page hangs off. */
+export async function getProfileUserId({
+  handle,
+  t,
+}: {
+  handle: string;
+  t: TranslateFn;
+}): Promise<string> {
+  const [row] = await db
+    .select({ userId: userProfile.userId })
+    .from(userProfile)
+    .where(eq(userProfile.handle, handle))
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: t('error.profile.notFound'),
+    });
+  }
+
+  return row.userId;
+}

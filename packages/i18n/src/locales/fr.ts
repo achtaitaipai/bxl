@@ -17,12 +17,12 @@ export const fr = {
   'app.documentTitle': '{{page}} · {{app}}',
 
   // Header
-  'header.mySprites': 'Mes sprites',
   'header.newSprite': 'Dessiner un sprite',
   'header.signIn': 'Se connecter',
   'header.signUp': 'Créer un compte',
   'header.signOut': 'Se déconnecter',
   'header.markColor': 'Changer la couleur du carré',
+  'header.myProfile': 'Mon profil',
 
   // Shared wording, reused across screens
   'common.loading': 'Chargement…',
@@ -44,6 +44,8 @@ export const fr = {
   'common.close': 'Fermer',
   'common.showMore': 'Voir plus',
   'common.back': 'Retour',
+  'common.nameAddressable':
+    'Ce nom doit contenir au moins trois lettres ou chiffres.',
 
   // Sign in
   'auth.signIn.title': 'Se connecter',
@@ -202,6 +204,8 @@ export const fr = {
   'sprite.fork.count': 'Repris {{count}} fois',
   'sprite.fork.see': 'Voir ce qui en a été tiré',
   'sprite.fork.empty': "Personne n'est encore reparti de ce dessin.",
+  'sprite.avatar.set': 'En faire mon avatar',
+  'sprite.avatar.unset': "Ce n'est plus mon avatar",
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
@@ -241,9 +245,10 @@ export const fr = {
   'home.size.large': 'Grandes vignettes',
   'home.size.full': 'Un sprite par ligne',
 
-  // My sprites
-  'mySprites.title': 'Mes sprites',
-  'mySprites.subtitle': 'Vous seul pouvez les modifier ou les supprimer.',
+  // The drafts strip on one's own profile — what « mes sprites » left behind
+  // when that page became a public gallery. The heading and the sentence under
+  // it are `profile.drafts*`; these are the controls on a row, and the one
+  // line that stands in for the strip when it is empty.
   'mySprites.empty': "Vous n'avez encore rien dessiné. À vous de jouer.",
   'mySprites.deleteError': 'Suppression impossible : {{message}}',
   'mySprites.publish': 'Publier',
@@ -327,4 +332,29 @@ export const fr = {
   'error.rateLimited':
     'Trop de requêtes. Patientez un instant avant de réessayer.',
   'error.payloadTooLarge': 'Cette requête est trop volumineuse.',
+  'error.profile.notFound': 'Ce profil est introuvable.',
+  'error.profile.nameTaken': 'Ce nom est déjà pris.',
+  'error.profile.nameUnaddressable':
+    "Ce nom ne peut pas servir d'adresse. Ajoutez des lettres ou des chiffres.",
+  'profile.title': 'Profil de {{name}}',
+  'profile.tabSprites': 'Sprites',
+  'profile.tabLikes': "J'aime",
+  'profile.spritesEmpty': "Aucun sprite publié pour l'instant.",
+  'profile.likesEmpty': "Aucun sprite aimé pour l'instant.",
+  'profile.draftsTitle': 'Vos brouillons',
+  'profile.draftsSubtitle':
+    "Vous seul les voyez. Publiez-les pour qu'ils rejoignent la galerie.",
+  'profile.countSprites': '{{count}} sprites',
+  'profile.countLikes': "{{count}} j'aime",
+  'profile.edit': 'Modifier le profil',
+  'profile.editTitle': 'Modifier le profil',
+  'profile.editSubmit': 'Enregistrer',
+  'profile.editFailed': "Le profil n'a pas pu être enregistré.",
+  'profile.fieldBio': 'Description',
+  'profile.fieldBioPlaceholder': 'Quelques mots sur vous.',
+  'profile.fieldLinks': 'Liens',
+  'profile.fieldLinkPlaceholder': 'https://exemple.fr',
+  'profile.linkAdd': 'Ajouter un lien',
+  'profile.linkRemove': 'Retirer ce lien',
+  'profile.fieldNameHint': 'Votre adresse publique : /u/{{handle}}',
 } as const;

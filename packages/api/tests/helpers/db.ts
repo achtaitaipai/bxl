@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { sprite, user } from '@repo/db/schema';
+import { sprite, user, userProfile } from '@repo/db/schema';
 import { SPRITE_LICENSE, SPRITE_PUBLISHED } from '@repo/contract/sprite';
 import { sql } from 'drizzle-orm';
 
@@ -46,18 +46,28 @@ let sequence = 0;
  * row and counts against the rate limiter, none of which any tRPC procedure
  * reads. The id is the only field the API ever looks at — the rest is here so
  * the row is a legal one.
+ *
+ * The profile beside it is written here for the same reason. In the running app
+ * it is minted by a Better Auth database hook, which this bypasses — and an
+ * account without one is a state the joins tolerate but no reader should ever
+ * reach, so a suite full of them would be testing the fallback rather than the
+ * feature. The handle is the sequence, which is unique by construction.
  */
 export async function createUser(
   overrides: Partial<typeof user.$inferInsert> = {},
 ) {
   sequence += 1;
-  const id = `test-user-${sequence}`;
+  // Captured before the first await: the counter is shared with the sprite
+  // fixtures below, and two `createUser` calls started together would otherwise
+  // both read whatever it had reached by the time their insert resolved.
+  const n = sequence;
+  const id = `test-user-${n}`;
 
   const [row] = await db
     .insert(user)
     .values({
       id,
-      name: `Test ${sequence}`,
+      name: `Test ${n}`,
       email: `${id}@example.test`,
       emailVerified: true,
       ...overrides,
@@ -68,8 +78,24 @@ export async function createUser(
     throw new Error('The user insert returned no row.');
   }
 
-  return row;
+  const handle = `test-${n}`;
+
+  await db.insert(userProfile).values({
+    userId: row.id,
+    handle,
+    // Fixed rather than drawn: a test that asserts on an avatar should not have
+    // to know what `Math.random` did.
+    avatarSeed: TEST_AVATAR_SEED,
+  });
+
+  // The profile's two public fields travel with the row, so a test can assert on
+  // a byline without looking the profile up again. Everything that takes this
+  // value wants `user.$inferSelect`, which a wider object still satisfies.
+  return { ...row, handle, avatarSeed: TEST_AVATAR_SEED };
 }
+
+/** What every fixture's generated avatar is drawn from. See `createUser`. */
+export const TEST_AVATAR_SEED = 1;
 
 /**
  * A legal drawing: a diagonal, so it is neither empty nor all one colour.

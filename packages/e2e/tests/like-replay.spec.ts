@@ -71,7 +71,7 @@ test('the like survives switching from sign-in to sign-up', async ({
   await page.getByLabel(t('auth.field.password')).fill('e2e-password');
   await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
 
-  // With a redirect in hand the sign-up bypasses its /my-sprites default and
+  // With a redirect in hand the sign-up bypasses its own-profile default and
   // honours the interrupted action instead.
   await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(markerConsumed(address));

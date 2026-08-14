@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { SPRITE_PAGE_SIZE } from '@repo/contract/sprite';
 
-import { getNextPageParam } from '#/features/sprite/api/get-sprites';
+import { getNextPageParam } from '#/utils/pagination';
 import { trpc } from '#/lib/trpc';
 
 /** Who liked one sprite, most recent first — the list behind the count. */

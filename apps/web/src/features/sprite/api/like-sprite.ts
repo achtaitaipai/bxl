@@ -29,7 +29,14 @@ export function useToggleSpriteLike() {
   // Both can be showing the same sprite, so both are touched.
   const feeds = () => [
     trpc.sprite.list.infiniteQueryFilter(),
-    trpc.sprite.mine.infiniteQueryFilter(),
+    // A profile's two tabs are the same rows under another filter, and they
+    // carry the same button. The « j'aime » tab is the odd one: unliking from it
+    // rewrites a card that no longer belongs to the list it is in. Left where it
+    // is on purpose — the row leaves on the next natural refetch, and a card
+    // vanishing from under the click that produced it is the jump this whole
+    // hook exists to avoid.
+    trpc.profile.sprites.infiniteQueryFilter(),
+    trpc.profile.likes.infiniteQueryFilter(),
   ];
 
   // And the public page, which holds one sprite rather than pages of them. It

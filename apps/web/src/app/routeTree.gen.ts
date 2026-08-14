@@ -15,7 +15,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as ConditionsRouteImport } from './routes/conditions'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as AuthenticatedMySpritesRouteImport } from './routes/_authenticated/my-sprites'
+import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as AuthenticatedSpritesNewRouteImport } from './routes/_authenticated/sprites.new'
 import { Route as AuthenticatedSpritesSpriteIdEditRouteImport } from './routes/_authenticated/sprites.$spriteId.edit'
 
@@ -48,10 +48,10 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedMySpritesRoute = AuthenticatedMySpritesRouteImport.update({
-  id: '/my-sprites',
-  path: '/my-sprites',
-  getParentRoute: () => AuthenticatedRoute,
+const UHandleRoute = UHandleRouteImport.update({
+  id: '/u/$handle',
+  path: '/u/$handle',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedSpritesNewRoute = AuthenticatedSpritesNewRouteImport.update({
   id: '/sprites/new',
@@ -71,7 +71,7 @@ export interface FileRoutesByFullPath {
   '/conditions': typeof ConditionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
@@ -81,7 +81,7 @@ export interface FileRoutesByTo {
   '/conditions': typeof ConditionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
@@ -93,7 +93,7 @@ export interface FileRoutesById {
   '/conditions': typeof ConditionsRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/_authenticated/my-sprites': typeof AuthenticatedMySpritesRoute
+  '/u/$handle': typeof UHandleRoute
   '/_authenticated/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/_authenticated/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
@@ -105,7 +105,7 @@ export interface FileRouteTypes {
     | '/conditions'
     | '/sign-in'
     | '/sign-up'
-    | '/my-sprites'
+    | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
   fileRoutesByTo: FileRoutesByTo
@@ -115,7 +115,7 @@ export interface FileRouteTypes {
     | '/conditions'
     | '/sign-in'
     | '/sign-up'
-    | '/my-sprites'
+    | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
   id:
@@ -126,7 +126,7 @@ export interface FileRouteTypes {
     | '/conditions'
     | '/sign-in'
     | '/sign-up'
-    | '/_authenticated/my-sprites'
+    | '/u/$handle'
     | '/_authenticated/sprites/new'
     | '/_authenticated/sprites/$spriteId/edit'
   fileRoutesById: FileRoutesById
@@ -138,6 +138,7 @@ export interface RootRouteChildren {
   ConditionsRoute: typeof ConditionsRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  UHandleRoute: typeof UHandleRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -184,12 +185,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/my-sprites': {
-      id: '/_authenticated/my-sprites'
-      path: '/my-sprites'
-      fullPath: '/my-sprites'
-      preLoaderRoute: typeof AuthenticatedMySpritesRouteImport
-      parentRoute: typeof AuthenticatedRoute
+    '/u/$handle': {
+      id: '/u/$handle'
+      path: '/u/$handle'
+      fullPath: '/u/$handle'
+      preLoaderRoute: typeof UHandleRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/sprites/new': {
       id: '/_authenticated/sprites/new'
@@ -209,13 +210,11 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
-  AuthenticatedMySpritesRoute: typeof AuthenticatedMySpritesRoute
   AuthenticatedSpritesNewRoute: typeof AuthenticatedSpritesNewRoute
   AuthenticatedSpritesSpriteIdEditRoute: typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
-  AuthenticatedMySpritesRoute: AuthenticatedMySpritesRoute,
   AuthenticatedSpritesNewRoute: AuthenticatedSpritesNewRoute,
   AuthenticatedSpritesSpriteIdEditRoute: AuthenticatedSpritesSpriteIdEditRoute,
 }
@@ -231,6 +230,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConditionsRoute: ConditionsRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  UHandleRoute: UHandleRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

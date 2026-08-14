@@ -13,8 +13,18 @@ const SPRITE = {
 // Valid input throughout: `protectedProcedure` is applied before `.input()`, so
 // UNAUTHORIZED would win over BAD_REQUEST anyway — and a test should not depend
 // on that ordering to pass.
+// The same, for the one profile write there is: valid input, so the guard is
+// what answers rather than the schema.
+const PROFILE = {
+  name: 'Ada',
+  bio: '',
+  links: [] as string[],
+};
+
 const PROTECTED = [
-  ['sprite.mine', () => caller().sprite.mine({ limit: 10 })],
+  ['profile.drafts', () => caller().profile.drafts({ limit: 10 })],
+  ['profile.update', () => caller().profile.update(PROFILE)],
+  ['profile.setAvatar', () => caller().profile.setAvatar({ spriteId: null })],
   ['sprite.byId', () => caller().sprite.byId({ id: SOME_UUID })],
   ['sprite.create', () => caller().sprite.create(SPRITE)],
   ['sprite.update', () => caller().sprite.update({ id: SOME_UUID, ...SPRITE })],

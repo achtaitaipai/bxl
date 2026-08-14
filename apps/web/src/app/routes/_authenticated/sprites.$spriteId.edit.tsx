@@ -1,9 +1,10 @@
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
+import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { useDeleteSprite } from '#/features/sprite/api/delete-sprite';
 import {
   spriteQueryOptions,
@@ -30,7 +31,6 @@ export const Route = createFileRoute('/_authenticated/sprites/$spriteId/edit')({
 
 function EditSprite() {
   const { spriteId } = Route.useParams();
-  const router = useRouter();
   const { t } = useTranslations();
   const sprite = useSpriteQuery(spriteId);
   // This screen, for the fiche the author can open from it to come back to —
@@ -38,14 +38,15 @@ function EditSprite() {
   // the router escaped it on the way in.
   const from = useBackTo();
 
-  const backToMySprites = () => router.navigate({ to: '/my-sprites' });
+  // Where every gesture on this screen ends — see `useGoToMyProfile`.
+  const backToMyProfile = useGoToMyProfile();
   const invalidateSprites = useInvalidateSprites();
   // Neither an `onSuccess` nor an invalidation on the update: the two buttons
   // below end differently — one leaves, the other publishes first — so both the
   // navigation and the refresh belong to the gesture rather than to the save.
   const update = useUpdateSprite({ invalidate: false });
   const publish = usePublishSprite();
-  const remove = useDeleteSprite({ onSuccess: backToMySprites });
+  const remove = useDeleteSprite({ onSuccess: backToMyProfile });
 
   /**
    * Saves, then — for the second button — publishes what was just saved.
@@ -67,7 +68,7 @@ function EditSprite() {
         await update.mutateAsync({ id: spriteId, ...values });
         if (thenPublish) await publish.mutateAsync({ id: spriteId });
         else await invalidateSprites();
-        await backToMySprites();
+        await backToMyProfile();
       } catch {
         // Reported through the mutations' own `error`, just below.
       }
@@ -92,8 +93,8 @@ function EditSprite() {
           missing ? t('editSprite.notFound') : apiErrorMessage(t, sprite.error)
         }
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/my-sprites">{t('editSprite.back')}</Link>
+          <Button variant="outline" onClick={() => void backToMyProfile()}>
+            {t('editSprite.back')}
           </Button>
         }
       />
@@ -119,6 +120,7 @@ function EditSprite() {
     // pick up the new sprite.
     <SpriteStudio
       key={sprite.data.id}
+      onCancel={() => void backToMyProfile()}
       heading={t('editSprite.title')}
       defaultValues={sprite.data}
       meta={

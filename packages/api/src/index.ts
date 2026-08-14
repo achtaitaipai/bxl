@@ -6,3 +6,5 @@ export { createTRPCContext, type Context } from '#lib/trpc';
 // the `pg` driver — into the browser bundle. Everything the browser needs as a
 // *value* — categories, limits, the input schemas — is in @repo/contract.
 export type { SpriteDetail, SpriteListItem } from '#features/sprite/service';
+export type { ProfileDetail, ProfileSummary } from '#features/profile/service';
+export type { ProfileAvatar } from '#features/profile/avatar';

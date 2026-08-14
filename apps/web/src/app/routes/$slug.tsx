@@ -18,6 +18,7 @@ import {
 } from '#/features/sprite/api/get-sprite-by-slug';
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
+import { SetAvatarButton } from '#/features/profile/components/set-avatar-button';
 import { MessageScreen } from '#/app/components/message-screen';
 import { BACK_TO_HOME } from '#/hooks/use-back-to';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
@@ -28,7 +29,7 @@ import { pageTitle } from '#/utils/document-title';
  *
  * The last route of the tree: a single dynamic segment at the root matches any
  * one-segment URL, and TanStack ranks static segments above it, so `/sign-in`
- * and `/my-sprites` are still themselves. Everything else that used to be a
+ * and `/u/charles` are still themselves. Everything else that used to be a
  * 404 now arrives here — which is why an unclaimed address has to become one
  * again, in the loader.
  */
@@ -155,6 +156,17 @@ function SpritePage() {
         <SpriteSpecimen
           sprite={sprite.data}
           isSignedIn={Boolean(session)}
+          // Computed here rather than in the component, for the reason the line
+          // above gives: the shell reads the session, `features/sprite` does
+          // not. It is what puts « Modifier » on the page — and since « mes
+          // sprites » was replaced by a public gallery, this fiche is the only
+          // way an author reaches the editor for a sprite already published.
+          isOwner={session?.user.id === sprite.data.author.id}
+          // The one control on this page that writes to a profile rather than
+          // to the sprite. Handed down as a slot for the reason its own prop
+          // gives: `features/sprite` may not read `features/profile`, and the
+          // route may read both.
+          ownerActions={<SetAvatarButton spriteId={sprite.data.id} />}
           backTo={from ?? BACK_TO_HOME}
         />
       ) : (

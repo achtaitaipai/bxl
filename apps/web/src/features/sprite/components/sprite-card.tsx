@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { SpriteListItem } from '@repo/api';
-import { Badge, SpriteView } from '@repo/ui';
+import { AvatarView, Badge, SpriteView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
@@ -58,12 +58,39 @@ export function SpriteCard({
           <p className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
             {t('sprite.card.slug', { slug: sprite.slug })}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t('sprite.card.byline', {
-              author: sprite.author.name,
-              date: formatSpriteDate(sprite.createdAt),
-            })}
-          </p>
+          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <AvatarView
+              pixels={sprite.author.avatar.pixels}
+              seed={sprite.author.avatar.seed}
+              label=""
+              className="size-4 shrink-0"
+            />
+            {/* The whole byline is the link, date included, rather than the name
+                alone: two adjacent targets a few pixels apart is a tap nobody
+                lands. An author with no profile row keeps the same sentence as
+                plain text — see `spriteColumns` in `@repo/api` for how that
+                happens at all. */}
+            {sprite.author.handle ? (
+              <Link
+                to="/u/$handle"
+                params={{ handle: sprite.author.handle }}
+                search={{}}
+                className="truncate hover:text-foreground hover:underline"
+              >
+                {t('sprite.card.byline', {
+                  author: sprite.author.name,
+                  date: formatSpriteDate(sprite.createdAt),
+                })}
+              </Link>
+            ) : (
+              <span className="truncate">
+                {t('sprite.card.byline', {
+                  author: sprite.author.name,
+                  date: formatSpriteDate(sprite.createdAt),
+                })}
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* Outlined beside the filled category: this is where the author is

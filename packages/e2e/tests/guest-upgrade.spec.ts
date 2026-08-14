@@ -22,7 +22,6 @@ test('a guest keeps their sprites when they open an account', async ({
     .getByRole('button', { name: t('auth.guest.name') });
   await expect(account).toBeVisible();
 
-  await page.goto('/my-sprites');
   await page.getByRole('link', { name: t('header.newSprite') }).click();
   await page.getByLabel(t('sprite.form.title')).fill(title);
 
@@ -45,7 +44,9 @@ test('a guest keeps their sprites when they open an account', async ({
   await page
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
     .click();
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  // A published sprite lands on its author's own profile, which is a public
+  // address built from their handle — a guest's is derived from « Invité ».
+  await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
   // The way out of a guest session that keeps what it drew, and the only entrance
@@ -62,7 +63,10 @@ test('a guest keeps their sprites when they open an account', async ({
   // Signed up, the anonymous user retired — and the sprite still on the page
   // that lists what this session owns. Nothing but `onLinkAccount` puts it here:
   // its author id was the one Better Auth just deleted.
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  //
+  // A different address from the one above: the new account has a profile and a
+  // handle of its own, and the guest's was cascaded away with the guest.
+  await expect(page).toHaveURL(/\/u\//);
   await expect(
     page.getByRole('navigation').getByRole('button', { name: email }),
   ).toBeVisible();

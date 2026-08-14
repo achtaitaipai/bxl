@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@repo/contract/sprite';
 import { z } from 'zod';
 
+import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { useCreateSprite } from '#/features/sprite/api/create-sprite';
 import { SpriteStudio } from '#/features/sprite/components/sprite-studio';
 import { EMPTY_SPRITE } from '#/features/sprite/form';
@@ -41,13 +42,14 @@ export const Route = createFileRoute('/_authenticated/sprites/new')({
 });
 
 function NewSprite() {
-  const router = useRouter();
   const { t } = useTranslations();
   const { sprite, from } = Route.useSearch();
 
-  const create = useCreateSprite({
-    onSuccess: () => router.navigate({ to: '/my-sprites' }),
-  });
+  // The author's own page, which is where a saved drawing now lands — a draft
+  // in the strip only they see, a published one among the tiles.
+  const goToMyProfile = useGoToMyProfile();
+
+  const create = useCreateSprite({ onSuccess: goToMyProfile });
 
   // The parentage rides along with whichever of the two buttons is pressed:
   // it is a fact about the drawing, not about where the author decided to send
@@ -62,6 +64,7 @@ function NewSprite() {
   return (
     <SpriteStudio
       heading={t('newSprite.title')}
+      onCancel={() => void goToMyProfile()}
       // The drawing is copied, the title is not: the author names their own
       // version, and the server derives its address from that name.
       defaultValues={sprite ? { ...EMPTY_SPRITE, pixels: sprite } : undefined}

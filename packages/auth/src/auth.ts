@@ -8,6 +8,7 @@ import { anonymous } from 'better-auth/plugins/anonymous';
 import { authLogger } from '#auth-logger';
 import { sendEmail } from '#email';
 import { transferGuestContent } from '#link-account';
+import { createProfile, resolveName } from '#profile';
 
 /**
  * The header Better Auth reads the caller's address from, and the contract
@@ -70,6 +71,46 @@ export const auth = betterAuth({
         }),
     }),
   ],
+  databaseHooks: {
+    user: {
+      create: {
+        /**
+         * The name is the identity here, so uniqueness is settled before the
+         * row is written — `before` can still refuse, `after` could only
+         * apologise. A guest is renumbered instead of refused; see
+         * `resolveName`.
+         *
+         * Returning `{ data }` is how Better Auth takes an amended row: the
+         * name that comes back is the one written, and the one `after` folds
+         * into an address a moment later.
+         */
+        before: async (data) => ({
+          data: {
+            ...data,
+            name: await resolveName({
+              name: data.name,
+              // The anonymous plugin sets this on the row it is about to write.
+              isAnonymous: Boolean(
+                (data as { isAnonymous?: boolean }).isAnonymous,
+              ),
+              t,
+            }),
+          },
+        }),
+        // Every door into the `user` table comes through here — email sign-up,
+        // the anonymous plugin, and whatever provider is added next — which is
+        // the point: a profile minted at one of them and not the others would
+        // leave bylines pointing at a page that 404s.
+        //
+        // `after` rather than `before` for this half: the row the profile hangs
+        // off has to exist first. Nothing here is caught, so a sign-up whose
+        // profile cannot be written fails loudly instead of leaving an account
+        // nobody can reach.
+        after: (created) =>
+          createProfile({ userId: created.id, name: created.name, t }),
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false,

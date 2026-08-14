@@ -1,3 +1,6 @@
+export { AvatarView } from '#components/avatar-view';
+export type { AvatarViewProps } from '#components/avatar-view';
+
 export { Badge, badgeVariants } from '#components/badge';
 export type { BadgeProps } from '#components/badge';
 
@@ -54,6 +57,9 @@ export {
   TRANSPARENT_INDEX,
 } from '#components/pixel-editor/palette';
 export type { ColorUsage, Sprite } from '#components/pixel-editor/palette';
+// A drawing nobody made — the avatar a profile wears until its owner picks a
+// sprite. The editor's own « au hasard » button reaches for the unseeded half.
+export { spriteFromSeed } from '#components/pixel-editor/random-sprite';
 
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';

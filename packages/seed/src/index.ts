@@ -9,7 +9,13 @@
  */
 import { auth } from '@repo/auth';
 import { closeDb, db } from '@repo/db';
-import { sprite, spriteLike, user } from '@repo/db/schema';
+import {
+  sprite,
+  spriteLike,
+  user,
+  userLink,
+  userProfile,
+} from '@repo/db/schema';
 import { env } from '@repo/env/server';
 import { SPRITE_LICENSE } from '@repo/contract/sprite';
 import { SPRITES } from '#data/sprites';
@@ -66,6 +72,46 @@ function parentIdOf(index: number, idBySlug: Map<string, string>) {
   }
 
   return parentId;
+}
+
+/**
+ * Fills in the half of a profile the sign-up hook cannot know: what the account
+ * says about itself, where it points, and which of its own drawings it wears.
+ *
+ * After the sprites, because the avatar is a foreign key into them. The handle
+ * and the seed are already there — `@repo/auth` mints both — so this is an
+ * update rather than an insert, and it would fail loudly on an account that
+ * somehow has no profile row.
+ *
+ * The avatar is the account's first drawing. Deterministic on purpose: the demo
+ * database is what screenshots and the e2e suite are read against, and « the
+ * first sprite of each demo user » is a sentence a test can hold.
+ */
+async function dressProfiles(
+  authorIds: string[],
+  rows: { id: string; authorId: string }[],
+): Promise<void> {
+  for (const [seat, userId] of authorIds.entries()) {
+    const demoUser = DEMO_USERS[seat];
+    if (!demoUser) continue;
+
+    const firstSprite = rows.find((row) => row.authorId === userId);
+
+    await db
+      .update(userProfile)
+      .set({ bio: demoUser.bio, avatarSpriteId: firstSprite?.id ?? null })
+      .where(eq(userProfile.userId, userId));
+
+    if (demoUser.links.length > 0) {
+      await db
+        .insert(userLink)
+        .values(
+          demoUser.links.map((url, position) => ({ userId, url, position })),
+        );
+    }
+  }
+
+  console.log(`Dressed ${authorIds.length} profiles.`);
 }
 
 async function seed() {
@@ -152,6 +198,8 @@ async function seed() {
   );
 
   await db.insert(spriteLike).values(likes);
+
+  await dressProfiles(authorIds, rows);
 
   console.log(`Inserted ${SPRITES.length} sprites and ${likes.length} likes.`);
   console.log(`Sign in with demo@example.com / ${DEMO_PASSWORD}`);

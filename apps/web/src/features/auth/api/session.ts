@@ -45,12 +45,23 @@ export async function getSession(queryClient: QueryClient) {
   }
 }
 
-// Called after sign-in / sign-up / sign-out so guards and UI see the change
-// without a full reload.
+/**
+ * Called after sign-in / sign-up / sign-out so guards and UI see the change
+ * without a full reload.
+ *
+ * Everything, not merely the session entry. Who is asking is an argument to
+ * every read the server answers — `likedByMe` on each sprite, the drafts in an
+ * author's own list, `profile.me` and the address the header points at — so a
+ * cache surviving a change of reader is a cache answering for the wrong one.
+ * The bug that made this explicit: sign-up left `profile.me` holding the `null`
+ * it had answered while signed out, and the new account was sent to the gallery
+ * instead of to its own page.
+ *
+ * Invalidated rather than cleared, so what is on screen stays there until its
+ * refetch lands. `clearSession` below is the one case that cannot afford that.
+ */
 export function invalidateSession(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({
-    queryKey: sessionQueryOptions.queryKey,
-  });
+  return queryClient.invalidateQueries();
 }
 
 /**

@@ -23,10 +23,12 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await page.getByLabel(t('auth.field.password')).fill('e2e-password');
   await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
 
-  // Sign-up lands on /my-sprites, and the header only grows its account menu once
-  // there is a session. The trigger is named after the signed-in address, so
-  // asserting on it says whose session it is and not merely that there is one.
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  // Sign-up lands on the account's own profile — an address built from the
+  // handle the sign-up hook derives from the name — and the header only grows
+  // its account menu once there is a session. The trigger is named after the
+  // signed-in address, so asserting on it says whose session it is and not
+  // merely that there is one.
+  await expect(page).toHaveURL(/\/u\//);
   const account = page.getByRole('navigation').getByRole('button', {
     name: email,
   });
@@ -39,10 +41,10 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await expect(
     page.getByRole('menuitem', { name: t('header.signOut') }),
   ).toBeVisible();
-  // And so does the way to one's own sprites, which the home page's filter no
+  // And so does the way to one's own profile, which the home page's filter no
   // longer offers: this menu is the only entrance left.
   await expect(
-    page.getByRole('menuitem', { name: t('header.mySprites') }),
+    page.getByRole('menuitem', { name: t('header.myProfile') }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -104,11 +106,13 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // there is no field to fill in for it.
   await page.getByRole('button', { name: t('newSprite.submitDraft') }).click();
 
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-  // The card for the sprite just drawn. The account is one run old, so it owns
-  // nothing else, but scoping says what the clicks are aimed at.
+  // The card for the sprite just drawn — in the drafts strip, which is the one
+  // part of a profile its owner alone can see, and the only place a row still
+  // carries controls. The account is one run old, so it owns nothing else, but
+  // scoping says what the clicks are aimed at.
   const card = (name: string) =>
     page.getByRole('article').filter({ hasText: name });
 
@@ -148,7 +152,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   ).toBeVisible();
 
   await page.goBack();
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page).toHaveURL(/\/u\//);
   // The row offers the shortcut, and the edit screen takes it further: this
   // spec goes through the latter, which is the one that saves and publishes in
   // a single gesture — the failure mode worth a browser is an edit that lands
@@ -177,10 +181,12 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
     .click();
 
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
+  // Published, so it has left the drafts strip for the gallery — where a tile
+  // is a drawing and a title and nothing else. Both assertions below say the
+  // same thing from two sides: there is no card left to carry either.
   await expect(draftBadge(editedTitle)).toBeHidden();
-  // …and both ways in are gone with it: publishing is one-way.
   await expect(
     card(editedTitle).getByRole('button', { name: t('mySprites.publish') }),
   ).toBeHidden();
@@ -196,7 +202,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // this spec assert the artboard on the other side rather than the sign-in it
   // would otherwise be sent to. The two red pixels above are what identifies
   // the drawing as this one and not an empty canvas.
-  await card(editedTitle).getByRole('link', { name: editedTitle }).click();
+  await page.getByRole('link', { name: editedTitle }).click();
   // Back, now that the drawing is somewhere a reader can meet it — the same
   // locator as above, so the pair says the vote follows the status.
   await expect(likeButton).toBeVisible();
@@ -238,12 +244,20 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   );
   await expect(page).toHaveURL(/\/sprites\/new\?sprite=/);
 
-  await page.getByRole('link', { name: t('common.cancel') }).click();
-  await expect(page).toHaveURL(/\/my-sprites$/);
-
-  await card(editedTitle)
-    .getByRole('link', { name: t('common.edit') })
+  // A button rather than a link: leaving the studio goes to an address built
+  // from the author's handle, which the form has no way to look up on its own.
+  // Exact, now that it is a button: the editor's « annuler la dernière action »
+  // is one too, and its name contains this one.
+  await page
+    .getByRole('button', { name: t('common.cancel'), exact: true })
     .click();
+  await expect(page).toHaveURL(/\/u\//);
+
+  // Through the fiche, which is where a published sprite's author finds the
+  // editor now — the gallery on their profile carries no controls, and this is
+  // the assertion that the way in still exists at all.
+  await page.getByRole('link', { name: editedTitle }).click();
+  await page.getByRole('link', { name: t('common.edit') }).click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
   // Nothing left to publish, so the second submit is not there to press.
@@ -260,6 +274,6 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
     .getByRole('button', { name: t('sprite.form.deleteConfirm') })
     .click();
 
-  await expect(page).toHaveURL(/\/my-sprites$/);
+  await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeHidden();
 });

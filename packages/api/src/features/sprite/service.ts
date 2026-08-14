@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { sprite, spriteLike, user } from '@repo/db/schema';
+import { sprite, spriteLike, user, userProfile } from '@repo/db/schema';
 // The request's translator, handed down from the router: these messages are
 // shown as-is by the client, so they belong in the shared wording like any
 // other string — but in the locale *this* request asked for.
@@ -26,6 +26,9 @@ import {
   SPRITE_PUBLISHED,
   spriteId,
 } from '@repo/contract/sprite';
+import type { SpriteStatus } from '@repo/contract/sprite';
+import { fold } from '@repo/contract/slug';
+import { toProfileAvatar } from '#features/profile/avatar';
 import {
   COLOR_CURSOR_PREFIX,
   SHUFFLE_MODULUS,
@@ -316,6 +319,17 @@ function likedBy(viewerId: string | undefined): SQL<boolean> {
 const forkedSprite = alias(sprite, 'fork');
 
 /**
+ * And a third name, for the drawing an author is recognised by.
+ *
+ * An avatar is a sprite like any other, so reading one beside a sprite means
+ * joining this table to itself. Aliased for that reason alone — nothing about
+ * the row is different, and it is read through `authorAvatar` below rather than
+ * through `spriteColumns`, since a byline shows the drawing and never the
+ * sprite's own title or licence.
+ */
+const avatarSprite = alias(sprite, 'avatar_sprite');
+
+/**
  * How many sprites were drawn out of the one being selected.
  *
  * A correlated subquery rather than a counter column beside `like_count`: that
@@ -344,6 +358,17 @@ function forkCount(): SQL<number> {
  * The columns a sprite is read through, wherever it is read — the feed, one
  * author's list, a single address. `likedBy` is the one that varies, and it
  * varies with the reader rather than with the query.
+ *
+ * Every query selecting these has to carry the same three joins: `user` for the
+ * name, `userProfile` for the address the byline points at, and `avatarSprite`
+ * for the drawing beside it. The last two are `left`, and the choice is
+ * deliberate — every account gets a profile, since the sign-up hook in
+ * `@repo/auth` mints one and migration 0009 backfilled the accounts that
+ * predate it, but the hook runs *after* the `user` row is written and a failure
+ * there leaves an account without one. An inner join would answer that by
+ * dropping the author's sprites out of the feed, which is far worse than a
+ * byline that is not a link. So these three columns are nullable, and null is
+ * read as « no profile » rather than papered over.
  */
 function spriteColumns(viewerId: string | undefined) {
   return {
@@ -364,6 +389,11 @@ function spriteColumns(viewerId: string | undefined) {
     authorId: sprite.authorId,
     // Only the display name: nothing public may carry the email.
     authorName: user.name,
+    // The address the byline links to, and the drawing it shows. Both come from
+    // the joins described above, so both may be null.
+    authorHandle: userProfile.handle,
+    authorAvatarSeed: userProfile.avatarSeed,
+    authorAvatarPixels: avatarSprite.pixels,
     likedByMe: likedBy(viewerId),
   };
 }
@@ -380,7 +410,13 @@ type SpriteRow = Pick<
   | 'likeCount'
   | 'createdAt'
   | 'authorId'
-> & { authorName: string; likedByMe: boolean };
+> & {
+  authorName: string;
+  authorHandle: string | null;
+  authorAvatarSeed: number | null;
+  authorAvatarPixels: string | null;
+  likedByMe: boolean;
+};
 
 /**
  * The last row of a page, as the cursor cut from it needs to see it: the sprite,
@@ -403,7 +439,17 @@ function toSpriteItem(row: SpriteRow) {
     // Serialised here rather than left as a `Date`: without a transformer the
     // client receives a string either way, so the type may as well say so.
     createdAt: row.createdAt.toISOString(),
-    author: { id: row.authorId, name: row.authorName },
+    author: {
+      id: row.authorId,
+      name: row.authorName,
+      // Null for an account with no profile row — see `spriteColumns`. The
+      // byline reads it as « not a link » rather than as an error.
+      handle: row.authorHandle,
+      avatar: toProfileAvatar({
+        avatarPixels: row.authorAvatarPixels,
+        avatarSeed: row.authorAvatarSeed,
+      }),
+    },
   };
 }
 
@@ -425,7 +471,7 @@ export type SpriteListItem = ReturnType<typeof toSpriteItem>;
  * contains.
  */
 function matchesQuery(q: string | undefined) {
-  const folded = q ? fold(q) : '';
+  const folded = q ? fold(q, SLUG_MAX_LENGTH) : '';
 
   return folded ? like(sprite.slug, `%${folded}%`) : undefined;
 }
@@ -455,6 +501,8 @@ async function querySprites({
   cursor,
   authorId,
   forkedFromId,
+  likedByUserId,
+  status,
   viewerId,
   includeDrafts,
   t,
@@ -466,6 +514,22 @@ async function querySprites({
    * by it and the list paginates like every other.
    */
   forkedFromId?: string;
+  /**
+   * Narrows the list to the sprites one reader has liked — the second tab of a
+   * profile. A filter like the two above, and deliberately not an ordering: the
+   * tab is read with the same four sorts as the feed, so « les plus récents »
+   * here means the newest *sprites* somebody liked rather than the ones they
+   * liked most recently. The keyset stays cut from the sprite's own columns,
+   * which is what lets the tab paginate at all.
+   */
+  likedByUserId?: string;
+  /**
+   * One status rather than both — the drafts strip on one's own profile, which
+   * is the only list that wants published sprites left out. Read together with
+   * `includeDrafts`, which is still what decides whether drafts are the
+   * caller's to see at all.
+   */
+  status?: SpriteStatus;
   viewerId?: string;
   /**
    * Whether the caller is entitled to the sprites their author set aside.
@@ -486,6 +550,8 @@ async function querySprites({
     .select({ ...spriteColumns(viewerId), sortKey: sortKeyColumn(sort, seed) })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
+    .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
+    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
     .where(
       and(
         category ? eq(sprite.category, category) : undefined,
@@ -494,9 +560,11 @@ async function querySprites({
         matchesQuery(q),
         authorId ? eq(sprite.authorId, authorId) : undefined,
         forkedFromId ? eq(sprite.forkedFromId, forkedFromId) : undefined,
+        likedByUserId ? likedBy(likedByUserId) : undefined,
         // Constant across the pages of one feed, so the keyset is untouched by
         // it: a cursor still points at the row it was cut from.
         includeDrafts ? undefined : eq(sprite.status, SPRITE_PUBLISHED),
+        status ? eq(sprite.status, status) : undefined,
         after,
       ),
     )
@@ -522,16 +590,47 @@ export function listSprites(
   return querySprites({ ...input, includeDrafts: false });
 }
 
+/**
+ * One author's sprites — their profile's first tab, and « mes sprites » before
+ * that page replaced it.
+ *
+ * The two are one query because the only thing that separates them is who is
+ * reading: an author sees their own drafts, a visitor sees what was published.
+ * Stated as `viewerId === authorId` rather than as a flag the caller passes,
+ * so there is no way to ask for a stranger's drafts by getting an argument
+ * wrong.
+ */
 export function listSpritesByAuthor(
-  input: ListSpritesInput & { authorId: string; t: TranslateFn },
+  input: ListSpritesInput & {
+    authorId: string;
+    viewerId?: string;
+    status?: SpriteStatus;
+    t: TranslateFn;
+  },
 ) {
-  // The author is the reader here, so the two ids are the same one — and the
-  // one list where a draft belongs, since this is where it is worked on.
   return querySprites({
     ...input,
-    viewerId: input.authorId,
-    includeDrafts: true,
+    includeDrafts: input.viewerId === input.authorId,
   });
+}
+
+/**
+ * The sprites one reader has liked — a profile's second tab.
+ *
+ * Published only, whoever is reading and whoever they are reading about: a like
+ * cannot land on a draft in the first place, and an author cannot unpublish, so
+ * the filter is a restatement rather than a rule. What it does guard is the
+ * shape of the row — nothing here should start answering differently the day
+ * unpublishing exists.
+ */
+export function listLikedSprites(
+  input: ListSpritesInput & {
+    likedByUserId: string;
+    viewerId?: string;
+    t: TranslateFn;
+  },
+) {
+  return querySprites({ ...input, includeDrafts: false });
 }
 
 /**
@@ -712,6 +811,8 @@ export async function getSpriteBySlug({
     .select({ ...spriteColumns(viewerId), forkCount: forkCount() })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
+    .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
+    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
     .where(
       and(
         eq(sprite.slug, slug),
@@ -781,44 +882,21 @@ export async function getOwnedSprite({
 const FALLBACK_SLUG = 'sprite';
 
 /**
- * A title reduced to `[a-z0-9-]` — lowercase, unaccented, ASCII.
- *
- * Split out of `slugify` because the search below needs the folding without the
- * fallback: a query that reduces to nothing has to stay nothing, where an
- * address has to be something.
- */
-export function fold(title: string): string {
-  return (
-    title
-      // Neither ligature decomposes under NFD, and the wording is French: « cœur »
-      // has to become « coeur » rather than « c-ur ».
-      .replace(/œ/g, 'oe')
-      .replace(/æ/g, 'ae')
-      // NFD splits an accented letter into its base plus a combining mark, and
-      // `Mn` — nonspacing mark — is exactly what that split produces. « château »
-      // becomes « chateau ».
-      .normalize('NFD')
-      .replace(/\p{Mn}/gu, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, SLUG_MAX_LENGTH)
-      // The truncation above can land in the middle of a separator.
-      .replace(/-+$/g, '')
-  );
-}
-
-/**
  * The address a title gets.
  *
  * Exported for the tests, which is also the honest description of it: the rule
  * is worth pinning down, and nothing else calls it.
+ *
+ * `fold` itself moved to `@repo/contract/slug` the day a display name started
+ * becoming a handle the same way — `@repo/auth` is below this package and could
+ * not have read it here, and two implementations of one alphabet is exactly the
+ * drift a shared address format cannot survive.
  */
 export function slugify(title: string): string {
   // A title of nothing but emoji, or of a script `fold` strips entirely, reduces
   // to the empty string — which is not an address. The suffixing in `claimSlug`
   // turns the second such title into `sprite-2`.
-  return fold(title) || FALLBACK_SLUG;
+  return fold(title, SLUG_MAX_LENGTH) || FALLBACK_SLUG;
 }
 
 /**

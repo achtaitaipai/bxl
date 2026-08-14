@@ -17,6 +17,7 @@ import { useTranslations } from '@repo/i18n/react';
 import { CHROME_BAR_CLASS } from '#/app/chrome';
 import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
+import { useMyProfileQuery } from '#/features/profile/api/get-profile';
 import { setFavicon } from '#/utils/favicon';
 
 // Shared by the three items of the account menu, so a highlight or a padding
@@ -65,6 +66,11 @@ export function AppHeader() {
   const { t } = useTranslations();
   const session = useSession();
   const signOut = useSignOut({ onSuccess: () => navigate({ to: '/' }) });
+  // The handle is not in the session — see the note on `user_profile` in
+  // `@repo/db` — so the one address the menu points at is a query of its own.
+  // It answers null signed out, which is what makes it safe to call here rather
+  // than inside the branch below.
+  const myProfile = useMyProfileQuery();
 
   const account = session.data?.user;
   // A guest has no address of their own — Better Auth mints them a
@@ -149,13 +155,26 @@ export function AppHeader() {
                         </MenuItem>
                       )}
                       {/* A link rather than a `onSelect` navigation: the way to
-                          one's own sprites is an address, and this keeps it one
-                          — hoverable, openable in a tab, preloaded like the rest. */}
-                      <MenuItem value="my-sprites" asChild>
-                        <Link to="/my-sprites" className={MENU_ITEM_CLASS}>
-                          {t('header.mySprites')}
-                        </Link>
-                      </MenuItem>
+                          one's own profile is an address, and this keeps it one
+                          — hoverable, openable in a tab, preloaded like the
+                          rest.
+
+                          Absent until the handle is known rather than pointed
+                          somewhere provisional: the address *is* the handle,
+                          and the query behind it resolves in the same round as
+                          the session this menu already waited for. */}
+                      {myProfile.data && (
+                        <MenuItem value="my-profile" asChild>
+                          <Link
+                            to="/u/$handle"
+                            params={{ handle: myProfile.data.handle }}
+                            search={{}}
+                            className={MENU_ITEM_CLASS}
+                          >
+                            {t('header.myProfile')}
+                          </Link>
+                        </MenuItem>
+                      )}
                       <MenuItem
                         value="sign-out"
                         disabled={signOut.isPending}

@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
 import type { SpriteListItem } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
-import { createSpriteRow, createUser } from '#tests/helpers/db';
+import {
+  createSpriteRow,
+  createUser,
+  TEST_AVATAR_SEED,
+} from '#tests/helpers/db';
 
 // Two sprites tie on `likeCount`, two of those also tie on `createdAt`: « les
 // plus aimés » is ordered by (like_count, created_at, id) DESC, and only a
@@ -154,7 +158,15 @@ describe('sprite.list', () => {
 
     const { items } = await caller().sprite.list({ limit: 10 });
 
-    expect(items[0]?.author).toEqual({ id: author.id, name: author.name });
+    // Spelled out whole rather than asserted field by field: what this test is
+    // really about is that nothing *else* travels, so a column added to the
+    // byline has to be added here too.
+    expect(items[0]?.author).toEqual({
+      id: author.id,
+      name: author.name,
+      handle: author.handle,
+      avatar: { pixels: null, seed: TEST_AVATAR_SEED },
+    });
     expect(JSON.stringify(items)).not.toContain('secret@example.test');
   });
 });
@@ -479,15 +491,24 @@ describe('sprite.list cursor', () => {
   });
 });
 
-describe('sprite.mine', () => {
-  it('returns only the caller own sprites', async () => {
+describe('profile.sprites', () => {
+  it('returns only the sprites of the profile it names', async () => {
     const mine = await createUser();
     const theirs = await createUser();
     const own = await createSpriteRow({ authorId: mine.id });
     await createSpriteRow({ authorId: theirs.id });
 
-    const { items } = await caller(sessionFor(mine)).sprite.mine({ limit: 50 });
+    const { items } = await caller(sessionFor(mine)).profile.sprites({
+      handle: mine.handle,
+      limit: 50,
+    });
 
     expect(items.map((item) => item.id)).toEqual([own.id]);
+  });
+
+  it('refuses a handle nobody claimed', async () => {
+    await expect(
+      caller().profile.sprites({ handle: 'personne', limit: 10 }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

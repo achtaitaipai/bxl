@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+// The name is the identity — unique, and the address a profile is read at is
+// derived from it. `#profile` is where that rule lives, and this file borrows
+// it so the sign-up form refuses on the spot what the sign-up hook would
+// refuse a round trip later.
+import { profileNameInput } from '#profile';
+
 /**
  * Better Auth's own floor, restated so it is enforced rather than assumed:
  * `packages/auth` feeds it back to `emailAndPassword.minPasswordLength`, and
@@ -22,7 +28,7 @@ export const signInInput = z.object({
 });
 
 export const signUpInput = z.object({
-  name: z.string().trim().min(1),
+  name: profileNameInput,
   email: z.email(),
   password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
 });
