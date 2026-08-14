@@ -3,6 +3,7 @@ import type { SpriteListItem } from '@repo/api';
 import { Button } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
+import { useBackTo } from '#/hooks/use-back-to';
 import { useInfiniteScroll } from '#/hooks/use-infinite-scroll';
 import { SpriteCard } from '#/features/sprite/components/sprite-card';
 import { apiErrorMessage } from '#/utils/api-error';
@@ -40,6 +41,9 @@ export function SpriteList({
   renderActions,
 }: SpriteListProps) {
   const { t } = useTranslations();
+  // The way back for every fiche opened from this list — read once here, for the
+  // reason spelled out on `useBackTo`.
+  const from = useBackTo();
   const sentinelRef = useInfiniteScroll({
     hasNextPage,
     isFetchingNextPage,
@@ -78,6 +82,7 @@ export function SpriteList({
             <SpriteCard
               sprite={sprite}
               isSignedIn={isSignedIn}
+              from={from}
               actions={renderActions?.(sprite)}
             />
           </li>

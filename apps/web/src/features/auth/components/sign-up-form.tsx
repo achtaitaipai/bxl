@@ -65,6 +65,9 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
           <Link
             to="/sign-in"
             search={{ redirect }}
+            // Both halves of the way back travel across — see the same prop on
+            // the sign-in form's own footer.
+            state={true}
             className="text-foreground hover:underline"
           >
             {t('auth.signUp.signIn')}

@@ -25,11 +25,22 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   // already liked is its business, not the test's.
   //
   // Found by the attribute rather than by a role and a name: the control is the
-  // page's only toggle, and it is named after the count — which is the seed's,
-  // and not something this spec can spell out.
+  // page's only toggle, and its name follows what pressing it would do — which
+  // is exactly what the assertions below are about to move.
   const like = page.locator('article button[aria-pressed]');
   await expect(like).toBeVisible();
   const wasPressed = (await like.getAttribute('aria-pressed')) === 'true';
+
+  // Opened before the vote as well as after, which is the whole point: the list
+  // of who liked is fetched once and cached, and a vote that only patches the
+  // sprite leaves it holding the answer from before. Opening it for the first
+  // time afterwards would fetch it fresh and see nothing wrong.
+  const count = page.getByTitle(t('sprite.like.see'));
+  const dialog = page.getByRole('dialog');
+  await count.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 
   await like.click();
   await expect(like).toHaveAttribute('aria-pressed', String(!wasPressed));
@@ -37,6 +48,16 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
     'title',
     wasPressed ? t('sprite.like.add') : t('sprite.like.remove'),
   );
+
+  // The number and the list behind it have to agree. Counted rather than
+  // named: who else the seed had like this sprite is its business.
+  const total = Number(await count.textContent());
+  await count.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(total);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 
   // Back to where it started, so the next run finds the same fixture.
   await like.click();

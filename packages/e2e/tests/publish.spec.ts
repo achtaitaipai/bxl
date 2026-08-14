@@ -129,8 +129,14 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // The vote is not offered here, and this is the one page where that could go
   // wrong: the author is signed in, reading their own draft, and the server
   // would refuse a like on a drawing nobody can reach.
+  // Named after the gesture rather than after the count: on the fiche the
+  // number is the control beside this one — it opens the list of who liked —
+  // and this is the heart itself, which is what would be refused.
+  // Exact, because « 0 j'aime » — the control beside it, which opens the list of
+  // who liked — contains this name.
   const likeButton = page.getByRole('button', {
-    name: t('sprite.like.count', { count: 0 }),
+    name: t('sprite.like.add'),
+    exact: true,
   });
   await expect(likeButton).toBeHidden();
 

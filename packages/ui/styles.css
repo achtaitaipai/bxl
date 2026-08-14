@@ -54,8 +54,13 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Fluid, because the display line is the page's subject rather than its
-   * heading — see the sprite's own page in apps/web. */
-  --text-display: clamp(2.75rem, 6.5vw, 5.75rem);
+   * heading — see the sprite's own page in apps/web.
+   *
+   * Sized against what shares the screen with it rather than against the screen:
+   * that page holds a whole fiche in one viewport now, and every point taken by
+   * the title is a point taken off the drawing under it. Still a poster line,
+   * two steps quieter. */
+  --text-display: clamp(2.25rem, 5vw, 4.5rem);
   --text-display--line-height: 0.88;
   --text-h1: 2.25rem;
   --text-h1--line-height: 1.1;

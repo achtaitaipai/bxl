@@ -18,6 +18,17 @@ async function openFirstSprite(page: Page) {
 /** The page's only toggle — see the note in like.spec.ts. */
 const likeToggle = (page: Page) => page.locator('article button[aria-pressed]');
 
+/**
+ * Back at the sprite with the marker consumed — a reload must not like anything
+ * again.
+ *
+ * The address rather than the whole URL: `?like=` is what must not survive, and
+ * asserting the URL whole would pin down every other param the page may carry.
+ * The way out is not one of them — it rides on the history entry.
+ */
+const markerConsumed = (address: string) => (url: URL) =>
+  url.pathname === address && !url.searchParams.has('like');
+
 test('a like clicked while signed out is pushed after signing in', async ({
   page,
 }) => {
@@ -33,8 +44,7 @@ test('a like clicked while signed out is pushed after signing in', async ({
   // Back on the sprite, the same control is a pressed toggle: the click from
   // before the sign-in reached the server without being repeated.
   await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
-  // And the marker is consumed — a reload must not like anything again.
-  await expect(page).toHaveURL(address);
+  await expect(page).toHaveURL(markerConsumed(address));
 });
 
 test('the like survives switching from sign-in to sign-up', async ({
@@ -64,5 +74,5 @@ test('the like survives switching from sign-in to sign-up', async ({
   // With a redirect in hand the sign-up bypasses its /my-sprites default and
   // honours the interrupted action instead.
   await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page).toHaveURL(address);
+  await expect(page).toHaveURL(markerConsumed(address));
 });

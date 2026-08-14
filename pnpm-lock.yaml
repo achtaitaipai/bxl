@@ -250,6 +250,9 @@ importers:
       '@tanstack/devtools-vite':
         specifier: ^0.8.3
         version: 0.8.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(vite@8.2.1(@types/node@22.20.1)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.11))
+      '@tanstack/history':
+        specifier: ^1.162.1
+        version: 1.162.1
       '@tanstack/router-cli':
         specifier: ^1.132.0
         version: 1.167.25(supports-color@7.2.0)

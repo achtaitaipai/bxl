@@ -1,66 +1,87 @@
 import { Link } from '@tanstack/react-router';
-import type { SpriteListItem } from '@repo/api';
-import {
-  Button,
-  colorUsage,
-  normalizeSprite,
-  PIXEL_COUNT,
-  type Sprite,
-  SpriteView,
-} from '@repo/ui';
+import type { SpriteDetail } from '@repo/api';
+import { normalizeSprite, SpriteView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
-import { SPRITE_DRAFT, SPRITE_LICENSE_URL } from '@repo/contract/sprite';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
-import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
+import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
-import { DownloadSpriteButton } from '#/features/sprite/components/download-sprite-button';
+import { DownloadSpriteMenu } from '#/features/sprite/components/download-sprite-menu';
+import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
+import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeButton } from '#/features/sprite/components/like-button';
+import { LikersDialog } from '#/features/sprite/components/likers-dialog';
+import { ShareSpriteButton } from '#/features/sprite/components/share-sprite-button';
+import type { BackTo } from '#/hooks/use-back-to';
 
 type SpriteSpecimenProps = {
-  sprite: SpriteListItem;
+  sprite: SpriteDetail;
   /** Drilled down to the like button — see the note on its own prop. */
   isSignedIn: boolean;
+  /**
+   * Where the way out leads: the page the reader followed the sprite from, or
+   * the home when they arrived by the address itself. Decided by the route,
+   * which is where the history entry carrying it is read.
+   */
+  backTo: BackTo;
 };
 
 /**
- * One sprite at its own address: the drawing, and what it is made of.
+ * One sprite at its own address: the drawing, who made it, and what can be done
+ * with it.
  *
- * The grid on the home shows a drawing and its title, and nothing else — this
- * is where the rest of it is said: who made it, when, under what licence, and
- * the colours the author actually reached for, counted off the sixty-four
- * pixels.
+ * The whole of it is one screen. Everything but the drawing is a fixed height —
+ * a title, a byline, a row of controls — and the drawing takes what is left,
+ * however much that is: a phone held upright and a wide screen both show the
+ * same page, at the size each of them has room for. Nothing scrolls, which is
+ * what makes the row of controls always reachable rather than a foot the reader
+ * has to go looking for.
+ *
+ * The palette that used to sit beside the drawing is gone with the scrolling it
+ * needed. Counting the colours off the sixty-four pixels was the one thing this
+ * page said that the grid does not — but it was a legend, and a legend is worth
+ * less than the drawing being twice the size and the controls being in sight.
  */
-export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
+export function SpriteSpecimen({
+  sprite,
+  isSignedIn,
+  backTo,
+}: SpriteSpecimenProps) {
   const { t } = useTranslations();
   const { title, category, author, createdAt } = sprite;
   // Only its author ever reads this page while it is true — the server serves
   // the address to nobody else.
   const isDraft = sprite.status === SPRITE_DRAFT;
-  // Normalised once, for the three things that read it below. The view and the
-  // count both tolerate a character outside the alphabet on their own — but
-  // `spritePixels`, the schema behind the link at the foot, refuses one
-  // outright, and the copy would then open an empty artboard rather than the
-  // drawing shown right above it.
+  // Normalised once, for the two things that read it below. The view tolerates
+  // a character outside the alphabet on its own — but `spritePixels`, the schema
+  // behind the link to the editor, refuses one outright, and the copy would then
+  // open an empty artboard rather than the drawing shown right above it.
   const pixels = normalizeSprite(sprite.pixels);
 
   return (
-    <article>
+    <article className="flex min-h-0 flex-1 flex-col">
+      {/* « Retour » rather than « Retour à l'accueil »: since the reader's own
+          way in is what this leads back to, the accueil is only one of the
+          places it goes — and naming the wrong one is worse than naming none.
+          The path and its search are two props, never one string: see
+          `BackTo`. A grid narrowed to a category and shuffled with a seed comes
+          back as it was left, at the row it was left on. */}
       <Link
-        to="/"
-        search={{}}
-        className="font-mono text-label tracking-[0.16em] text-muted-foreground uppercase hover:text-foreground"
+        to={backTo.to}
+        search={backTo.search}
+        className="shrink-0 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase hover:text-foreground"
       >
         <span aria-hidden>← </span>
-        {t('common.backHome')}
+        {t('common.back')}
       </Link>
 
       {/* The title is the page, at display size: on the grid it was a caption
           under a thumbnail, and following it has to arrive somewhere. */}
-      <h1 className="mt-6 font-display text-display tracking-[0.005em] text-balance uppercase">
+      <h1 className="mt-4 shrink-0 font-display text-display tracking-[0.005em] text-balance uppercase">
         {title}
       </h1>
 
-      <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+      <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
         {/* The author is reading a preview rather than the page as it will be
             read, so the sheet says so. */}
         {isDraft && (
@@ -77,166 +98,72 @@ export function SpriteSpecimen({ sprite, isSignedIn }: SpriteSpecimenProps) {
             date: formatSpriteDate(createdAt),
           })}
         </span>
-        {/* Read off the row rather than assumed from the status: the sprite
-            carries the terms it was published under, and a page that printed
-            the current ones would be speaking for an author who agreed to
-            something else. Absent on a draft — its author has released it to
-            nobody yet — which is exactly what a null licence means.
-
-            Beside the byline because that is what it belongs to: who made the
-            drawing, and what they let the reader do with it. And a link, since
-            « CC0 1.0 » is only an answer to someone who already knows it. */}
-        {sprite.license && (
-          <>
-            <span aria-hidden>·</span>
-            <a
-              href={SPRITE_LICENSE_URL}
-              target="_blank"
-              rel="license noreferrer"
-              className="hover:text-foreground hover:underline"
-            >
-              {t('sprite.detail.license')}
-            </a>
-          </>
-        )}
+        {/* No licence here any more. The row still carries the one it was
+            published under — nothing about that changed — but the byline is
+            about who made the drawing and when, and « Domaine public (CC0 1.0) »
+            was a third item read as a third fact about the author. What the
+            reader may do with the drawings is said whole on `/conditions`, and
+            said again on the screen where an author is about to publish one,
+            which is the moment it decides anything. */}
       </p>
 
-      {/* Two uneven columns rather than two halves: the drawing is what the
-          address was followed for, and the count beside it is a legend. Split
-          down the middle it read as the drawing's equal, and the bands were
-          stretched over a width they had nothing to fill it with. */}
-      <div className="mt-6 grid gap-10 border-t border-foreground pt-8 md:grid-cols-[3fr_2fr] md:gap-16">
-        {/* The plate carries the margin, so the sprite's own box stays the
-            square its viewBox describes — as in the grid, drop shadow and no
-            frame included.
-
-            No cap of its own: the track is the cap now, and the drawing takes
-            whatever the legend beside it does not. A fixed `max-w` on top of an
-            uneven split only left a hole between the two columns, at the one
-            width where the page has room to make the drawing bigger. */}
-        <div className="w-full p-2">
-          <SpriteView value={pixels} label={title} />
-        </div>
-
-        <SpritePalette pixels={pixels} />
+      {/* The one part of the page that gives: `min-h-0` is what lets it be
+          smaller than the square inside it wants to be, which is the whole
+          reason nothing overflows. The drawing keeps its proportions on its own
+          — an svg with a viewBox fits itself inside whatever box it is given,
+          centred — so this needs no aspect ratio and no measurement. */}
+      <div className="mt-4 min-h-0 flex-1 border-t border-foreground py-4">
+        <SpriteView value={pixels} label={title} className="h-full w-full" />
       </div>
 
-      <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-foreground pt-5">
+      {/* Two pairs and two icons. A pair is an icon and a number — the gesture
+          and what it has come to, the way a feed writes it everywhere: the icon
+          acts, the number opens the list of who or of what. They are two
+          controls rather than one because they do two things, and they are set
+          tight against each other because they are about one. */}
+      <div className="flex shrink-0 flex-wrap items-center gap-4 border-t border-foreground py-2">
         {/* Gone on a draft, exactly as on its card in « mes sprites »: the
             server refuses a like on a drawing nobody can reach, and the one
             person who can open this page is the author it would refuse. */}
         {!isDraft && (
-          <LikeButton
-            spriteId={sprite.id}
-            likeCount={sprite.likeCount}
-            likedByMe={sprite.likedByMe}
-            isSignedIn={isSignedIn}
-            variant="outline"
-            size="md"
-            labelled
-          />
+          <div className="flex items-center">
+            <LikeButton
+              spriteId={sprite.id}
+              likeCount={sprite.likeCount}
+              likedByMe={sprite.likedByMe}
+              isSignedIn={isSignedIn}
+              size="md"
+              showCount={false}
+              className="px-2"
+            />
+            <LikersDialog spriteId={sprite.id} likeCount={sprite.likeCount} />
+          </div>
         )}
-        {/* The drawing, handed to the editor as a starting point. A link rather
-            than a button: it is a page, and a signed-out visitor follows it
-            through sign-in and lands on the same prefilled artboard. */}
-        <Button variant="outline" asChild>
-          <Link to="/sprites/new" search={{ sprite: pixels }}>
-            {t('sprite.detail.duplicate')}
-          </Link>
-        </Button>
 
-        {/* The normalised pixels, like the link beside it: what is downloaded is
-            what is on the plate above, not the row as it was stored. */}
-        <DownloadSpriteButton pixels={pixels} slug={sprite.slug} />
+        {/* The drawing, handed to the editor as a starting point — and, unless
+            this is a draft, the sprite it will be recorded as coming from. */}
+        <div className="flex items-center">
+          <ForkSpriteLink
+            pixels={pixels}
+            spriteId={isDraft ? undefined : sprite.id}
+            className="px-2"
+          />
+          {!isDraft && (
+            <ForksDialog spriteId={sprite.id} forkCount={sprite.forkCount} />
+          )}
+        </div>
+
+        {/* What the reader takes away, at the other end of the row: the left of
+            it is what the sprite has been given, this is what it gives back. */}
+        <div className="ml-auto flex items-center gap-1">
+          {/* The normalised pixels, like the link beside it: what is downloaded
+              is what is on the page, not the row as it was stored. */}
+          <DownloadSpriteMenu pixels={pixels} slug={sprite.slug} />
+          {/* Nothing to share while the address answers a 404 to everyone but
+              the one person looking at it. */}
+          {!isDraft && <ShareSpriteButton title={title} slug={sprite.slug} />}
+        </div>
       </div>
     </article>
-  );
-}
-
-/**
- * The colours of one sprite: a bar over the sixty-four pixels, then the count
- * behind each band.
- *
- * The bar paints nothing for the transparent pixels — the checkerboard behind
- * it is what shows through, the same material the plate uses — so the remainder
- * needs no segment of its own. The legend still names it, because « the rest »
- * is only obvious once it has been said.
- *
- * Unheaded: the bands are named one by one in the list under them, so a title
- * over the block only said what the block already says.
- *
- * `self-end`, so what is left settles on the foot of its column. The two
- * columns are of very different heights and neither is the other's caption —
- * hung from the top, the palette left a hole under it that read as something
- * missing, where the bottom edge of the plate is a line to sit on.
- */
-function SpritePalette({ pixels }: { pixels: Sprite }) {
-  const { t } = useTranslations();
-  const usage = colorUsage(pixels);
-  const opaque = usage.reduce((total, colour) => total + colour.count, 0);
-
-  return (
-    // A plain box rather than a `section`: with no heading to name it, a
-    // section is a region a screen reader announces and cannot say anything
-    // about.
-    <div className="self-end">
-      <div
-        // Decorative: every band is named and counted in the list below, and a
-        // bar a screen reader reads band by band says the same thing twice.
-        aria-hidden
-        // The cap is the phone's, where the grid is one column and the bar
-        // would otherwise run the full width of the screen. Past that the track
-        // is narrow enough on its own, and a second cap inside it only stopped
-        // the legend short of the rule the sheet is ruled with.
-        className="pixel-checkerboard flex h-6 w-full max-w-xs border border-foreground md:max-w-none"
-      >
-        {usage.map((colour) => (
-          <span
-            key={colour.index}
-            style={{
-              background: colour.color,
-              width: `${(colour.count / PIXEL_COUNT) * 100}%`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* A description list rather than rows of text: a screen reader announces
-          « jaune, 20 px » as the pair it is. */}
-      {/* The same cap as the bar, so the legend reads as the band's own column
-          and not as a paragraph running past it. */}
-      <dl className="mt-4 flex max-w-xs flex-wrap gap-x-5 gap-y-2 md:max-w-none">
-        {usage.map((colour) => (
-          <div key={colour.index} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              style={{ background: colour.color }}
-              className="size-3 shrink-0 border border-foreground/25"
-            />
-            <dt className="text-sm">{t(COLOR_LABEL_KEYS[colour.name])}</dt>
-            <dd className="text-sm text-muted-foreground tabular-nums">
-              {t('sprite.detail.pixelCount', { count: colour.count })}
-            </dd>
-          </div>
-        ))}
-
-        {/* Left out of a sprite that paints all sixty-four: « transparent, 0 px »
-            is a row about something that is not there. */}
-        {opaque < PIXEL_COUNT && (
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden
-              // The board is a fixed 16px everywhere else, which at this size
-              // would show a single flat square rather than a check.
-              className="pixel-checkerboard size-3 shrink-0 border border-foreground/25 [background-size:8px_8px]"
-            />
-            <dt className="text-sm">{t('sprite.detail.transparent')}</dt>
-            <dd className="text-sm text-muted-foreground tabular-nums">
-              {t('sprite.detail.pixelCount', { count: PIXEL_COUNT - opaque })}
-            </dd>
-          </div>
-        )}
-      </dl>
-    </div>
   );
 }

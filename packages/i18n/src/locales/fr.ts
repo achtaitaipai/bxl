@@ -41,6 +41,9 @@ export const fr = {
   'common.retry': 'Réessayer',
   'common.networkError':
     'Connexion au serveur impossible. Vérifiez votre connexion, puis réessayez.',
+  'common.close': 'Fermer',
+  'common.showMore': 'Voir plus',
+  'common.back': 'Retour',
 
   // Sign in
   'auth.signIn.title': 'Se connecter',
@@ -144,6 +147,8 @@ export const fr = {
   'sprite.like.count': "{{count}} j'aime",
   'sprite.like.signIn': 'Connectez-vous pour aimer ce sprite',
   'sprite.like.error': 'Vote impossible : {{message}}',
+  'sprite.like.see': 'Voir qui a aimé',
+  'sprite.like.empty': "Personne n'a encore aimé ce sprite.",
 
   // The palette, index-aligned with `PIXEL_COLOR_NAMES` in @repo/ui: a swatch
   // is a button with no text, so this is all a screen reader has to go on.
@@ -158,18 +163,20 @@ export const fr = {
   'sprite.color.pink': 'Rose',
   'sprite.color.brown': 'Marron',
 
-  // The page a slug leads to. What its bar counts is the sprite's own colours,
-  // not the ten the editor offers — hence the transparency count beside them,
-  // which is what the drawing left unpainted.
-  'sprite.detail.transparent': 'Transparent',
-  'sprite.detail.pixelCount': '{{count}} px',
+  // The page a slug leads to — one screen, and a row of five controls under the
+  // drawing. Four of them are icons, so each of these is both the tooltip and
+  // everything a screen reader is given.
+  //
+  // « Repartir de ce dessin » names the gesture rather than the record it
+  // leaves: what the reader does is start from someone's drawing, and « fork »
+  // is a word for the row in the database.
   'sprite.detail.duplicate': 'Repartir de ce dessin',
   'sprite.detail.download': 'Télécharger en PNG',
   'sprite.detail.downloadError': 'Téléchargement impossible.',
-  // Parenthesised rather than joined by a middot: the byline it sits in is
-  // itself a row of middots, and a third one inside the item read as two more
-  // items rather than as one thing said twice.
-  'sprite.detail.license': 'Domaine public (CC0 1.0)',
+  'sprite.detail.listError': 'Impossible de charger la liste : {{message}}',
+  'sprite.detail.downloadSize': '{{size}} px',
+  'sprite.detail.downloadNative': 'Taille native',
+  'sprite.detail.share': 'Partager',
   'sprite.status.draft': 'Brouillon',
 
   // What publishing costs, said wherever a button does it. This wording is for
@@ -192,6 +199,9 @@ export const fr = {
   'sprite.publish.confirmTitle': 'Publier « {{title}} » ?',
   'sprite.publish.confirmSubmit': 'Publier pour de bon',
   'sprite.publish.confirmCancel': 'Revenir au dessin',
+  'sprite.fork.count': 'Repris {{count}} fois',
+  'sprite.fork.see': 'Voir ce qui en a été tiré',
+  'sprite.fork.empty': "Personne n'est encore reparti de ce dessin.",
 
   // Home — the public feed
   'home.title': 'Tous les sprites',

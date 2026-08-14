@@ -2,8 +2,16 @@ import { Link } from '@tanstack/react-router';
 import type { SpriteListItem } from '@repo/api';
 import { SpriteView } from '@repo/ui';
 
+import type { BackTo } from '#/hooks/use-back-to';
+
 type SpriteTileProps = {
   sprite: SpriteListItem;
+  /**
+   * The page this cell is being read on, handed to the fiche as its way back.
+   * A prop rather than a hook of its own — see `useBackTo`, which the list above
+   * calls once for all of them.
+   */
+  from?: BackTo;
 };
 
 /**
@@ -20,7 +28,7 @@ type SpriteTileProps = {
  * a screen reader — and the pseudo-element makes the drawing above it clickable
  * all the same.
  */
-export function SpriteTile({ sprite }: SpriteTileProps) {
+export function SpriteTile({ sprite, from }: SpriteTileProps) {
   return (
     <article className="group relative flex flex-col">
       <div className="p-2">
@@ -46,7 +54,7 @@ export function SpriteTile({ sprite }: SpriteTileProps) {
         <Link
           to="/$slug"
           params={{ slug: sprite.slug }}
-          search={{}}
+          state={{ from }}
           className="outline-none after:absolute after:inset-0 group-hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           {sprite.title}

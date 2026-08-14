@@ -46,16 +46,53 @@ test.describe('a sprite at its own address', () => {
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTitle(t('sprite.like.signIn'))).toBeVisible();
+  });
 
-    // What the stranger who followed the link is allowed to do with the drawing,
-    // which is half of what publishing means and the half nothing else on the
-    // page says. The address is matched rather than imported from
-    // `@repo/contract`: this tier takes `@repo/i18n` and `@repo/env` and nothing
-    // else, and what it has to pin is that the reader is handed a way out to the
-    // deed itself.
-    await expect(
-      page.getByRole('link', { name: t('sprite.detail.license') }),
-    ).toHaveAttribute('href', /^https:\/\/creativecommons\.org\//);
+  test('comes back to the feed it was opened from, where it was left', async ({
+    page,
+  }) => {
+    // A feed the reader has ordered for themselves, and a place in it that is
+    // not the top: the two halves of « as I left it ». Neither of them is on
+    // the fiche's own address — the way back rides on the history entry the
+    // click created, and the row rides on the scroll cache the router keys by
+    // address. See `useBackTo` and `getScrollRestorationKey`.
+    await page.goto('/?sort=recent');
+
+    // Far enough down to have asked for a second page, so what comes back has
+    // to be the whole of what was loaded rather than the first twenty.
+    await page.mouse.wheel(0, 2000);
+    await expect
+      .poll(() => page.getByRole('article').count())
+      .toBeGreaterThan(20);
+
+    // Set rather than scrolled to: what is compared on the way back is a
+    // number, and it has to be one that nothing between here and the click can
+    // move — a page landing under the reader, a cell brought into view. Read
+    // back rather than assumed, since a grid ten columns wide is only a few
+    // rows tall and the ask is clamped to what there is.
+    await page.evaluate(() => window.scrollTo(0, 4000));
+    const left = await page.evaluate(() => window.scrollY);
+    expect(left).toBeGreaterThan(0);
+
+    // …which is also why the cell followed is one already on screen, clear of
+    // the pinned strip: a click that has to scroll first leaves from somewhere
+    // else than where it was measured.
+    const onScreen = await page.evaluate(() =>
+      [...document.querySelectorAll('article')].findIndex(
+        (cell) => cell.getBoundingClientRect().top > 200,
+      ),
+    );
+    await page.getByRole('article').nth(onScreen).getByRole('link').click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // Nothing of the reader's own browsing is in the address they might share.
+    expect(new URL(page.url()).search).toBe('');
+
+    await page.getByRole('link', { name: t('common.back') }).click();
+
+    await expect(page).toHaveURL('/?sort=recent');
+    // Polled: the grid has to be drawn at its full height before the scroll can
+    // land, which is the cached pages doing their half of the work.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left);
   });
 
   test('sends a signed-out reader to sign-in, and back again', async ({
@@ -83,13 +120,16 @@ test.describe('a sprite at its own address', () => {
 
     // The drawing travels in the URL rather than as an id, so the editor opens
     // on it without a second read — 64 characters of palette digits and
-    // transparency, which is the format `spritePixels` accepts.
+    // transparency, which is the format `spritePixels` accepts. The id rides
+    // along beside it, and it is the whole of what makes the fork countable:
+    // the drawing fills the artboard, this is what the new sprite records
+    // itself as coming from.
     const start = page.getByRole('link', {
       name: t('sprite.detail.duplicate'),
     });
     await expect(start).toHaveAttribute(
       'href',
-      /^\/sprites\/new\?sprite=[-0-9]{64}$/,
+      /^\/sprites\/new\?sprite=[-0-9]{64}&from=[0-9a-f-]{36}$/,
     );
     const address = (await start.getAttribute('href')) ?? '';
 
@@ -101,6 +141,67 @@ test.describe('a sprite at its own address', () => {
     await expect(page).toHaveURL(
       `/sign-in?redirect=${encodeURIComponent(address)}`,
     );
+  });
+
+  test('opens the list of who liked it, signed out', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('article').first().getByRole('link').click();
+
+    // The count is a control of its own beside the heart — the heart is what a
+    // signed-out visitor is sent to sign-in by, this is not. It shows a bare
+    // number and carries « n j'aime » as its name, which is also what titles
+    // the dialog; the number is the seed's, so both are read off the button
+    // rather than spelled out here.
+    const count = page.getByTitle(t('sprite.like.see'));
+    const name = (await count.getAttribute('aria-label')) ?? '';
+    await count.click();
+
+    await expect(page.getByRole('dialog', { name })).toBeVisible();
+  });
+
+  test('opens what was drawn out of it, and closes on following one', async ({
+    page,
+  }) => {
+    // The one seed sprite two others were started from. Duplicated from
+    // `packages/seed/src/data/sprites.ts` — this tier takes `@repo/i18n` and
+    // `@repo/env` and nothing else — so keep the two in step, the same
+    // arrangement `like.spec.ts` has with the demo account.
+    await page.goto('/damier');
+
+    await page.getByTitle(t('sprite.fork.see')).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+
+    // A fork is shown as the drawing it is, in the same cell the home's grid is
+    // built from — so following one is following its title.
+    const fork = dialog.getByRole('link').first();
+    const title = (await fork.textContent()) ?? '';
+    await fork.click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: title }),
+    ).toBeVisible();
+    // Both fiches are the same route, so nothing remounts on the way and the
+    // dialog is left holding its own state — it has to close itself.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('offers the drawing at four sizes', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('article').first().getByRole('link').click();
+
+    await page
+      .getByRole('button', { name: t('sprite.detail.download') })
+      .click();
+
+    // The native size is the one worth pinning: it is the file nothing else in
+    // the app offers, and the one a menu of a single « télécharger » never
+    // gave. Located by the words beside the number rather than by « 8 px »,
+    // which is a substring of « 128 px » two rows below it.
+    await expect(
+      page.getByRole('menuitem', { name: t('sprite.detail.downloadNative') }),
+    ).toBeVisible();
+    await expect(page.getByRole('menuitem')).toHaveCount(4);
   });
 
   test('is the app’s own 404 when nobody claimed the address', async ({

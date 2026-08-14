@@ -10,11 +10,18 @@ import {
   type SpriteSort,
 } from '@repo/contract/sprite';
 
+import { FEED_STALE_TIME } from '#/lib/query-client';
 import { trpc } from '#/lib/trpc';
 
-// The server returns `nextCursor: null` on the last page; react-query wants
-// `undefined` to stop asking. Both paginated lists share it.
-const getNextPageParam = (lastPage: { nextCursor: string | null }) =>
+/**
+ * The server returns `nextCursor: null` on the last page; react-query wants
+ * `undefined` to stop asking.
+ *
+ * Exported because every paginated list in this feature is paginated the same
+ * way — the two feeds below, and the two lists the fiche opens under its
+ * counters. They all read a keyset cursor off the last page they were served.
+ */
+export const getNextPageParam = (lastPage: { nextCursor: string | null }) =>
   lastPage.nextCursor ?? undefined;
 
 /** What the feed is narrowed and ordered by — the home page's URL, in short. */
@@ -43,14 +50,16 @@ export const spriteListQueryOptions = ({
       seed: sort === 'random' ? seed : undefined,
       limit: SPRITE_PAGE_SIZE,
     },
-    { getNextPageParam },
+    { getNextPageParam, staleTime: FEED_STALE_TIME },
   );
 
 /** The signed-in user's own sprites. Scoped to the owner server-side. */
 export const mySpritesQueryOptions = () =>
   trpc.sprite.mine.infiniteQueryOptions(
     { limit: SPRITE_PAGE_SIZE },
-    { getNextPageParam },
+    // Held as long as the public feed, and for the same reason: this is the
+    // other list a reader steps out of into a fiche and comes back to.
+    { getNextPageParam, staleTime: FEED_STALE_TIME },
   );
 
 /** How many suggestions the search field offers at once. */

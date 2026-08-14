@@ -16,6 +16,7 @@ import { DeleteSpriteButton } from '#/features/sprite/components/delete-sprite-b
 import { SpriteStudio } from '#/features/sprite/components/sprite-studio';
 import type { SpriteFormValues } from '#/features/sprite/form';
 import { MessageScreen } from '#/app/components/message-screen';
+import { useBackTo } from '#/hooks/use-back-to';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
 
@@ -32,6 +33,10 @@ function EditSprite() {
   const router = useRouter();
   const { t } = useTranslations();
   const sprite = useSpriteQuery(spriteId);
+  // This screen, for the fiche the author can open from it to come back to —
+  // read off the address rather than written out, so the id is escaped the way
+  // the router escaped it on the way in.
+  const from = useBackTo();
 
   const backToMySprites = () => router.navigate({ to: '/my-sprites' });
   const invalidateSprites = useInvalidateSprites();
@@ -130,7 +135,9 @@ function EditSprite() {
           <Link
             to="/$slug"
             params={{ slug: sprite.data.slug }}
-            search={{}}
+            // …and back here afterwards, rather than to the home the author was
+            // not on: they are in the middle of an edit.
+            state={{ from }}
             className="normal-case hover:text-foreground hover:underline"
           >
             {t('editSprite.slug', { slug: sprite.data.slug })}

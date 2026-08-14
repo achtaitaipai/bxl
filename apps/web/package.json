@@ -16,9 +16,9 @@
   "dependencies": {
     "@repo/api": "workspace:*",
     "@repo/auth": "workspace:*",
+    "@repo/contract": "workspace:*",
     "@repo/env": "workspace:*",
     "@repo/i18n": "workspace:*",
-    "@repo/contract": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-devtools": "^0.10.9",
@@ -37,6 +37,7 @@
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@tanstack/devtools-vite": "^0.8.3",
+    "@tanstack/history": "^1.162.1",
     "@tanstack/router-cli": "^1.132.0",
     "@tanstack/router-plugin": "^1.168.27",
     "@types/node": "catalog:",

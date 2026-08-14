@@ -14,16 +14,16 @@ pnpm --filter @repo/web build
 
 ## Stack
 
-| Concern      | Choice                                            |
-| ------------ | ------------------------------------------------- |
-| Routing      | TanStack Router, file-based, `autoCodeSplitting`  |
-| Server state | TanStack Query + tRPC (`@repo/api`, types only)   |
-| Client state | none — URL search params and `useState`           |
-| Forms        | TanStack Form, validated with `@repo/contract`    |
-| Styling      | Tailwind CSS 4, tokens from `@repo/ui/styles.css` |
-| Components   | `@repo/ui` (Ark UI + tailwind-variants)           |
-| Wording      | `@repo/i18n`                                      |
-| Auth         | Better Auth through `@repo/auth/client`           |
+| Concern      | Choice                                              |
+| ------------ | --------------------------------------------------- |
+| Routing      | TanStack Router, file-based, `autoCodeSplitting`    |
+| Server state | TanStack Query + tRPC (`@repo/api`, types only)     |
+| Client state | none — URL search params, history state, `useState` |
+| Forms        | TanStack Form, validated with `@repo/contract`      |
+| Styling      | Tailwind CSS 4, tokens from `@repo/ui/styles.css`   |
+| Components   | `@repo/ui` (Ark UI + tailwind-variants)             |
+| Wording      | `@repo/i18n`                                        |
+| Auth         | Better Auth through `@repo/auth/client`             |
 
 `@repo/api` must only ever be imported with `import type`. Pulling a _value_
 out of it would drag the tRPC routers — and with them `@repo/db` and the libSQL
@@ -59,7 +59,7 @@ src/
 │       ├── form.ts         # what an author fills in: schema, values, empty sprite
 │       ├── format.ts       # the byline's date, shared by the card and the page
 │       └── tile-size.ts    # how big the home draws its grid — steps, default, classes
-├── hooks/                  # shared hooks
+├── hooks/                  # shared hooks — incl. use-back-to, the way out of a page
 ├── lib/                    # third-party seams only: trpc, query-client
 └── utils/                  # pure helpers: document-title, form-validation, internal-path
 ```
@@ -148,6 +148,32 @@ positions too, or `mandatory` would scroll them back off.
 have to be shared rather than written as classes: the strip sizes itself with
 them, and `scroll-padding-top` reads them so a snapped row does not come to rest
 underneath it.
+
+**Leaving a feed for a fiche and coming back is one journey, and three things
+have to survive it** — the feed, the reader's place in it, and the drawings
+already loaded. None of them is stored in the same place, and none of them is a
+search param.
+
+_Which feed_ is `useBackTo` (`src/hooks/`), a `{ to, search }` pair written onto
+the **history entry** the click creates and read back by `/$slug`. Not the
+address: two readers reach the same sprite from two different feeds, so the way
+out belongs to the step that opened the page and not to the page. Back and
+forward then restore the right one, a shared link carries nothing of whoever
+shared it, and no outside link can forge one — which is why this value needs no
+`internalPath` guard, unlike `?redirect=`. It rides through the sign-in round
+trip on `state: true`, since `?redirect=` comes back on a brand new entry.
+
+_Which row_ is `getScrollRestorationKey` in `src/app/router.tsx`, keyed by
+address rather than by the history entry the router keys by on its own.
+« Retour » is a link, so it pushes, and a pushed entry has never been scrolled;
+keyed by address the feed comes back where the reader left it. A filter and a
+sort are in the address, so two feeds are two keys.
+
+_Which drawings_ is `FEED_STALE_TIME` in `src/lib/query-client`: the feed is
+ranked by like count, so refetching it on the way back can reorder it — and
+restoring a scroll onto a list that then rearranges itself is worse than not
+restoring it. Held as long as the cache entry lives, and no longer; every write
+goes through `useInvalidateSprites` regardless.
 
 **The tRPC proxy is a module singleton, not a hook.** `#/lib/trpc` exports
 `trpc` — built with `createTRPCOptionsProxy`, tRPC's documented setup for an SPA

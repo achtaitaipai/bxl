@@ -137,7 +137,30 @@ export function useToggleSpriteLike() {
     },
 
     // The server counts the rows; its number wins over the guess above.
-    onSuccess: ({ likeCount, likedByMe }, { id }) =>
-      patchSprite(id, (sprite) => ({ ...sprite, likeCount, likedByMe })),
+    onSuccess: ({ likeCount, likedByMe }, { id }) => {
+      patchSprite(id, (sprite) => ({ ...sprite, likeCount, likedByMe }));
+
+      // And the one list this hook cannot rewrite: who liked the sprite.
+      //
+      // Invalidated rather than patched — the opposite of everything above, and
+      // for the reason the feed is not: nothing here is ranked by the count, so
+      // a refetch moves nothing under the reader. What it takes to patch is a
+      // row this mutation does not have. The reader's own name is in
+      // `features/auth`, which a feature may not reach into, and where the row
+      // belongs is the server's ordering, not a guess — a list showing « vous »
+      // in the wrong place, or twice, is worse than one that arrives a moment
+      // late.
+      //
+      // By path rather than by id: the count on the fiche is the only door to
+      // this list, so at most one sprite's is ever cached, and a filter built
+      // from a partial input is a key match to get subtly wrong for nothing.
+      // A closed dialog holds an inactive query, which this leaves stale rather
+      // than refetching — it asks again the next time it is opened.
+      //
+      // Not awaited: the button is disabled while the mutation is in flight,
+      // and returning this promise would keep it disabled for the length of a
+      // refetch nobody is looking at.
+      void queryClient.invalidateQueries(trpc.sprite.likers.pathFilter());
+    },
   });
 }

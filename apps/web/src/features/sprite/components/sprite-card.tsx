@@ -8,16 +8,24 @@ import { SPRITE_DRAFT } from '@repo/contract/sprite';
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
 import { LikeButton } from '#/features/sprite/components/like-button';
+import type { BackTo } from '#/hooks/use-back-to';
 
 type SpriteCardProps = {
   sprite: SpriteListItem;
   /** Drilled down to the like button — see the note on its own prop. */
   isSignedIn: boolean;
+  /** The page this row is read on — see the same prop on `SpriteTile`. */
+  from?: BackTo;
   /** Owner-only controls, rendered under the sprite when provided. */
   actions?: ReactNode;
 };
 
-export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
+export function SpriteCard({
+  sprite,
+  isSignedIn,
+  from,
+  actions,
+}: SpriteCardProps) {
   const { t } = useTranslations();
 
   // Only ever true in « mes sprites »: the feed is served published sprites and
@@ -41,7 +49,7 @@ export function SpriteCard({ sprite, isSignedIn, actions }: SpriteCardProps) {
             <Link
               to="/$slug"
               params={{ slug: sprite.slug }}
-              search={{}}
+              state={{ from }}
               className="hover:underline"
             >
               {sprite.title}

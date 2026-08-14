@@ -36,8 +36,10 @@ function SignUp() {
       // /my-sprites only when nothing asked to come back somewhere: a new account
       // with no history is best greeted by its own empty page, but a visitor
       // interrupted mid-action gets the page — and the intent — they came from.
+      // `state: true` for the same reason as on /sign-in: what the reader was
+      // in the middle of is in the address, and where they were is on the entry.
       onSuccess={() =>
-        router.navigate({ to: search.redirect ?? '/my-sprites' })
+        router.navigate({ to: search.redirect ?? '/my-sprites', state: true })
       }
       redirect={search.redirect}
     />

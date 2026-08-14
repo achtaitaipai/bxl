@@ -1,5 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { Button, type ButtonProps } from '@repo/ui';
+import { Button, cn, type ButtonProps } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
@@ -15,13 +15,21 @@ type LikeButtonProps = {
    */
   isSignedIn: boolean;
   /**
-   * Spells the count out — « 39 j'aime » rather than a heart and a number.
-   * For the fiche, where the control is one of three under a drawing given the
-   * page and has the room; the rows of « mes sprites » keep the compact face.
+   * Whether the number rides along inside the button.
+   *
+   * True on a card, where this control is the only thing that says how the
+   * sprite has been received. False on the fiche, where the count is a control
+   * of its own right beside it — it opens the list of who liked — and printing
+   * it twice would be two answers to one question.
    */
-  labelled?: boolean;
+  showCount?: boolean;
   variant?: ButtonProps['variant'];
   size?: ButtonProps['size'];
+  /**
+   * Merged with the button's own classes — the fiche uses it to pull the
+   * padding in, so the icon and the count beside it read as one control.
+   */
+  className?: string;
 };
 
 /**
@@ -35,9 +43,10 @@ export function LikeButton({
   likeCount,
   likedByMe,
   isSignedIn,
-  labelled,
+  showCount = true,
   variant = 'ghost',
   size = 'sm',
+  className,
 }: LikeButtonProps) {
   const { t } = useTranslations();
   // Where to return after signing in — the same contract `_authenticated`
@@ -54,26 +63,48 @@ export function LikeButton({
       return `${path}?${params.toString()}`;
     },
   });
+  // Not this page, but the one behind it — the entry's own way back, on its way
+  // through the sign-in round trip. Only the link below reads it.
+  const from = useLocation({ select: (location) => location.state.from });
   const toggle = useToggleSpriteLike();
 
-  // The count is the accessible name of the control, so it is announced along
-  // with it; what the click does is carried by `aria-pressed` below, and spelt
-  // out by the tooltip, which is read as the description.
-  const label = t('sprite.like.count', { count: likeCount });
+  const count = t('sprite.like.count', { count: likeCount });
+  // The count is the accessible name wherever it is also the button's face, so
+  // it is announced along with it; what the click does is carried by
+  // `aria-pressed` below, and spelt out by the tooltip, which is read as the
+  // description. Where the number is not on the button — the fiche, whose count
+  // is the control next door — the name is the gesture instead, since a heart
+  // named after a number nobody can see beside it says nothing.
+  const label = showCount
+    ? count
+    : likedByMe
+      ? t('sprite.like.remove')
+      : t('sprite.like.add');
 
   const face = (
     <>
-      <Heart filled={isSignedIn && likedByMe} />
-      <span aria-hidden>{labelled ? label : likeCount}</span>
+      {/* Level with the other icons of whichever row it is in: a number beside
+          it is a card's compact face, alone it is one of the fiche's controls. */}
+      <Heart
+        filled={isSignedIn && likedByMe}
+        className={showCount ? 'size-4' : 'size-5'}
+      />
+      {showCount && <span aria-hidden>{likeCount}</span>}
     </>
   );
 
   if (!isSignedIn) {
     return (
-      <Button variant={variant} size={size} asChild>
+      <Button variant={variant} size={size} className={className} asChild>
         <Link
           to="/sign-in"
           search={{ redirect: href }}
+          // The way out of the fiche, handed on so that it can be handed back:
+          // `?redirect=` brings the reader to this address again, but on a new
+          // history entry, and a new entry knows nothing. Sign-in and sign-up
+          // pass it along between them and back here — see `state: true` on
+          // both of them.
+          state={{ from }}
           aria-label={label}
           title={t('sprite.like.signIn')}
         >
@@ -98,7 +129,7 @@ export function LikeButton({
         onClick={() => toggle.mutate({ id: spriteId, liked: !likedByMe })}
         // The accent marks what the reader has acted on; `destructive` is kept
         // for the failure below.
-        className={likedByMe ? 'text-accent' : undefined}
+        className={cn(likedByMe && 'text-accent', className)}
       >
         {face}
       </Button>
@@ -114,12 +145,12 @@ export function LikeButton({
   );
 }
 
-/** Inline rather than an icon dependency — it is the only one the app needs. */
-function Heart({ filled }: { filled: boolean }) {
+/** Inline rather than an icon dependency, like the four others on the fiche. */
+function Heart({ filled, className }: { filled: boolean; className: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="size-4"
+      className={className}
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={2}

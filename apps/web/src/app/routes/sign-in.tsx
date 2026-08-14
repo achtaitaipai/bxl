@@ -37,7 +37,13 @@ function SignIn() {
 
   return (
     <SignInForm
-      onSuccess={() => router.navigate({ to: search.redirect ?? '/' })}
+      // `state: true` hands the entry's state to the one being pushed: the
+      // interrupted page's own way back travelled here with the reader, and
+      // dropping it would land them somewhere they cannot leave the way they
+      // came. See `useBackTo`.
+      onSuccess={() =>
+        router.navigate({ to: search.redirect ?? '/', state: true })
+      }
       redirect={search.redirect}
     />
   );

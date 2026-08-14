@@ -3,6 +3,7 @@ import type { SpriteListItem } from '@repo/api';
 import { Button } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
+import { useBackTo } from '#/hooks/use-back-to';
 import { useInfiniteScroll } from '#/hooks/use-infinite-scroll';
 import { SpriteTile } from '#/features/sprite/components/sprite-tile';
 import {
@@ -58,6 +59,12 @@ export function SpriteGrid({
   fetchNextPage,
 }: SpriteGridProps) {
   const { t } = useTranslations();
+  // Read once for the whole grid and handed to every cell: it is what a sprite's
+  // own page comes back to, and it is the same answer for all of them. The
+  // search travels with it, so a feed narrowed to a category and shuffled with a
+  // seed is still that feed when the reader returns — at the row they left it
+  // on, which is the router's doing: see `getScrollRestorationKey`.
+  const from = useBackTo();
   const sentinelRef = useInfiniteScroll({
     hasNextPage,
     isFetchingNextPage,
@@ -107,7 +114,7 @@ export function SpriteGrid({
           // one: the cells of a row share a top edge, so the scroller comes to
           // rest on the row rather than on whichever cell it was nearest.
           <li key={sprite.id} className="snap-start">
-            <SpriteTile sprite={sprite} />
+            <SpriteTile sprite={sprite} from={from} />
           </li>
         ))}
       </ul>

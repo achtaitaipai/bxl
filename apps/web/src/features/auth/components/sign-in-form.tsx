@@ -75,6 +75,10 @@ export function SignInForm({ onSuccess, redirect }: SignInFormProps) {
           <Link
             to="/sign-up"
             search={{ redirect }}
+            // The address the visitor is going back to travels in `redirect`,
+            // and where they were before that on the entry — so switching to
+            // the other form must carry both. See `useBackTo`.
+            state={true}
             className="text-foreground hover:underline"
           >
             {t('auth.signIn.createAccount')}
