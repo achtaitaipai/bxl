@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnySQLiteColumn,
   check,
   index,
   integer,
@@ -152,6 +153,23 @@ export const sprite = sqliteTable(
     // vocabulary, and it is written by `@repo/api` alone: nothing a client
     // sends reaches this column.
     license: text('license'),
+    /**
+     * The sprite this one was drawn on top of — « repartir de ce dessin »,
+     * recorded rather than forgotten. Null for a sprite drawn from an empty
+     * artboard, which is most of them.
+     *
+     * `set null` rather than `cascade`: a fork is its author's own drawing from
+     * the moment it exists, and deleting the original must not delete the work
+     * of everyone who started from it. What is lost is the parentage alone.
+     *
+     * Self-referencing, so drizzle needs the return type spelled out — the
+     * table is being defined by the very expression the callback closes over,
+     * and TypeScript cannot infer a column of a table it is still inferring.
+     */
+    forkedFromId: text('forked_from_id').references(
+      (): AnySQLiteColumn => sprite.id,
+      { onDelete: 'set null' },
+    ),
     authorId: text('author_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
@@ -198,6 +216,10 @@ export const sprite = sqliteTable(
       table.id,
     ),
     index('sprite_category_idx').on(table.category),
+    // Walked in one direction only: from a sprite to the drawings made out of
+    // it — the count under the fiche, and the list behind that count. Nothing
+    // ever reads it the other way, a fork knowing its parent by primary key.
+    index('sprite_forked_from_id_idx').on(table.forkedFromId),
     // No index on `status`, and none of the three above prefixed by it: two
     // values of which one is nearly every row is nothing to walk. The feed
     // carries `status = 'published'` as a filter the ordering indexes apply row
@@ -255,6 +277,17 @@ export const spriteLike = sqliteTable(
     // The primary key already covers the (sprite, reader) lookup; this one is
     // for the other direction, which is what the `on delete cascade` walks.
     index('sprite_like_user_id_idx').on(table.userId),
+    // « Qui a aimé », in the order that list is read — the newest first, the
+    // reader's id closing a key two likes can otherwise tie on. The primary key
+    // above finds a sprite's likes but says nothing about their order, so
+    // without this every page of the dialog would sort the whole set again.
+    // Column for column with the ORDER BY, and ascending for the reason the
+    // feed's own indexes are: SQLite walks an ascending index backwards.
+    index('sprite_like_sprite_id_created_at_user_id_idx').on(
+      table.spriteId,
+      table.createdAt,
+      table.userId,
+    ),
   ],
 );
 

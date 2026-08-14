@@ -1,7 +1,9 @@
 import {
   createSpriteInput,
   listSpritesInput,
+  spriteForksInput,
   spriteIdInput,
+  spriteLikersInput,
   spriteSlugInput,
   updateSpriteInput,
 } from '@repo/contract/sprite';
@@ -14,6 +16,8 @@ import {
   getSpriteBySlug,
   likeSprite,
   listSprites,
+  listSpriteForks,
+  listSpriteLikers,
   listSpritesByAuthor,
   publishSprite,
   unlikeSprite,
@@ -42,6 +46,26 @@ export const spriteRouter = router({
   bySlug: publicProcedure.input(spriteSlugInput).query(({ ctx, input }) =>
     getSpriteBySlug({
       slug: input.slug,
+      viewerId: ctx.session?.user.id,
+      t: ctx.t,
+    }),
+  ),
+
+  // The two lists the fiche opens under its own counters. Public like the page
+  // that opens them, and reached by id rather than by address: the reader has
+  // the sprite in front of them, so there is nothing to look up again — and the
+  // service checks that the id is one they were entitled to read.
+  likers: publicProcedure.input(spriteLikersInput).query(({ ctx, input }) =>
+    listSpriteLikers({
+      ...input,
+      viewerId: ctx.session?.user.id,
+      t: ctx.t,
+    }),
+  ),
+
+  forks: publicProcedure.input(spriteForksInput).query(({ ctx, input }) =>
+    listSpriteForks({
+      ...input,
       viewerId: ctx.session?.user.id,
       t: ctx.t,
     }),

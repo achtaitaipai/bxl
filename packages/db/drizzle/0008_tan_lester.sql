@@ -1,0 +1,1 @@
+CREATE INDEX `sprite_like_sprite_id_created_at_user_id_idx` ON `sprite_like` (`sprite_id`,`created_at`,`user_id`);

@@ -50,6 +50,20 @@
       "when": 1786691550623,
       "tag": "0006_sturdy_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1786704447993,
+      "tag": "0007_early_roland_deschain",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1786704707939,
+      "tag": "0008_tan_lester",
+      "breakpoints": true
     }
   ]
 }

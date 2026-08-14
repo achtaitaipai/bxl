@@ -21,6 +21,17 @@ export type SeedSprite = {
   slug: string;
   pixels: string;
   category: SpriteCategory;
+  /**
+   * The drawing this one was started from, named by its slug — « repartir de ce
+   * dessin », as the gallery would have recorded it.
+   *
+   * A handful of these, because the fiche counts them and opens the list behind
+   * the count: without one in the demo data nobody — no developer opening the
+   * app, no test — ever sees that half of the page. `index.ts` resolves the slug
+   * to the id it minted, and refuses a name that is not in this list or that
+   * appears below the sprite claiming it.
+   */
+  forkedFrom?: string;
 };
 
 /**
@@ -122,6 +133,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Fantôme',
     slug: 'fantome',
+    // Le sourire, repris et vidé de ses yeux.
+    forkedFrom: 'sourire',
     category: 'people',
     pixels: draw(
       '--1111--',
@@ -152,6 +165,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Petit bonhomme',
     slug: 'petit-bonhomme',
+    // Le robot, ramené à un bonhomme.
+    forkedFrom: 'robot',
     category: 'people',
     pixels: draw(
       '--6666--',
@@ -214,6 +229,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Cerises',
     slug: 'cerises',
+    // La pomme, dédoublée.
+    forkedFrom: 'pomme',
     category: 'food-drink',
     pixels: draw(
       '---77---',
@@ -432,6 +449,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Briques',
     slug: 'briques',
+    // Le damier, décalé d'une rangée sur deux.
+    forkedFrom: 'damier',
     category: 'tiles',
     pixels: draw(
       '22222222',
@@ -462,6 +481,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Eau',
     slug: 'eau',
+    // L'herbe, retournée et repeinte.
+    forkedFrom: 'herbe',
     category: 'tiles',
     pixels: draw(
       '33333333',
@@ -509,6 +530,8 @@ export const SPRITES: SeedSprite[] = [
   {
     title: 'Diagonales',
     slug: 'diagonales',
+    // Le damier encore, penché.
+    forkedFrom: 'damier',
     category: 'abstract',
     pixels: draw(
       '-33--33-',

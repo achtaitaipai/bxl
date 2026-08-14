@@ -197,9 +197,15 @@ export const spriteStatusInput = z.enum(SPRITE_STATUSES);
  * An SPDX identifier rather than « CC0 1.0 », because what it names is stored:
  * `@repo/db` keeps it on the row and `@repo/api` writes it at publication, and a
  * record has to stay readable by something other than this app's French
- * wording. The reading is `sprite.detail.license` in `@repo/i18n`, and the deed
- * itself is at the address below — served by Creative Commons in the reader's
- * own language, so there is no French URL to pick here.
+ * wording. The reading in French is `terms.license.*` in `@repo/i18n`, and the
+ * deed itself is at the address below — served by Creative Commons in the
+ * reader's own language, so there is no French URL to pick here.
+ *
+ * No sprite prints it any more: the fiche is one screen and the terms are the
+ * same for every drawing on it, so they are said where they decide something —
+ * `/conditions`, and the confirmation an author presses to publish. The column
+ * is still per-row, and for the reason it always was: it records this author's
+ * release under the rule as it stood that day, not the rule.
  *
  * A draft is under no licence at all: it has been handed to nobody. That is why
  * the column is nullable rather than defaulted, and why nothing here is a
@@ -210,6 +216,13 @@ export const SPRITE_LICENSE = 'CC0-1.0';
 export const SPRITE_LICENSE_URL =
   'https://creativecommons.org/publicdomain/zero/1.0/';
 
+// Named on its own because three things validate an id: the procedures,
+// through the object below, the feed's cursor, which carries one as its last
+// field, and the drawing a new sprite says it was started from.
+export const spriteId = z.uuid();
+
+export const spriteIdInput = z.object({ id: spriteId });
+
 // No `slug` here, deliberately: it never arrives from a client. The server
 // derives it from the title on create, and it is read-only from then on.
 export const createSpriteInput = z.object({
@@ -219,13 +232,13 @@ export const createSpriteInput = z.object({
   // Publishing stays the default gesture: a caller that says nothing about the
   // status — every client written before this field existed — still publishes.
   status: spriteStatusInput.default(SPRITE_PUBLISHED),
+  // Which sprite this one was started from — « repartir de ce dessin » carries
+  // it from the fiche to the editor and the editor sends it back. Optional
+  // because most sprites start from an empty artboard, and a claim rather than
+  // a fact: the server keeps it only if the id still names a sprite the author
+  // could have started from. See `createSprite` in `@repo/api`.
+  forkedFrom: spriteId.optional(),
 });
-
-// Named on its own because two things validate an id: the procedures, through
-// the object below, and the feed's cursor, which carries one as its last field.
-export const spriteId = z.uuid();
-
-export const spriteIdInput = z.object({ id: spriteId });
 
 // The address a sprite is reachable at. The alphabet is exactly what `slugify`
 // in `@repo/api` produces, so anything the router's `$slug` segment picks up
@@ -242,10 +255,37 @@ export const spriteSlugInput = z.object({ slug: spriteSlug });
 // there. Omitted rather than ignored, so « repasser en brouillon » is not a
 // request the server has to refuse — it is one no client can phrase.
 // `sprite.publish` is the one way the status ever moves, and it takes an id.
+//
+// And without the parentage, for the same shape of reason: what a drawing was
+// started from is a fact about the moment it was made, like the slug derived
+// from its first title. An edit that could move it would let an author claim a
+// lineage after the fact, and would move a counter under someone else's fiche.
 export const updateSpriteInput = createSpriteInput
-  .omit({ status: true })
+  .omit({ status: true, forkedFrom: true })
   .extend(spriteIdInput.shape);
+
+/**
+ * One page of the two lists a fiche opens: who liked the sprite, and what was
+ * drawn out of it.
+ *
+ * The same shape as `listSpritesInput`'s own pagination — one sprite's id, a
+ * page size, and the opaque cursor the previous page ended on — because they
+ * are paginated the same way, by a keyset over the ordering the list is read
+ * in. Two exports rather than one shared object: they answer different
+ * questions, and a limit or a filter added to one of them must not silently
+ * appear on the other.
+ */
+const relationPage = {
+  limit: z.number().int().min(1).max(50).default(SPRITE_PAGE_SIZE),
+  cursor: z.string().optional(),
+};
+
+export const spriteLikersInput = spriteIdInput.extend(relationPage);
+
+export const spriteForksInput = spriteIdInput.extend(relationPage);
 
 export type ListSpritesInput = z.infer<typeof listSpritesInput>;
 export type CreateSpriteInput = z.infer<typeof createSpriteInput>;
 export type UpdateSpriteInput = z.infer<typeof updateSpriteInput>;
+export type SpriteLikersInput = z.infer<typeof spriteLikersInput>;
+export type SpriteForksInput = z.infer<typeof spriteForksInput>;

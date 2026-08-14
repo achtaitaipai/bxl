@@ -37,6 +37,37 @@ async function ensureUser({ name, email }: { name: string; email: string }) {
   return result.user.id;
 }
 
+/**
+ * The id of the sprite a seed entry says it was drawn out of — `null` for the
+ * ones drawn from an empty artboard, which is most of them.
+ *
+ * Two things are refused rather than left to the database. A slug naming
+ * nothing would arrive as a foreign key violation halfway through the insert,
+ * which says nothing about the typo that caused it; and a parent listed *after*
+ * its fork would too — the rows go in as one statement, in array order, and
+ * SQLite checks an immediate foreign key as each row lands.
+ */
+function parentIdOf(index: number, idBySlug: Map<string, string>) {
+  const parentSlug = SPRITES[index]?.forkedFrom;
+  if (!parentSlug) return null;
+
+  const parentId = idBySlug.get(parentSlug);
+  if (!parentId) {
+    throw new Error(
+      `Seed sprite "${SPRITES[index]?.slug}" forks "${parentSlug}", which is not in the list.`,
+    );
+  }
+
+  const parentIndex = SPRITES.findIndex((entry) => entry.slug === parentSlug);
+  if (parentIndex > index) {
+    throw new Error(
+      `Seed sprite "${SPRITES[index]?.slug}" forks "${parentSlug}", which is listed after it.`,
+    );
+  }
+
+  return parentId;
+}
+
 async function seed() {
   console.log('Seeding demo accounts…');
   const authorIds: string[] = [];
@@ -75,15 +106,22 @@ async function seed() {
   // SQLite does not promise to follow: the likes below have to be matched to
   // the sprite they were computed for, and an id chosen up front is the only way
   // to say which that is.
-  const rows = SPRITES.map((entry, index) => {
+  const drawn = SPRITES.map((entry, index) => {
     const authorId = authorIds[index % authorIds.length];
     if (!authorId) {
       throw new Error('No demo user to attribute the sprites to.');
     }
 
     const createdAt = new Date(now - index * ONE_HOUR);
+
     return {
-      ...entry,
+      // Field by field rather than spread: `forkedFrom` is not one of these —
+      // it names a slug, and what the column takes is the id of the row that
+      // slug belongs to, resolved below once every row has one.
+      title: entry.title,
+      slug: entry.slug,
+      pixels: entry.pixels,
+      category: entry.category,
       id: crypto.randomUUID(),
       authorId,
       createdAt,
@@ -98,6 +136,14 @@ async function seed() {
       likeCount: likersFor(index).length,
     };
   });
+
+  // The lineage, in a second pass: a fork names its parent by slug, and the ids
+  // are minted above.
+  const idBySlug = new Map(drawn.map((row) => [row.slug, row.id]));
+  const rows = drawn.map((row, index) => ({
+    ...row,
+    forkedFromId: parentIdOf(index, idBySlug),
+  }));
 
   await db.insert(sprite).values(rows);
 

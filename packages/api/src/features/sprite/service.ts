@@ -5,9 +5,22 @@ import { sprite, spriteLike, user } from '@repo/db/schema';
 // other string — but in the locale *this* request asked for.
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, desc, eq, exists, like, lt, ne, or, sql } from 'drizzle-orm';
-import type { SQL, SQLWrapper } from 'drizzle-orm';
 import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  like,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import {
+  DEFAULT_SPRITE_SORT,
   SLUG_MAX_LENGTH,
   SPRITE_LICENSE,
   SPRITE_PUBLISHED,
@@ -24,6 +37,8 @@ import type { Sprite } from '@repo/db/schema';
 import type {
   CreateSpriteInput,
   ListSpritesInput,
+  SpriteForksInput,
+  SpriteLikersInput,
   SpriteSort,
   UpdateSpriteInput,
 } from '@repo/contract/sprite';
@@ -37,19 +52,34 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const CURSOR_SEPARATOR = '|';
 
 /**
- * One column of an ordering key, and the two directions a cursor travels it.
+ * One column of an ordering key, as the *reading* half of pagination sees it:
+ * the WHERE clause of the next page compares `column` against what `decode`
+ * read back out of the cursor it was handed.
+ *
+ * Split from the half below because the two lists a fiche opens — who liked the
+ * sprite, and what was drawn out of it — paginate over rows of another shape
+ * entirely, and everything except cutting the cursor is the same code.
+ */
+type CursorKey = {
+  /** What the list is ordered by, and what the next page's WHERE compares. */
+  column: SQLWrapper;
+  /** The cursor's value, on its way back out. `undefined` when it is not one. */
+  decode: (raw: string) => unknown;
+};
+
+/**
+ * …plus the direction that cuts a cursor from the last row of a page.
  *
  * A sort is nothing but a list of these: the ORDER BY reads their `column`, the
  * cursor is their `encode` joined, and the WHERE clause of the next page is
  * their `decode` compared back against the same columns.
+ *
+ * Generic in the row, defaulting to the feed's: every field below reads a
+ * sprite, and `likedAtField` further down reads a like.
  */
-type CursorField = {
-  /** What the feed is ordered by, and what the next page's WHERE compares. */
-  column: SQLWrapper;
+type CursorField<Row = CursorRow> = CursorKey & {
   /** The row's value, on its way into the cursor. */
-  encode: (row: CursorRow) => string;
-  /** …and back out of it. `undefined` when the field is not what it claims. */
-  decode: (raw: string) => unknown;
+  encode: (row: Row) => string;
 };
 
 const likeCountField: CursorField = {
@@ -204,11 +234,11 @@ function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
   }
 }
 
-function encodeCursor(row: CursorRow, fields: CursorField[]) {
+function encodeCursor<Row>(row: Row, fields: CursorField<Row>[]) {
   return fields.map((field) => field.encode(row)).join(CURSOR_SEPARATOR);
 }
 
-function decodeCursor(cursor: string, fields: CursorField[], t: TranslateFn) {
+function decodeCursor(cursor: string, fields: CursorKey[], t: TranslateFn) {
   const parts = cursor.split(CURSOR_SEPARATOR);
   const values = fields.map((field, index) =>
     field.decode(
@@ -241,7 +271,7 @@ function decodeCursor(cursor: string, fields: CursorField[], t: TranslateFn) {
  * One branch per field, which is what makes a two-column key and a
  * three-column one the same code.
  */
-function afterCursor(fields: CursorField[], values: unknown[]) {
+function afterCursor(fields: CursorKey[], values: unknown[]) {
   return or(
     ...fields.map((field, index) =>
       and(
@@ -280,6 +310,34 @@ function likedBy(viewerId: string | undefined): SQL<boolean> {
         ),
       ),
   ).mapWith(Boolean);
+}
+
+/** The same table under a second name, for the correlated count below. */
+const forkedSprite = alias(sprite, 'fork');
+
+/**
+ * How many sprites were drawn out of the one being selected.
+ *
+ * A correlated subquery rather than a counter column beside `like_count`: that
+ * one is denormalised because the feed is *ordered* by it and a keyset cannot
+ * paginate a `count(*)` — nothing orders by this one. It is read on a single
+ * address, one row at a time, off an index over `forked_from_id`.
+ *
+ * Published forks alone. A drawing set aside is a fork nobody can open, and the
+ * list behind this number serves the same rows the feed would — so counting a
+ * draft here would advertise a link that leads nowhere for everyone but its
+ * author. It joins the count on the day its author publishes it.
+ */
+function forkCount(): SQL<number> {
+  return sql<number>`(${db
+    .select({ forks: count() })
+    .from(forkedSprite)
+    .where(
+      and(
+        eq(forkedSprite.forkedFromId, sprite.id),
+        eq(forkedSprite.status, SPRITE_PUBLISHED),
+      ),
+    )})`.mapWith(Number);
 }
 
 /**
@@ -396,11 +454,18 @@ async function querySprites({
   limit,
   cursor,
   authorId,
+  forkedFromId,
   viewerId,
   includeDrafts,
   t,
 }: ListSpritesInput & {
   authorId?: string;
+  /**
+   * Narrows the list to the sprites drawn out of one drawing — the fiche's own
+   * list of forks. A filter like the category above, so the keyset is untouched
+   * by it and the list paginates like every other.
+   */
+  forkedFromId?: string;
   viewerId?: string;
   /**
    * Whether the caller is entitled to the sprites their author set aside.
@@ -428,6 +493,7 @@ async function querySprites({
         // the sort's own key either way, so all three still paginate.
         matchesQuery(q),
         authorId ? eq(sprite.authorId, authorId) : undefined,
+        forkedFromId ? eq(sprite.forkedFromId, forkedFromId) : undefined,
         // Constant across the pages of one feed, so the keyset is untouched by
         // it: a cursor still points at the row it was cut from.
         includeDrafts ? undefined : eq(sprite.status, SPRITE_PUBLISHED),
@@ -469,6 +535,156 @@ export function listSpritesByAuthor(
 }
 
 /**
+ * Whether the caller may read this sprite at all — the predicate `getSpriteBySlug`
+ * carries in its WHERE clause, asked on its own.
+ *
+ * The two lists below open from the fiche and are reached by id rather than by
+ * address, so neither goes through that query: without this they would answer
+ * for a draft, and « zéro j'aime » on an id is still the answer that the id
+ * names something. Same `NOT_FOUND` as an unclaimed address, for the same
+ * reason it is spelled out there.
+ */
+async function assertSpriteReadable({
+  id,
+  viewerId,
+  t,
+}: {
+  id: string;
+  viewerId?: string;
+  t: TranslateFn;
+}) {
+  const [row] = await db
+    .select({ one: sql`1` })
+    .from(sprite)
+    .where(
+      and(
+        eq(sprite.id, id),
+        or(
+          eq(sprite.status, SPRITE_PUBLISHED),
+          viewerId ? eq(sprite.authorId, viewerId) : undefined,
+        ),
+      ),
+    )
+    .limit(1);
+
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: t('error.sprite.notFound'),
+    });
+  }
+}
+
+/**
+ * What was drawn out of one sprite — the list behind the fork count.
+ *
+ * The feed's own query, narrowed to one parent: a fork is a sprite like any
+ * other, so it is read through the same columns, ordered the newest first like
+ * the gallery's default, and paginated by the same keyset. Drafts are out of it
+ * for the reason `forkCount` gives — the number and the list have to agree.
+ */
+export async function listSpriteForks({
+  id,
+  limit,
+  cursor,
+  viewerId,
+  t,
+}: SpriteForksInput & { viewerId?: string; t: TranslateFn }) {
+  await assertSpriteReadable({ id, viewerId, t });
+
+  return querySprites({
+    forkedFromId: id,
+    sort: DEFAULT_SPRITE_SORT,
+    limit,
+    cursor,
+    viewerId,
+    includeDrafts: false,
+    t,
+  });
+}
+
+/**
+ * When a reader liked the sprite, and the id that closes the key.
+ *
+ * The two columns of `spriteLike` the list below is ordered by, read the way the
+ * feed's own key is — most significant first, both DESC. The date alone would
+ * not do: two readers can like within the same millisecond, and a key that ties
+ * lets a page cut through the middle of the tie and lose a row.
+ */
+const likedAtField: CursorField<LikerRow> = {
+  column: spriteLike.createdAt,
+  encode: (row) => row.likedAt.toISOString(),
+  decode: (raw) => {
+    const parsed = new Date(raw);
+
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  },
+};
+
+const likerIdField: CursorField<LikerRow> = {
+  column: spriteLike.userId,
+  encode: (row) => row.id,
+  // Not `spriteId`, which validates a uuid: this is a reader's id, and Better
+  // Auth mints those in its own alphabet. Non-empty is the whole rule — the
+  // comparison it feeds is against a column, and a value naming nobody matches
+  // nobody.
+  decode: (raw) => (raw === '' ? undefined : raw),
+};
+
+type LikerRow = { id: string; name: string; likedAt: Date };
+
+/**
+ * Who liked one sprite, most recent first.
+ *
+ * Public, like the address it opens from: the gallery is readable signed out and
+ * so is what it has been given. The name and nothing else — an email is not the
+ * sort of thing a count should let anyone enumerate.
+ */
+export async function listSpriteLikers({
+  id,
+  limit,
+  cursor,
+  viewerId,
+  t,
+}: SpriteLikersInput & { viewerId?: string; t: TranslateFn }) {
+  await assertSpriteReadable({ id, viewerId, t });
+
+  const fields = [likedAtField, likerIdField];
+  const after = cursor
+    ? afterCursor(fields, decodeCursor(cursor, fields, t))
+    : undefined;
+
+  const rows = await db
+    .select({
+      id: user.id,
+      name: user.name,
+      likedAt: spriteLike.createdAt,
+    })
+    .from(spriteLike)
+    .innerJoin(user, eq(spriteLike.userId, user.id))
+    .where(and(eq(spriteLike.spriteId, id), after))
+    .orderBy(desc(spriteLike.createdAt), desc(spriteLike.userId))
+    // One row past the page, as everywhere here: its presence is the answer to
+    // « is there more ».
+    .limit(limit + 1);
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+
+  return {
+    items: page.map((row) => ({
+      id: row.id,
+      name: row.name,
+      // Serialised here for the reason `toSpriteItem` gives: without a
+      // transformer the client receives a string either way.
+      likedAt: row.likedAt.toISOString(),
+    })),
+    nextCursor: hasMore && last ? encodeCursor(last, fields) : null,
+  };
+}
+
+/**
  * One sprite by its address — the page a slug actually leads to.
  *
  * Public, and the only read that is: a slug is what an author hands around, so
@@ -490,7 +706,10 @@ export async function getSpriteBySlug({
   t: TranslateFn;
 }) {
   const [row] = await db
-    .select(spriteColumns(viewerId))
+    // The fork count is this read's alone, and not part of `spriteColumns`: it
+    // is a subquery per row, and the feed renders twenty rows a page without
+    // showing the number on any of them.
+    .select({ ...spriteColumns(viewerId), forkCount: forkCount() })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
     .where(
@@ -513,8 +732,14 @@ export async function getSpriteBySlug({
     });
   }
 
-  return toSpriteItem(row);
+  return { ...toSpriteItem(row), forkCount: row.forkCount };
 }
+
+/**
+ * One sprite as its own page reads it: everything a card holds, plus the number
+ * only this screen shows — how many drawings were made out of it.
+ */
+export type SpriteDetail = Awaited<ReturnType<typeof getSpriteBySlug>>;
 
 /** The edit form's loader: scoped to the owner, so a foreign id reads as 404. */
 export async function getOwnedSprite({
@@ -676,6 +901,24 @@ async function assertPixelsFree(
   }
 }
 
+/**
+ * The id a new sprite claims to have been drawn out of, checked against what is
+ * actually out there — `null` when it names nothing published.
+ *
+ * Inside the caller's transaction, so the parent cannot be deleted between this
+ * read and the insert that references it: the foreign key would then fail on a
+ * statement the author has no way to understand.
+ */
+async function resolveForkParent(tx: Transaction, id: string) {
+  const [parent] = await tx
+    .select({ id: sprite.id })
+    .from(sprite)
+    .where(and(eq(sprite.id, id), eq(sprite.status, SPRITE_PUBLISHED)))
+    .limit(1);
+
+  return parent?.id ?? null;
+}
+
 export async function createSprite({
   input,
   authorId,
@@ -685,6 +928,10 @@ export async function createSprite({
   authorId: string;
   t: TranslateFn;
 }) {
+  // Pulled out of the payload: what goes on the row is an id this transaction
+  // has checked, and the rest of `input` is columns of this table.
+  const { forkedFrom, ...values } = input;
+
   return db.transaction(async (tx) => {
     // A draft claims no drawing, so it is not held to one being free — the
     // check comes back when the sprite is published, in `updateSprite` or in
@@ -709,9 +956,20 @@ export async function createSprite({
     const [row] = await tx
       .insert(sprite)
       .values({
-        ...input,
+        ...values,
         slug,
         authorId,
+        // The drawing this one was started from, kept only if it is still one
+        // the author could have started from. Dropped rather than refused when
+        // it is not: the original may have been deleted or set back out of
+        // reach between the editor opening and the sprite being sent, and none
+        // of that is the author's doing — losing the parentage costs them a
+        // line under someone else's fiche, losing the drawing would cost them
+        // their work. Which is also what `on delete set null` does to a fork
+        // whose original goes away later.
+        forkedFromId: forkedFrom
+          ? await resolveForkParent(tx, forkedFrom)
+          : null,
         // The licence is stamped by whichever write puts the sprite in the
         // world — this one when the author publishes outright, `publishSprite`
         // when they saved a draft first. Never taken from `input`: what a
