@@ -48,24 +48,7 @@ describe('a draft and the public feed', () => {
     expect(ids(found)).not.toContain(draft.id);
   });
 
-  it('is handed to its author by profile.drafts, with its status', async () => {
-    const author = await createUser();
-    const draft = await createSpriteRow({
-      authorId: author.id,
-      status: 'draft',
-    });
-    await createSpriteRow({ authorId: author.id });
-
-    const mine = await caller(sessionFor(author)).profile.drafts({ limit: 10 });
-
-    // Drafts and nothing else: this list feeds the private strip, and a
-    // published sprite there would be a second copy of a tile in the gallery
-    // right below it.
-    expect(ids(mine)).toEqual([draft.id]);
-    expect(mine.items[0]?.status).toBe('draft');
-  });
-
-  it('is kept out of the gallery, its own author included', async () => {
+  it('stands in its author own gallery, carrying its status', async () => {
     const author = await createUser();
     const draft = await createSpriteRow({
       authorId: author.id,
@@ -73,10 +56,33 @@ describe('a draft and the public feed', () => {
     });
     const published = await createSpriteRow({ authorId: author.id });
 
-    // The same answer to both, which is the rule: a profile's gallery shows its
-    // owner exactly what it shows a stranger, or they cannot tell what they
-    // have actually put out.
-    for (const session of [null, sessionFor(author)]) {
+    const mine = await caller(sessionFor(author)).profile.sprites({
+      handle: author.handle,
+      limit: 10,
+    });
+
+    // One list rather than a gallery and a private strip beside it. The status
+    // travels with the row because it is what the tile fades on.
+    expect(ids(mine)).toHaveLength(2);
+    expect(ids(mine)).toContain(draft.id);
+    expect(ids(mine)).toContain(published.id);
+    expect(mine.items.find((item) => item.id === draft.id)?.status).toBe(
+      'draft',
+    );
+  });
+
+  it('is kept out of that gallery for everyone else', async () => {
+    const author = await createUser();
+    const stranger = await createUser();
+    const draft = await createSpriteRow({
+      authorId: author.id,
+      status: 'draft',
+    });
+    const published = await createSpriteRow({ authorId: author.id });
+
+    // Signed out and signed in as somebody else are one answer: the drawing is
+    // its author's until they release it.
+    for (const session of [null, sessionFor(stranger)]) {
       const seen = await caller(session).profile.sprites({
         handle: author.handle,
         limit: 10,

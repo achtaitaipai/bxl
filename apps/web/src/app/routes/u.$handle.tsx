@@ -5,32 +5,25 @@ import { DEFAULT_PROFILE_TAB, PROFILE_TABS } from '@repo/contract/profile';
 import { Button, cn } from '@repo/ui';
 import { z } from 'zod';
 
+import { CHROME_BAR_CLASS } from '#/app/chrome';
 import {
   profileLikesQueryOptions,
   profileQueryOptions,
   profileSpritesQueryOptions,
-  useProfileDraftsQuery,
   useProfileLikesQuery,
   useProfileQuery,
   useProfileSpritesQuery,
 } from '#/features/profile/api/get-profile';
 import { ProfileHeader } from '#/features/profile/components/profile-header';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
-import { SpriteGridSize } from '#/features/sprite/components/sprite-grid-size';
-import { SpriteList } from '#/features/sprite/components/sprite-list';
-import { MySpriteActions } from '#/features/sprite/components/my-sprite-actions';
-import { LicenseNotice } from '#/features/sprite/components/license-notice';
-import {
-  DEFAULT_SPRITE_TILE_SIZE,
-  SPRITE_TILE_SIZES,
-} from '#/features/sprite/tile-size';
+import type { SpriteTileSize } from '#/features/sprite/tile-size';
 import { apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
 
 /**
- * The tab and the tile size live in the URL, like the home feed's own controls
- * and for the same reasons: a link handed to someone opens the way the reader
- * left it, and a reload does not undo a choice.
+ * The tab lives in the URL, like the home feed's own controls and for the same
+ * reasons: a link handed to someone opens the way the reader left it, and a
+ * reload does not undo a choice.
  */
 const searchInput = z.object({
   // `PROFILE_TABS` rather than `profileTabInput`, whose `.default()` would write
@@ -38,8 +31,18 @@ const searchInput = z.object({
   // default tab is what an address that says nothing means, and the component
   // reads it as such — the same call the home feed makes about its ordering.
   tab: z.enum(PROFILE_TABS).optional().catch(undefined),
-  size: z.enum(SPRITE_TILE_SIZES).optional().catch(undefined),
 });
+
+/**
+ * One size, and no control to change it — unlike the home feed.
+ *
+ * The last step, one sprite per row, snaps the document, and this page opens on
+ * something the home feed does not have above its grid: the author's header. A
+ * mandatory snap has no rest position over it, so the scroller pulls the first
+ * row up the moment the reader stops, and the page cannot be held at the top.
+ * `large` reads a gallery as a gallery and leaves the header where it belongs.
+ */
+const PROFILE_TILE_SIZE: SpriteTileSize = 'large';
 
 export const Route = createFileRoute('/u/$handle')({
   validateSearch: searchInput,
@@ -64,9 +67,8 @@ export const Route = createFileRoute('/u/$handle')({
 
 function Profile() {
   const { handle } = Route.useParams();
-  const { tab = DEFAULT_PROFILE_TAB, size } = Route.useSearch();
+  const { tab = DEFAULT_PROFILE_TAB } = Route.useSearch();
   const { t } = useTranslations();
-  const navigate = Route.useNavigate();
 
   const profile = useProfileQuery(handle);
 
@@ -75,13 +77,7 @@ function Profile() {
   const likes = useProfileLikesQuery(handle, tab === 'likes');
   const list = tab === 'likes' ? likes : sprites;
 
-  // Only ever asked for on one's own page, and only when there is something to
-  // ask for: the count comes down with the profile, so the strip below costs a
-  // request exactly when it has rows to show.
-  const drafts = useProfileDraftsQuery(Boolean(profile.data?.draftCount));
-
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const draftItems = drafts.data?.pages.flatMap((page) => page.items) ?? [];
 
   if (profile.error) {
     return (
@@ -107,48 +103,20 @@ function Profile() {
         </div>
       </div>
 
-      {/* The reader's own drawings, set aside — above the tabs rather than
-          inside them, because this strip is not a tab: nobody else can see it,
-          and it is the one part of the page that is a workspace rather than a
-          gallery. It is what « mes sprites » was for. */}
-      {profile.data?.isMe && draftItems.length > 0 && (
-        <section className="border-b border-border bg-surface px-4 py-6 sm:px-8">
-          <div className="mx-auto w-full max-w-2xl">
-            <h2 className="text-lg font-semibold">
-              {t('profile.draftsTitle')}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t('profile.draftsSubtitle')}
-            </p>
-            <div className="mt-2">
-              {/* « Publier » is the one control here that releases a drawing,
-                  and every row of this strip has one. */}
-              <LicenseNotice message={t('mySprites.licenseNotice')} />
-            </div>
-            <div className="mt-6">
-              <SpriteList
-                sprites={draftItems}
-                // Nothing to read: this strip only renders on one's own page.
-                isSignedIn
-                isPending={drafts.isPending}
-                error={drafts.error}
-                emptyMessage={t('mySprites.empty')}
-                hasNextPage={drafts.hasNextPage}
-                isFetchingNextPage={drafts.isFetchingNextPage}
-                fetchNextPage={drafts.fetchNextPage}
-                renderActions={(sprite) => (
-                  <MySpriteActions
-                    spriteId={sprite.id}
-                    status={sprite.status}
-                  />
-                )}
-              />
-            </div>
-          </div>
-        </section>
-      )}
+      {/* No strip of one's own drawings above the tabs any more: a drawing set
+          aside is one of this author's drawings, so it is in the gallery with
+          the rest, dimmed — see `SpriteTile`. The server puts it there for its
+          author alone, which is what makes the first tab the same list for
+          everyone and a longer one for the person whose page it is. */}
 
-      <div className="sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center justify-between gap-4 border-b border-border bg-background px-4 sm:px-8">
+      {/* It leaves with the header rather than staying behind it, which is what
+          makes the two read as one bar — see `CHROME_BAR_CLASS`. Without it the
+          strip stays pinned an `--app-header` below the top edge and the gallery
+          scrolls through the gap the header left. */}
+      <div
+        data-app-chrome
+        className={`sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center justify-between gap-4 border-b border-border bg-background px-4 sm:px-8 ${CHROME_BAR_CLASS}`}
+      >
         {/* Two tabs, as links: each is an address, so both are hoverable,
             openable in a tab and preloaded like every other link on the site.
             `role="tablist"` would promise arrow-key navigation between panels
@@ -165,23 +133,6 @@ function Profile() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
-          <SpriteGridSize
-            value={size ?? DEFAULT_SPRITE_TILE_SIZE}
-            onChange={(next) => {
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  size: next === DEFAULT_SPRITE_TILE_SIZE ? undefined : next,
-                }),
-                // Redrawn rather than refetched, replacing rather than stacking,
-                // and staying where the reader was — see the same control on the
-                // home feed for all three.
-                replace: true,
-                resetScroll: false,
-              });
-            }}
-          />
-
           {/* Only on one's own page, and this is where « mes sprites » kept it:
               a new account lands here with an empty gallery, and without this
               the only invitation to draw is on the home feed it just left. */}
@@ -196,7 +147,7 @@ function Profile() {
       <div className="px-4 py-[var(--app-gutter)] sm:px-8">
         <SpriteGrid
           sprites={items}
-          size={size ?? DEFAULT_SPRITE_TILE_SIZE}
+          size={PROFILE_TILE_SIZE}
           isPending={list.isPending}
           error={list.error}
           emptyMessage={

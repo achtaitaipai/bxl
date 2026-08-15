@@ -120,16 +120,17 @@ test.describe('a sprite at its own address', () => {
 
     // The drawing travels in the URL rather than as an id, so the editor opens
     // on it without a second read — 64 characters of palette digits and
-    // transparency, which is the format `spritePixels` accepts. The id rides
-    // along beside it, and it is the whole of what makes the fork countable:
-    // the drawing fills the artboard, this is what the new sprite records
-    // itself as coming from.
+    // transparency, which is the format `spritePixels` accepts. The title and
+    // the category ride along, which is what fills in the form under the
+    // artboard. And the id, which is the whole of what makes the fork
+    // countable: the drawing fills the artboard, this is what the new sprite
+    // records itself as coming from.
     const start = page.getByRole('link', {
       name: t('sprite.detail.duplicate'),
     });
     await expect(start).toHaveAttribute(
       'href',
-      /^\/sprites\/new\?sprite=[-0-9]{64}&from=[0-9a-f-]{36}$/,
+      /^\/sprites\/new\?sprite=[-0-9]{64}&title=[^&]+&category=[a-z-]+&from=[0-9a-f-]{36}$/,
     );
     const address = (await start.getAttribute('href')) ?? '';
 

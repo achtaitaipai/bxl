@@ -167,9 +167,9 @@ export function SpriteSpecimen({
           controls rather than one because they do two things, and they are set
           tight against each other because they are about one. */}
       <div className="flex shrink-0 flex-wrap items-center gap-4 border-t border-foreground py-2">
-        {/* Gone on a draft, exactly as on its card in « mes sprites »: the
-            server refuses a like on a drawing nobody can reach, and the one
-            person who can open this page is the author it would refuse. */}
+        {/* Gone on a draft: the server refuses a like on a drawing nobody can
+            reach, and the one person who can open this page is the author it
+            would refuse. */}
         {!isDraft && (
           <div className="flex items-center">
             <LikeButton
@@ -185,11 +185,14 @@ export function SpriteSpecimen({
           </div>
         )}
 
-        {/* The drawing, handed to the editor as a starting point — and, unless
-            this is a draft, the sprite it will be recorded as coming from. */}
+        {/* The drawing, handed to the editor as a starting point — with the
+            title and the category it is filed under, and, unless this is a
+            draft, the sprite it will be recorded as coming from. */}
         <div className="flex items-center">
           <ForkSpriteLink
             pixels={pixels}
+            title={sprite.title}
+            category={sprite.category}
             spriteId={isDraft ? undefined : sprite.id}
             className="px-2"
           />
@@ -200,7 +203,10 @@ export function SpriteSpecimen({
 
         {/* What the reader takes away, at the other end of the row: the left of
             it is what the sprite has been given, this is what it gives back. */}
-        <div className="ml-auto flex items-center gap-1">
+        {/* Wrapping, and right-aligned when it does: the author's controls are
+            the longest thing in this row — « publier », « supprimer » and what
+            either of them has to report when it fails. */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {/* The author's way back to their own drawing. Only theirs — the
               server scopes the edit form to the owner anyway, so this is the
               affordance rather than the rule. Beside « télécharger » rather
@@ -208,10 +214,10 @@ export function SpriteSpecimen({
               reading of it. */}
           {isOwner && (
             <>
-              {/* « En faire mon avatar », when the route supplies it. Here
-                  rather than on the profile because this is where the drawing
-                  is shown at full size — which is the moment somebody decides
-                  it is the one they want to be known by. */}
+              {/* « En faire mon avatar », « publier », « supprimer » — whatever
+                  the route supplies. Here rather than on the profile because
+                  this is where the drawing is shown at full size, which is the
+                  moment somebody decides what to do with it. */}
               {ownerActions}
               <Button variant="ghost" size="sm" asChild>
                 <Link

@@ -1,10 +1,18 @@
 import { Link } from '@tanstack/react-router';
 import { Button, type Sprite } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
+import type { SpriteCategory } from '@repo/contract/sprite';
 
 type ForkSpriteLinkProps = {
   /** Carried in the URL, so the editor opens on the drawing with no round trip. */
   pixels: Sprite;
+  /**
+   * The form the new artboard opens on, filled in the same way and for the same
+   * reason: someone taking a drawing up is making a version of it, so the title
+   * and the shelf it sits on are the parent's until they say otherwise.
+   */
+  title: string;
+  category: SpriteCategory;
   /**
    * …and the sprite it came from, so what is made out of it can be counted.
    * Absent on a draft: nothing anyone can reach was started from it, and the
@@ -25,6 +33,8 @@ type ForkSpriteLinkProps = {
  */
 export function ForkSpriteLink({
   pixels,
+  title,
+  category,
   spriteId,
   className,
 }: ForkSpriteLinkProps) {
@@ -34,7 +44,7 @@ export function ForkSpriteLink({
     <Button variant="ghost" size="md" className={className} asChild>
       <Link
         to="/sprites/new"
-        search={{ sprite: pixels, from: spriteId }}
+        search={{ sprite: pixels, title, category, from: spriteId }}
         aria-label={t('sprite.detail.duplicate')}
         title={t('sprite.detail.duplicate')}
       >

@@ -51,7 +51,21 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await page.getByRole('link', { name: t('header.newSprite') }).click();
   await expect(page).toHaveURL(/\/sprites\/new$/);
 
-  await page.getByLabel(t('sprite.form.title')).fill(title);
+  // The screen opens on a name rather than on an empty line — two words of the
+  // Glitch list and a hyphen. Asserted as a shape and not as a value, it being
+  // random by design.
+  const titleField = page.getByLabel(t('sprite.form.title'));
+  await expect(titleField).toHaveValue(/^[a-z]+-[a-z]+$/);
+
+  await titleField.fill(title);
+  // Off the default, so everything downstream that reads this back — the
+  // confirmation before publishing, and the artboard a fork of this drawing
+  // opens on — is asserting a value somebody chose rather than the one every
+  // empty form starts on.
+  const category = t('sprite.category.objects');
+  await page
+    .getByLabel(t('sprite.form.category'))
+    .selectOption({ label: category });
 
   // The drawing. `spritePixels` refuses an untouched canvas, so these two
   // clicks are load-bearing: remove them and the submit below fails validation.
@@ -109,15 +123,15 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-  // The card for the sprite just drawn — in the drafts strip, which is the one
-  // part of a profile its owner alone can see, and the only place a row still
-  // carries controls. The account is one run old, so it owns nothing else, but
-  // scoping says what the clicks are aimed at.
+  // The cell for the sprite just drawn — in the gallery, with everything else
+  // this author has drawn: a drawing set aside is one of their drawings, shown
+  // faded and to them alone. The account is one run old, so it owns nothing
+  // else, but scoping says what the clicks are aimed at.
   const card = (name: string) =>
     page.getByRole('article').filter({ hasText: name });
 
-  // Exact: « Publier » is a button in this same card, and the badge is the word
-  // on its own.
+  // What the fade says for whoever cannot see it, and the one assertion an
+  // opacity can be made with: the cell carries the word, out of sight.
   const draftBadge = (name: string) =>
     card(name).getByText(t('sprite.status.draft'), { exact: true });
 
@@ -151,19 +165,21 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
     visitorPage.getByRole('heading', { level: 1, name: t('notFound.title') }),
   ).toBeVisible();
 
-  await page.goBack();
-  await expect(page).toHaveURL(/\/u\//);
-  // The row offers the shortcut, and the edit screen takes it further: this
-  // spec goes through the latter, which is the one that saves and publishes in
-  // a single gesture — the failure mode worth a browser is an edit that lands
-  // published without carrying what was just typed.
+  // Still on the draft's own page, which is where an author's controls live
+  // now: the gallery behind it is a wall of drawings and nothing else, so this
+  // is the one screen that offers to release the drawing or to destroy it.
   await expect(
-    card(title).getByRole('button', { name: t('mySprites.publish') }),
+    page.getByRole('button', { name: t('sprite.detail.publish') }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: t('common.delete') }),
   ).toBeVisible();
 
-  await card(title)
-    .getByRole('link', { name: t('common.edit') })
-    .click();
+  // That button publishes in one press and a confirmation; the edit screen
+  // takes it further, and this spec goes through the latter — the failure mode
+  // worth a browser is an edit that lands published without carrying what was
+  // just typed.
+  await page.getByRole('link', { name: t('common.edit') }).click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
   const editedTitle = `${title} (corrigée)`;
@@ -172,10 +188,14 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // edited — which is the assertion this whole detour exists for: what the
   // confirmation names is what the save is about to carry.
   await page.getByRole('button', { name: t('editSprite.publish') }).click();
+  const confirmDialog = page.getByRole('dialog', {
+    name: t('sprite.publish.confirmTitle', { title: editedTitle }),
+  });
+  await expect(confirmDialog).toBeVisible();
+  // Both facts publishing fixes, read back over the backdrop that has just
+  // covered the two controls they were typed and picked in.
   await expect(
-    page.getByRole('dialog', {
-      name: t('sprite.publish.confirmTitle', { title: editedTitle }),
-    }),
+    confirmDialog.getByText(t('sprite.publish.confirmCategory', { category })),
   ).toBeVisible();
   await page
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
@@ -183,13 +203,11 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
 
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: editedTitle })).toBeVisible();
-  // Published, so it has left the drafts strip for the gallery — where a tile
-  // is a drawing and a title and nothing else. Both assertions below say the
-  // same thing from two sides: there is no card left to carry either.
+  // Published, so the cell has stopped saying it is not: the marker is gone,
+  // and the tile carries no control either way — a gallery is a wall of
+  // drawings whatever the status of the row behind one.
   await expect(draftBadge(editedTitle)).toBeHidden();
-  await expect(
-    card(editedTitle).getByRole('button', { name: t('mySprites.publish') }),
-  ).toBeHidden();
+  await expect(card(editedTitle).getByRole('button')).toHaveCount(0);
 
   await visitorPage.reload();
   await expect(
@@ -220,10 +238,17 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
       color: t('sprite.color.red'),
     }),
   );
-  // The title is not copied — the author names their own version.
-  await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue('');
+  // The title and the category come over with the drawing: a fork is a version
+  // of something, so the form opens on what its parent said rather than on
+  // nothing, and the author edits from there.
+  await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue(
+    editedTitle,
+  );
+  // The category is read back off the confirmation below rather than off the
+  // select, whose value is an enum this tier cannot import — the wording is
+  // what it has, and the dialog prints it.
 
-  // …and naming it is all this would do: the drawing is the one published
+  // …and renaming it is all this would do: the drawing is the one published
   // above, which `sprite_pixels_unique` allows exactly one sprite to hold. The
   // refusal is worded rather than a driver message, which is the whole point of
   // the check that precedes the insert.
@@ -231,10 +256,12 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // Two presses, not one: the create screen asks before it publishes, over the
   // title it is about to publish. Nothing leaves the browser until the second.
   await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  const copyDialog = page.getByRole('dialog', {
+    name: t('sprite.publish.confirmTitle', { title: `${title} (copie)` }),
+  });
+  await expect(copyDialog).toBeVisible();
   await expect(
-    page.getByRole('dialog', {
-      name: t('sprite.publish.confirmTitle', { title: `${title} (copie)` }),
-    }),
+    copyDialog.getByText(t('sprite.publish.confirmCategory', { category })),
   ).toBeVisible();
   await page
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })

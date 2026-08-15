@@ -1,23 +1,11 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useForm } from '@tanstack/react-form';
-import {
-  Button,
-  Dialog,
-  DialogBackdrop,
-  DialogContent,
-  DialogDescription,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-  PIXEL_COLOR_NAMES,
-  PixelEditor,
-  Select,
-} from '@repo/ui';
+import { Button, PIXEL_COLOR_NAMES, PixelEditor, Select } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_CATEGORIES, TITLE_MAX_LENGTH } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
-import { LicenseNotice } from '#/features/sprite/components/license-notice';
+import { PublishConfirmDialog } from '#/features/sprite/components/publish-confirm-dialog';
 import {
   EMPTY_SPRITE,
   spriteFormInput,
@@ -85,8 +73,8 @@ type SpriteStudioProps = {
  *
  * What that leaves out is the warning. Publishing is one-way, and this screen
  * says so at the moment it is true — in the confirmation the publishing button
- * opens, over the title about to go out — rather than in a paragraph read
- * before the first pixel is drawn.
+ * opens, which reads the title and the category back over the drawing they
+ * belong to — rather than in a paragraph read before the first pixel is drawn.
  *
  * Both screens that hold a drawing are this one. They differ by their two
  * buttons and by the line under the title, which is what the props above are:
@@ -400,43 +388,20 @@ export function SpriteStudio({
         </form.Field>
 
         {/* What publishing costs, at the moment it is about to happen and over
-          the drawing it is about to happen to. Not a second submit: the form
-          has already validated and parsed by the time this opens, so the
-          confirmation only has to decide. */}
-        <Dialog
-          open={confirming !== null}
-          onOpenChange={({ open }) => !open && setConfirming(null)}
-        >
-          <DialogPortal>
-            <DialogBackdrop className="fixed inset-0 z-50 bg-foreground/50" />
-            <DialogPositioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-              <DialogContent className="flex w-full max-w-lg flex-col gap-4 border border-foreground bg-surface p-6 outline-none">
-                <DialogTitle className="font-display text-3xl tracking-[0.005em] text-balance uppercase">
-                  {t('sprite.publish.confirmTitle', {
-                    title: confirming?.values.title ?? '',
-                  })}
-                </DialogTitle>
-                <DialogDescription asChild>
-                  <LicenseNotice message={t('sprite.license.notice')} />
-                </DialogDescription>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Button
-                    disabled={pending}
-                    onClick={() => {
-                      confirming?.run(confirming.values);
-                      setConfirming(null);
-                    }}
-                  >
-                    {t('sprite.publish.confirmSubmit')}
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirming(null)}>
-                    {t('sprite.publish.confirmCancel')}
-                  </Button>
-                </div>
-              </DialogContent>
-            </DialogPositioner>
-          </DialogPortal>
-        </Dialog>
+          the drawing it is about to happen to — the title and the category
+          included, which on this screen are the two controls the backdrop has
+          just covered. Not a second submit: the form has already validated and
+          parsed by the time this opens, so the confirmation only has to
+          decide. */}
+        <PublishConfirmDialog
+          sprite={confirming?.values ?? null}
+          pending={pending}
+          onConfirm={() => {
+            confirming?.run(confirming.values);
+            setConfirming(null);
+          }}
+          onCancel={() => setConfirming(null)}
+        />
       </form>
     </main>
   );

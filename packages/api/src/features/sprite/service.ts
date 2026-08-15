@@ -26,7 +26,6 @@ import {
   SPRITE_PUBLISHED,
   spriteId,
 } from '@repo/contract/sprite';
-import type { SpriteStatus } from '@repo/contract/sprite';
 import { fold } from '@repo/contract/slug';
 import { toProfileAvatar } from '#features/profile/avatar';
 import {
@@ -502,7 +501,6 @@ async function querySprites({
   authorId,
   forkedFromId,
   likedByUserId,
-  status,
   viewerId,
   includeDrafts,
   t,
@@ -523,13 +521,6 @@ async function querySprites({
    * which is what lets the tab paginate at all.
    */
   likedByUserId?: string;
-  /**
-   * One status rather than both — the drafts strip on one's own profile, which
-   * is the only list that wants published sprites left out. Read together with
-   * `includeDrafts`, which is still what decides whether drafts are the
-   * caller's to see at all.
-   */
-  status?: SpriteStatus;
   viewerId?: string;
   /**
    * Whether the caller is entitled to the sprites their author set aside.
@@ -564,7 +555,6 @@ async function querySprites({
         // Constant across the pages of one feed, so the keyset is untouched by
         // it: a cursor still points at the row it was cut from.
         includeDrafts ? undefined : eq(sprite.status, SPRITE_PUBLISHED),
-        status ? eq(sprite.status, status) : undefined,
         after,
       ),
     )
@@ -598,13 +588,14 @@ export function listSprites(
  * reading: an author sees their own drafts, a visitor sees what was published.
  * Stated as `viewerId === authorId` rather than as a flag the caller passes,
  * so there is no way to ask for a stranger's drafts by getting an argument
- * wrong.
+ * wrong. And no status to narrow by either, for the same reason: the tab is
+ * everything its author has, and a filter here would be a second rule about
+ * drafts sitting next to the one that decides.
  */
 export function listSpritesByAuthor(
   input: ListSpritesInput & {
     authorId: string;
     viewerId?: string;
-    status?: SpriteStatus;
     t: TranslateFn;
   },
 ) {

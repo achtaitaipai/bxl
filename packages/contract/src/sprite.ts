@@ -223,10 +223,19 @@ export const spriteId = z.uuid();
 
 export const spriteIdInput = z.object({ id: spriteId });
 
+// Named on its own for the reason `spriteId` above is: two things validate a
+// title, the form below and the address « repartir de ce dessin » builds, which
+// carries the parent's title over to the new artboard.
+export const spriteTitle = z
+  .string()
+  .trim()
+  .min(TITLE_MIN_LENGTH)
+  .max(TITLE_MAX_LENGTH);
+
 // No `slug` here, deliberately: it never arrives from a client. The server
 // derives it from the title on create, and it is read-only from then on.
 export const createSpriteInput = z.object({
-  title: z.string().trim().min(TITLE_MIN_LENGTH).max(TITLE_MAX_LENGTH),
+  title: spriteTitle,
   pixels: spritePixels,
   category: spriteCategoryInput,
   // Publishing stays the default gesture: a caller that says nothing about the

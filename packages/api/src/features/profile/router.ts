@@ -3,11 +3,7 @@ import {
   setAvatarInput,
   updateProfileInput,
 } from '@repo/contract/profile';
-import {
-  listSpritesInput,
-  SPRITE_DRAFT,
-  SPRITE_PUBLISHED,
-} from '@repo/contract/sprite';
+import { listSpritesInput } from '@repo/contract/sprite';
 
 import { protectedProcedure, publicProcedure, router } from '#lib/trpc';
 import {
@@ -60,13 +56,16 @@ export const profileRouter = router({
       return listSpritesByAuthor({
         ...input,
         authorId,
-        // Published only, and for everyone — the author included. This tab is
-        // the gallery, and it has to show its owner exactly what it shows a
-        // stranger, or they cannot tell what they have actually put out. Their
-        // drafts are on the same page, in the private strip `drafts` below
-        // feeds, and a drawing in both places would be one drawing read twice.
-        status: SPRITE_PUBLISHED,
-        // Still read: it is what fills in `likedByMe` on each tile.
+        // No status filter, so the tab is everything this author has: published
+        // for whoever is reading, and their drafts on top of it when the author
+        // is the one reading. `listSpritesByAuthor` decides that from
+        // `viewerId === authorId` and never from a flag — a stranger cannot ask
+        // for the drafts by getting an argument wrong.
+        //
+        // One list rather than a gallery and a private strip beside it: a
+        // drawing set aside is one of the author's drawings, and reading it as
+        // « not yet out » is what the dimmed tile says. `viewerId` is also what
+        // fills in `likedByMe` on each of them.
         viewerId: ctx.session?.user.id,
         t: ctx.t,
       });
@@ -87,19 +86,6 @@ export const profileRouter = router({
         t: ctx.t,
       });
     }),
-
-  // The drawings the reader has set aside, on their own profile and nowhere
-  // else. Protected and taking no handle at all: this list is not addressable,
-  // it is the session's own.
-  drafts: protectedProcedure.input(listSpritesInput).query(({ ctx, input }) =>
-    listSpritesByAuthor({
-      ...input,
-      authorId: ctx.session.user.id,
-      viewerId: ctx.session.user.id,
-      status: SPRITE_DRAFT,
-      t: ctx.t,
-    }),
-  ),
 
   update: protectedProcedure
     .input(updateProfileInput)

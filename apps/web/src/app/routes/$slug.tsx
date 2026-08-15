@@ -18,6 +18,8 @@ import {
 } from '#/features/sprite/api/get-sprite-by-slug';
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
+import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
+import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { SetAvatarButton } from '#/features/profile/components/set-avatar-button';
 import { MessageScreen } from '#/app/components/message-screen';
 import { BACK_TO_HOME } from '#/hooks/use-back-to';
@@ -90,6 +92,9 @@ function SpritePage() {
   const navigate = Route.useNavigate();
   // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
+  // Where a deletion leaves the author: the page they were reading is the page
+  // that has just stopped existing.
+  const goToMyProfile = useGoToMyProfile();
   const sprite = useSpriteBySlugQuery(slug);
   const toggle = useToggleSpriteLike();
 
@@ -162,11 +167,27 @@ function SpritePage() {
           // sprites » was replaced by a public gallery, this fiche is the only
           // way an author reaches the editor for a sprite already published.
           isOwner={session?.user.id === sprite.data.author.id}
-          // The one control on this page that writes to a profile rather than
-          // to the sprite. Handed down as a slot for the reason its own prop
-          // gives: `features/sprite` may not read `features/profile`, and the
-          // route may read both.
-          ownerActions={<SetAvatarButton spriteId={sprite.data.id} />}
+          // Everything an author may do to their own drawing that is not
+          // « Modifier ». Assembled here rather than in the component for the
+          // reason the line above gives, and for one more: `SetAvatarButton`
+          // writes to a profile, `features/sprite` may not read
+          // `features/profile`, and the route may read both — which is also
+          // where the way out after a deletion comes from.
+          ownerActions={
+            <>
+              <SetAvatarButton
+                spriteId={sprite.data.id}
+                status={sprite.data.status}
+              />
+              <SpriteOwnerActions
+                spriteId={sprite.data.id}
+                title={sprite.data.title}
+                category={sprite.data.category}
+                status={sprite.data.status}
+                onDeleted={goToMyProfile}
+              />
+            </>
+          }
           backTo={from ?? BACK_TO_HOME}
         />
       ) : (

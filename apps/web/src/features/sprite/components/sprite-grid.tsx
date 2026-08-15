@@ -17,7 +17,7 @@ type SpriteGridProps = {
   /** Which step the reader is on — the floor of every track. See `tile-size.ts`. */
   size: SpriteTileSize;
   isPending: boolean;
-  /** The query's failure, worded here — see the same prop on `SpriteList`. */
+  /** The query's failure, worded here rather than by the calling route. */
   error?: unknown;
   /** Translated by the calling route: what « rien » means depends on the screen. */
   emptyMessage: string;
@@ -38,10 +38,11 @@ const GRID_CLASS = 'grid';
 /**
  * The public feed as a grid of drawings, a page at a time.
  *
- * `SpriteList` is the other face of the same data — a row per sprite, with the
- * owner's controls beside it, which is what « mes sprites » needs. Here the
- * sprite is the whole point, so the cell is a drawing with a title under it and
- * nothing more.
+ * The only face the data has: there is no list-with-controls beside it any
+ * more, because there is no screen left that wants one — a drawing set aside is
+ * a cell of this grid like any other, faded, and what its author may do to it
+ * is on the page the cell opens. So a cell is a drawing with a title under it
+ * and nothing more, wherever the grid is read.
  *
  * At the last size step the rows snap. Which is a property of the scroller
  * rather than of this list, and the scroller is the document — so the component
@@ -120,8 +121,9 @@ export function SpriteGrid({
       </ul>
 
       {/* Watched by the observer, and kept out of the list so it is not
-          announced as a cell. Unmounted while the last fetch is in error — see
-          the same note on `SpriteList`. */}
+          announced as a cell. Unmounted while the last fetch is in error, or
+          the observer would ask for the page that has just failed as fast as
+          the retry can refuse it. */}
       {!errorMessage && <div ref={sentinelRef} aria-hidden className="h-px" />}
 
       {/* Both feet are snap positions of their own. Under `mandatory` — which is

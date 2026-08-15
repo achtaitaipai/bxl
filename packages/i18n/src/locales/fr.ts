@@ -179,21 +179,28 @@ export const fr = {
   'sprite.detail.downloadSize': '{{size}} px',
   'sprite.detail.downloadNative': 'Taille native',
   'sprite.detail.share': 'Partager',
+  // What an author may do to their own drawing from its page, and what either
+  // gesture says when the server refuses it. « Publier » is here rather than in
+  // a list, because a profile's gallery carries no controls beside a tile: a
+  // drawing set aside is followed to its own page like any other.
+  'sprite.detail.publish': 'Publier',
+  'sprite.detail.publishError': 'Publication impossible : {{message}}',
+  'sprite.detail.deleteError': 'Suppression impossible : {{message}}',
+  // The word on a drawing nobody but its author can reach — on its page, and
+  // read out for whoever cannot see the tile it fades on the gallery.
   'sprite.status.draft': 'Brouillon',
 
-  // What publishing costs, said wherever a button does it. This wording is for
-  // the two screens where one drawing is about to go out — the create screen and
-  // the edit screen of a draft. « Mes sprites » says the same rule about a list
-  // rather than about a drawing, and carries `mySprites.licenseNotice` for it;
-  // the link after either one goes to the same page.
+  // What publishing costs, said wherever a button does it: the create screen,
+  // the edit screen of a draft, and the draft's own page. All three ask over
+  // the drawing itself, and the link after any of them goes to the same page.
   'sprite.license.notice':
     "En publiant, vous placez ce dessin dans le domaine public sous licence CC0 1.0 : n'importe qui pourra le reprendre, le modifier et s'en servir, même commercialement, sans vous demander. C'est définitif.",
   'sprite.license.link': 'Conditions et licence',
 
-  // The confirmation the publishing button opens, on both screens that draw —
-  // « Publier » when creating, « Enregistrer et publier » on a draft. The
-  // notice above is what it reads, at the moment it is true rather than over an
-  // artboard nothing has been drawn on yet.
+  // The confirmation the publishing button opens, on the two screens that draw
+  // — « Publier » when creating, « Enregistrer et publier » on a draft — and on
+  // the draft's own page. The notice above is what it reads, at the moment it
+  // is true rather than over an artboard nothing has been drawn on yet.
   //
   // Named after the drawing, since an author may have several on the go, and
   // the two ways out say which gesture they are rather than « oui » and
@@ -201,11 +208,13 @@ export const fr = {
   'sprite.publish.confirmTitle': 'Publier « {{title}} » ?',
   'sprite.publish.confirmSubmit': 'Publier pour de bon',
   'sprite.publish.confirmCancel': 'Revenir au dessin',
+  'sprite.publish.confirmCategory': 'Catégorie : {{category}}',
   'sprite.fork.count': 'Repris {{count}} fois',
   'sprite.fork.see': 'Voir ce qui en a été tiré',
   'sprite.fork.empty': "Personne n'est encore reparti de ce dessin.",
+  // One label and no companion: a face is changed by wearing another drawing,
+  // so the sprite already worn offers nothing rather than a way back.
   'sprite.avatar.set': 'En faire mon avatar',
-  'sprite.avatar.unset': "Ce n'est plus mon avatar",
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
@@ -244,17 +253,6 @@ export const fr = {
   'home.size.medium': 'Vignettes moyennes',
   'home.size.large': 'Grandes vignettes',
   'home.size.full': 'Un sprite par ligne',
-
-  // The drafts strip on one's own profile — what « mes sprites » left behind
-  // when that page became a public gallery. The heading and the sentence under
-  // it are `profile.drafts*`; these are the controls on a row, and the one
-  // line that stands in for the strip when it is empty.
-  'mySprites.empty': "Vous n'avez encore rien dessiné. À vous de jouer.",
-  'mySprites.deleteError': 'Suppression impossible : {{message}}',
-  'mySprites.publish': 'Publier',
-  'mySprites.publishError': 'Publication impossible : {{message}}',
-  'mySprites.licenseNotice':
-    'Publier un brouillon place le dessin dans le domaine public sous licence CC0 1.0, pour de bon.',
 
   // New sprite
   // Only the tab wears it: the screen is the artboard, and the title an author
@@ -336,14 +334,16 @@ export const fr = {
   'error.profile.nameTaken': 'Ce nom est déjà pris.',
   'error.profile.nameUnaddressable':
     "Ce nom ne peut pas servir d'adresse. Ajoutez des lettres ou des chiffres.",
+  'error.profile.avatarNotPublished':
+    "Il faut publier ce dessin avant d'en faire son avatar.",
   'profile.title': 'Profil de {{name}}',
   'profile.tabSprites': 'Sprites',
   'profile.tabLikes': "J'aime",
-  'profile.spritesEmpty': "Aucun sprite publié pour l'instant.",
+  // « publié » would be a claim about a list that also holds this author's
+  // brouillons when they are the one reading it — and an empty gallery has
+  // neither, whoever is looking.
+  'profile.spritesEmpty': "Aucun sprite pour l'instant.",
   'profile.likesEmpty': "Aucun sprite aimé pour l'instant.",
-  'profile.draftsTitle': 'Vos brouillons',
-  'profile.draftsSubtitle':
-    "Vous seul les voyez. Publiez-les pour qu'ils rejoignent la galerie.",
   'profile.countSprites': '{{count}} sprites',
   'profile.countLikes': "{{count}} j'aime",
   'profile.edit': 'Modifier le profil',

@@ -8,7 +8,7 @@ import {
 } from '@repo/db/schema';
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { SPRITE_PUBLISHED } from '@repo/contract/sprite';
 import { handleFromName } from '@repo/contract/profile';
@@ -59,15 +59,28 @@ type ProfileRow = {
  * *orders* by these, they are read one profile at a time, and both walk an index
  * (`sprite_author_id_idx`, `sprite_like_user_id_idx`).
  *
- * Published only, on both. The count under a public page has to mean what the
- * tab under it shows.
+ * Both count what the tab under them shows, which is the only rule these two
+ * numbers have to keep. For the likes that is « published only » whoever is
+ * reading; for the sprites it depends on who is reading, because the first tab
+ * does: an author's own drafts are in their gallery, dimmed, and a stranger
+ * never sees them.
  */
-function publishedSpriteCount() {
+function visibleSpriteCount(viewerId: string | undefined) {
   return sql<number>`(${db
     .select({ total: count() })
     .from(sprite)
     .where(
-      and(eq(sprite.authorId, user.id), eq(sprite.status, SPRITE_PUBLISHED)),
+      and(
+        eq(sprite.authorId, user.id),
+        // `or` drops an `undefined` branch, so a visitor with no session reads
+        // exactly « published only » rather than a condition with a hole in it
+        // — the same shape `getSpriteBySlug` uses to open a draft to the one
+        // person entitled to it.
+        or(
+          eq(sprite.status, SPRITE_PUBLISHED),
+          viewerId ? eq(user.id, viewerId) : undefined,
+        ),
+      ),
     )})`.mapWith(Number);
 }
 
@@ -123,12 +136,6 @@ export type ProfileDetail = ProfileSummary & {
   links: string[];
   spriteCount: number;
   likeCount: number;
-  /**
-   * How many drawings this reader has set aside, or null when the page is not
-   * their own. Null rather than zero on purpose: the strip it feeds is private,
-   * and « no drafts » and « none of your business » must not be one answer.
-   */
-  draftCount: number | null;
   /** Whether the reader is looking at themselves — what puts « Modifier » on the page. */
   isMe: boolean;
 };
@@ -152,7 +159,7 @@ export async function getProfileByHandle({
   const [row] = await db
     .select({
       ...profileColumns,
-      spriteCount: publishedSpriteCount(),
+      spriteCount: visibleSpriteCount(viewerId),
       likeCount: likedSpriteCount(),
     })
     .from(userProfile)
@@ -168,28 +175,14 @@ export async function getProfileByHandle({
     });
   }
 
-  const isMe = row.id === viewerId;
-
   return {
     ...toProfile(row),
     bio: row.bio,
     links: await linksFor(row.id),
     spriteCount: row.spriteCount,
     likeCount: row.likeCount,
-    draftCount: isMe ? await draftCountFor(row.id) : null,
-    isMe,
+    isMe: row.id === viewerId,
   };
-}
-
-async function draftCountFor(userId: string): Promise<number> {
-  const [row] = await db
-    .select({ total: count() })
-    .from(sprite)
-    .where(
-      and(eq(sprite.authorId, userId), ne(sprite.status, SPRITE_PUBLISHED)),
-    );
-
-  return row?.total ?? 0;
 }
 
 /**
@@ -311,19 +304,28 @@ export async function updateProfile({
 }
 
 /**
- * Wearing one of one's own drawings, or taking it off.
+ * Wearing one of one's own drawings.
  *
  * Called from the sprite's own page rather than from a picker on the profile —
  * see `setAvatarInput` in `@repo/contract/profile` for why. One consequence
  * shapes this function: the caller names a sprite it is looking at, so this is
  * also the only place that has to ask whether the sprite is theirs.
  *
- * Drafts are allowed. An avatar is worn, not published: it shows the drawing at
- * the size of a thumbnail and hands nobody the address behind it, so a drawing
- * still being worked on is a face like any other.
+ * Published drawings only. An avatar is the one drawing a reader is shown of
+ * someone before they have opened anything — on every byline, beside every
+ * comment — and a face that leads to an address nobody but its owner can open
+ * is a dead end offered to everyone. Wearing a drawing is publishing it by
+ * another door, so it goes through the front one first.
  *
- * No transaction: one row, one column. `null` puts the account back on the
- * drawing its seed makes, which it has had all along.
+ * Two ways to say no, and they are not the same answer: a drawing that is not
+ * the reader's gets the `NOT_FOUND` an id naming nothing gets, and a draft that
+ * *is* theirs is told what it is missing — they own it, so nothing leaks.
+ *
+ * It only ever sets. There is no gesture that clears the column — a face is
+ * changed by choosing another one, and the only thing that puts an account back
+ * on its seed is deleting the drawing it wears, which the foreign key handles.
+ *
+ * No transaction: one row, one column.
  */
 export async function setProfileAvatar({
   userId,
@@ -331,25 +333,34 @@ export async function setProfileAvatar({
   t,
 }: {
   userId: string;
-  spriteId: string | null;
+  spriteId: string;
   t: TranslateFn;
 }): Promise<void> {
-  if (spriteId) {
-    const [owned] = await db
-      .select({ id: sprite.id })
-      .from(sprite)
-      .where(and(eq(sprite.id, spriteId), eq(sprite.authorId, userId)))
-      .limit(1);
+  const [owned] = await db
+    .select({ status: sprite.status })
+    .from(sprite)
+    .where(and(eq(sprite.id, spriteId), eq(sprite.authorId, userId)))
+    .limit(1);
 
-    // One's own drawings only. Same `NOT_FOUND` as an id naming nothing, for
-    // the reason `getSpriteBySlug` spells out: answering « it exists but is not
-    // yours » is answering that it exists.
-    if (!owned) {
-      throw new TRPCError({
-        code: 'NOT_FOUND',
-        message: t('error.sprite.notFound'),
-      });
-    }
+  // One's own drawings only. Same `NOT_FOUND` as an id naming nothing, for the
+  // reason `getSpriteBySlug` spells out: answering « it exists but is not
+  // yours » is answering that it exists.
+  if (!owned) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: t('error.sprite.notFound'),
+    });
+  }
+
+  // The page hides the offer on a draft, so this is the second line rather than
+  // the one the reader normally meets. It stays a real check: the status only
+  // ever moves one way, but it moves — a draft published in another tab is the
+  // same id answering differently a second later.
+  if (owned.status !== SPRITE_PUBLISHED) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: t('error.profile.avatarNotPublished'),
+    });
   }
 
   await db

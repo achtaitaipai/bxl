@@ -22,9 +22,11 @@ const PROFILE = {
 };
 
 const PROTECTED = [
-  ['profile.drafts', () => caller().profile.drafts({ limit: 10 })],
   ['profile.update', () => caller().profile.update(PROFILE)],
-  ['profile.setAvatar', () => caller().profile.setAvatar({ spriteId: null })],
+  [
+    'profile.setAvatar',
+    () => caller().profile.setAvatar({ spriteId: SOME_UUID }),
+  ],
   ['sprite.byId', () => caller().sprite.byId({ id: SOME_UUID })],
   ['sprite.create', () => caller().sprite.create(SPRITE)],
   ['sprite.update', () => caller().sprite.update({ id: SOME_UUID, ...SPRITE })],

@@ -35,13 +35,6 @@ export const profileLikesQueryOptions = (handle: string) =>
     { getNextPageParam, staleTime: FEED_STALE_TIME },
   );
 
-/** The reader's own drafts — the strip only they see, on their own profile. */
-export const profileDraftsQueryOptions = () =>
-  trpc.profile.drafts.infiniteQueryOptions(
-    { limit: SPRITE_PAGE_SIZE },
-    { getNextPageParam, staleTime: FEED_STALE_TIME },
-  );
-
 /**
  * The reader's own profile, or null signed out.
  *
@@ -77,8 +70,4 @@ export function useProfileSpritesQuery(handle: string, enabled: boolean) {
 
 export function useProfileLikesQuery(handle: string, enabled: boolean) {
   return useInfiniteQuery({ ...profileLikesQueryOptions(handle), enabled });
-}
-
-export function useProfileDraftsQuery(enabled: boolean) {
-  return useInfiniteQuery({ ...profileDraftsQueryOptions(), enabled });
 }

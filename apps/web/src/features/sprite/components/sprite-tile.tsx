@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router';
 import type { SpriteListItem } from '@repo/api';
-import { SpriteView } from '@repo/ui';
+import { cn, SpriteView } from '@repo/ui';
+import { useTranslations } from '@repo/i18n/react';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import type { BackTo } from '#/hooks/use-back-to';
 
@@ -27,10 +29,32 @@ type SpriteTileProps = {
  * — a link named twice over is what wrapping the drawing in it too would give
  * a screen reader — and the pseudo-element makes the drawing above it clickable
  * all the same.
+ *
+ * A drawing its author has set aside is shown here too, on their own profile
+ * and nowhere else — the server hands it to nobody else — and it is shown
+ * faded: it is one of their drawings, so it belongs in the gallery, but it is
+ * not out in the world yet and the cell should not claim it is. Faded rather
+ * than badged, so the row still reads as a row of drawings; back to full
+ * strength under the cursor and under the focus ring, because a cell being
+ * pointed at is a cell being read.
  */
 export function SpriteTile({ sprite, from }: SpriteTileProps) {
+  const { t } = useTranslations();
+  const isDraft = sprite.status === SPRITE_DRAFT;
+
   return (
-    <article className="group relative flex flex-col">
+    <article
+      className={cn(
+        'group relative flex flex-col',
+        isDraft &&
+          'opacity-45 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100',
+      )}
+    >
+      {/* What the fade says, for whoever is not looking at it. First in the
+          cell, so it is heard before the drawing it qualifies rather than after
+          the link it does not belong to. */}
+      {isDraft && <span className="sr-only">{t('sprite.status.draft')}</span>}
+
       <div className="p-2">
         <SpriteView
           value={sprite.pixels}

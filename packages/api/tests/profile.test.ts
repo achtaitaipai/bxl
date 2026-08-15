@@ -147,29 +147,50 @@ describe('profile.setAvatar', () => {
     });
   });
 
-  it('wears a drawing still set aside', async () => {
+  it('refuses a drawing still set aside', async () => {
     const reader = await createUser();
     const draft = await createSpriteRow({
       authorId: reader.id,
       status: 'draft',
     });
 
-    // An avatar is worn, not published: it shows the drawing at a thumbnail's
-    // size and hands nobody the address behind it.
+    // An avatar travels on every byline, and the address behind it has to open
+    // for whoever follows it. Not the `NOT_FOUND` a stranger's sprite gets:
+    // this one is the reader's, and they are told what it is missing.
     await expect(
       caller(sessionFor(reader)).profile.setAvatar({ spriteId: draft.id }),
-    ).resolves.toBeUndefined();
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('takes it off again, back to the drawing the seed makes', async () => {
+  it('changes face by wearing another drawing', async () => {
+    const reader = await createUser();
+    const first = await createSpriteRow({ authorId: reader.id });
+    const second = await createSpriteRow({ authorId: reader.id });
+
+    await caller(sessionFor(reader)).profile.setAvatar({ spriteId: first.id });
+    await caller(sessionFor(reader)).profile.setAvatar({ spriteId: second.id });
+
+    // The only gesture there is: the procedure sets, and nothing clears. See
+    // `setAvatarInput`.
+    await expect(
+      caller().profile.byHandle({ handle: reader.handle }),
+    ).resolves.toMatchObject({
+      avatar: { pixels: second.pixels },
+      avatarSpriteId: second.id,
+    });
+  });
+
+  it('falls back to the seed when the drawing worn is deleted', async () => {
     const reader = await createUser();
     const own = await createSpriteRow({ authorId: reader.id });
 
     await caller(sessionFor(reader)).profile.setAvatar({ spriteId: own.id });
-    await caller(sessionFor(reader)).profile.setAvatar({ spriteId: null });
+    await caller(sessionFor(reader)).sprite.remove({ id: own.id });
 
-    // Never faceless: the seed has been there since sign-up, and null is what
-    // hands the account back to it.
+    // The one way back to the drawing the seed makes, now that there is no
+    // « take it off »: deleting the sprite costs its author their avatar, not
+    // their account — the foreign key is `set null`, and the seed has been
+    // there since sign-up. Nobody ends up faceless.
     await expect(
       caller().profile.byHandle({ handle: reader.handle }),
     ).resolves.toMatchObject({
@@ -192,7 +213,7 @@ describe('profile.setAvatar', () => {
 });
 
 describe('profile.byHandle', () => {
-  it('counts the published sprites and the likes', async () => {
+  it('counts the sprites a visitor can see, and the likes', async () => {
     const reader = await createUser();
     await createSpriteRow({ authorId: reader.id });
     await createSpriteRow({ authorId: reader.id, status: 'draft' });
@@ -204,6 +225,20 @@ describe('profile.byHandle', () => {
     // The number under a public page has to mean what the tab under it shows,
     // so the draft is in neither.
     expect(profile).toMatchObject({ spriteCount: 1, likeCount: 0 });
+  });
+
+  it('counts the drafts in for the author, whose gallery holds them', async () => {
+    const reader = await createUser();
+    await createSpriteRow({ authorId: reader.id });
+    await createSpriteRow({ authorId: reader.id, status: 'draft' });
+
+    const mine = await caller(sessionFor(reader)).profile.byHandle({
+      handle: reader.handle,
+    });
+
+    // The same rule read from the other side: an author's first tab shows their
+    // drafts, faded, so the number over it says two.
+    expect(mine).toMatchObject({ spriteCount: 2 });
   });
 
   it('leaves a liked drawing out of the count once it is no longer published', async () => {
@@ -229,16 +264,15 @@ describe('profile.byHandle', () => {
 
   it('tells the reader apart from everyone else', async () => {
     const reader = await createUser();
-    await createSpriteRow({ authorId: reader.id, status: 'draft' });
 
     const mine = await caller(sessionFor(reader)).profile.byHandle({
       handle: reader.handle,
     });
     const theirs = await caller().profile.byHandle({ handle: reader.handle });
 
-    expect(mine).toMatchObject({ isMe: true, draftCount: 1 });
-    // Null rather than zero: the strip it feeds is private, and « none » must
-    // not be spelled the same way as « none of your business ».
-    expect(theirs).toMatchObject({ isMe: false, draftCount: null });
+    // What puts « Modifier le profil » on the page, and nothing else: every
+    // other difference between the two reads is a row the server withheld.
+    expect(mine).toMatchObject({ isMe: true });
+    expect(theirs).toMatchObject({ isMe: false });
   });
 });

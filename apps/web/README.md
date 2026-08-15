@@ -52,13 +52,18 @@ src/
 │   ├── auth/
 │   │   ├── api/            # session, sign-in, sign-up, sign-out
 │   │   └── components/
+│   ├── profile/
+│   │   ├── api/            # the profile itself, its avatar, and the way back to one's own
+│   │   └── components/
 │   └── sprite/
 │       ├── api/            # one file per operation
 │       ├── components/
 │       ├── constants.ts    # the wording key of each category, sort and colour
 │       ├── form.ts         # what an author fills in: schema, values, empty sprite
-│       ├── format.ts       # the byline's date, shared by the card and the page
-│       └── tile-size.ts    # how big the home draws its grid — steps, default, classes
+│       ├── format.ts       # the byline's date, shared by the tile and the page
+│       ├── random-title.ts # « fluffy-aardvark », the name a new drawing opens with
+│       ├── tile-size.ts    # how big the home draws its grid — steps, default, classes
+│       └── words/          # the word lists random-title reads — see its own README
 ├── hooks/                  # shared hooks — incl. use-back-to, the way out of a page
 ├── lib/                    # third-party seams only: trpc, query-client
 └── utils/                  # pure helpers: document-title, form-validation, internal-path
@@ -104,9 +109,12 @@ way to write a path.
 `beforeLoad`, `loader`, `head`, and navigation. Data fetching goes in
 `features/<name>/api/`, rendering in `features/<name>/components/`.
 
-**The feed has two faces, and the home is the grid.** `SpriteGrid` lays the
-published sprites out as drawings with a title under each — nothing else, since
-who made one and what it is made of is what following it opens. Three of its
+**The feed has one face, and it is the grid.** `SpriteGrid` lays the sprites out
+as drawings with a title under each — nothing else, since who made one and what
+it is made of is what following it opens. The home and a profile's first tab are
+the same component over two queries; there is no row-per-sprite face any more,
+and no owner's controls beside a row: what an author may do to a drawing is on
+the drawing's own page, where there is room to say what it costs. Three of its
 four sizes are one declaration and no breakpoints, the RAM pattern:
 
 ```
@@ -117,8 +125,7 @@ grid-cols-[repeat(auto-fill,minmax(min(var(--tile),100%),1fr))]
 sprites would have `auto-fit` collapse the empty tracks and blow those two up to
 half a screen each, and a drawing eight pixels across belongs at a thumbnail's
 size. The `min()` is the pattern's usual guard against a track wider than the
-column it sits in. `/my-sprites` renders the other face, `SpriteList` — a row
-per sprite, with the owner's controls beside it.
+column it sits in.
 
 **The size of the grid is the reader's, and lives in `?size=`.**
 `features/sprite/tile-size.ts` owns the whole vocabulary — the four steps, the
@@ -232,9 +239,7 @@ wraps the whole `useMutation` call, owns its cache invalidation, and takes an
 `onSuccess` for whatever the caller wants to do next:
 
 ```ts
-const create = useCreateSprite({
-  onSuccess: () => router.navigate({ to: '/my-sprites' }),
-});
+const create = useCreateSprite({ onSuccess: goToMyProfile });
 ```
 
 **Forms validate with the server's own schema.** TanStack Form holds the state;
@@ -268,7 +273,8 @@ hand.
 | `/`                       | `index.tsx`                                 |
 | `/sign-in`                | `sign-in.tsx`                               |
 | `/sign-up`                | `sign-up.tsx`                               |
-| `/my-sprites`             | `_authenticated/my-sprites.tsx`             |
+| `/conditions`             | `conditions.tsx`                            |
+| `/u/$handle`              | `u.$handle.tsx`                             |
 | `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
 | `/$slug`                  | `$slug.tsx`                                 |
@@ -280,7 +286,7 @@ signed-out visitor.
 `$slug` is last on purpose, and the only route that has to be read with the
 others in mind: a single dynamic segment at the root matches every one-segment
 URL. TanStack ranks static segments above dynamic ones, so `/sign-in` and
-`/my-sprites` are still themselves — but everything that used to fall off the
+`/conditions` are still themselves — but everything that used to fall off the
 tree now lands here, which is why its loader turns a `NOT_FOUND` from the server
 back into `notFound()`. Adding a one-segment static route needs no ceremony;
 adding a _second_ one-segment dynamic route would be ambiguous.

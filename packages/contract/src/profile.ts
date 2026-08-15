@@ -185,18 +185,25 @@ export function randomAvatarSeed(): number {
 }
 
 /**
- * Wearing one of one's own drawings, or taking it off again.
+ * Wearing one of one's own drawings.
  *
  * Sent from the sprite's own page rather than from a picker on the profile: the
  * drawing is right there at full size, which is the moment somebody decides it
  * is the one they want to be known by. It also means the profile form has no
  * avatar field at all — this is the only door.
  *
- * `null` takes the sprite off and hands the account back the drawing its seed
- * makes, which every profile has. So there is no state in which somebody has no
- * face, and no « clear » that empties anything.
+ * A published drawing, and only one: an avatar travels on every byline, and the
+ * address behind it has to open for whoever follows it. The server is where
+ * that is enforced — see `setProfileAvatar`.
+ *
+ * One gesture, and no « take it off »: a face is changed by choosing another
+ * one, the way it was chosen in the first place. The drawing the seed makes is
+ * where an account starts rather than somewhere it goes back to — the one way
+ * back to it is deleting the drawing being worn, and the column follows (see
+ * `user_profile` in `@repo/db`). Which is also why the field is not nullable:
+ * there is no request that means « none ».
  */
-export const setAvatarInput = z.object({ spriteId: z.uuid().nullable() });
+export const setAvatarInput = z.object({ spriteId: z.uuid() });
 
 /**
  * The two lists a profile is read as. Sprites first, which is what a profile is
