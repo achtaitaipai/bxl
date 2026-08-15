@@ -63,6 +63,11 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   const rows = dialog.getByRole('listitem');
   const more = dialog.getByRole('button', { name: t('common.showMore') });
 
+  // The first page before anything is counted: the dialog opens on « chargement
+  // en cours », and a count taken then is nought — which reads as « there must
+  // be another page » and sends the loop below after a foot that is not there.
+  await expect(rows.first()).toBeVisible();
+
   for (
     let shown = await rows.count();
     shown < total;
