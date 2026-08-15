@@ -161,6 +161,55 @@ describe('sprite.bySlug forkCount', () => {
   });
 });
 
+describe('sprite.bySlug forkedFrom', () => {
+  it('names the drawing a fork was started from', async () => {
+    const author = await createUser();
+    const original = await createSpriteRow({ authorId: author.id });
+
+    const fork = await caller(sessionFor(author)).sprite.create({
+      title: 'Ma version',
+      pixels: testPixels(),
+      category: 'objects',
+      forkedFrom: original.id,
+    });
+
+    const read = await caller().sprite.bySlug({ slug: fork.slug });
+
+    // The title and the address, which is the whole of what a link needs.
+    expect(read.forkedFrom).toEqual({
+      slug: original.slug,
+      title: original.title,
+    });
+  });
+
+  it('is null on a sprite drawn from an empty artboard', async () => {
+    const author = await createUser();
+    const drawn = await createSpriteRow({ authorId: author.id });
+
+    const read = await caller().sprite.bySlug({ slug: drawn.slug });
+
+    expect(read.forkedFrom).toBeNull();
+  });
+
+  it('is null once the original is deleted', async () => {
+    const author = await createUser();
+    const original = await createSpriteRow({ authorId: author.id });
+    const as = caller(sessionFor(author));
+
+    const fork = await as.sprite.create({
+      title: 'La suite',
+      pixels: testPixels(),
+      category: 'objects',
+      forkedFrom: original.id,
+    });
+    await as.sprite.remove({ id: original.id });
+
+    const read = await caller().sprite.bySlug({ slug: fork.slug });
+
+    expect(read.forkedFrom).toBeNull();
+  });
+});
+
 describe('sprite.forks', () => {
   it('lists what was drawn out of one sprite, the newest first', async () => {
     const author = await createUser();

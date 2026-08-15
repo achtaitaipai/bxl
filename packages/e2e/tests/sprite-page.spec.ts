@@ -187,6 +187,52 @@ test.describe('a sprite at its own address', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('leads back to the drawing a fork was started from', async ({
+    page,
+  }) => {
+    // « Fantôme » is the seed's fork of « Sourire », duplicated from
+    // `packages/seed/src/data/sprites.ts` for the reason the test above gives.
+    await page.goto('/fantome');
+
+    await page
+      .getByRole('link', {
+        name: t('sprite.fork.parent', { title: 'Sourire' }),
+      })
+      .click();
+
+    await expect(page).toHaveURL('/sourire');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Sourire' }),
+    ).toBeVisible();
+
+    // And the original's own way out comes back to the fork it was opened from,
+    // rather than to the home — the link carries the way back on the history
+    // entry it creates, like a cell of a grid does.
+    await page.getByRole('link', { name: t('common.back') }).click();
+
+    await expect(page).toHaveURL('/fantome');
+  });
+
+  test('says nothing of a parentage on a drawing that has none', async ({
+    page,
+  }) => {
+    // « Damier » is what the forks above were drawn out of, and was itself
+    // drawn from an empty artboard.
+    await page.goto('/damier');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Damier' }),
+    ).toBeVisible();
+    // The wording without a title in it, which `getByRole` matches as a
+    // substring: what is asserted is that no link on the page is that line at
+    // all, whichever drawing it might have named.
+    await expect(
+      page.getByRole('link', {
+        name: t('sprite.fork.parent', { title: '' }).trim(),
+      }),
+    ).toHaveCount(0);
+  });
+
   test('offers the drawing at four sizes', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('article').first().getByRole('link').click();

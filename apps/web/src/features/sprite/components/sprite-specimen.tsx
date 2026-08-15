@@ -13,6 +13,7 @@ import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeButton } from '#/features/sprite/components/like-button';
 import { LikersDialog } from '#/features/sprite/components/likers-dialog';
 import { ShareSpriteButton } from '#/features/sprite/components/share-sprite-button';
+import { useBackTo } from '#/hooks/use-back-to';
 import type { BackTo } from '#/hooks/use-back-to';
 
 type SpriteSpecimenProps = {
@@ -70,7 +71,12 @@ export function SpriteSpecimen({
   backTo,
 }: SpriteSpecimenProps) {
   const { t } = useTranslations();
-  const { title, category, author, createdAt } = sprite;
+  const { title, category, author, createdAt, forkedFrom } = sprite;
+  // Where the link up the parentage leads back to: this page, the way a tile in
+  // `ForksDialog` hands the same thing down the other way. Not `backTo`, which
+  // is where *this* fiche came from — following the original and coming back has
+  // to land on the fork, not on whatever was open before it.
+  const from = useBackTo();
   // Only its author ever reads this page while it is true — the server serves
   // the address to nobody else.
   const isDraft = sprite.status === SPRITE_DRAFT;
@@ -142,6 +148,28 @@ export function SpriteSpecimen({
               date: formatSpriteDate(createdAt),
             })}
           </span>
+        )}
+        {/* And, when there is one, the drawing this one was started from. Last
+            in the row because it is the only item about another sprite: the
+            three before it say what this drawing is, who made it and when, and
+            this says where it comes from. Absent on a sprite drawn from an empty
+            artboard, and on a fork whose original has been deleted since — the
+            server answers null to both, and a parentage nobody can follow is
+            not worth a line. */}
+        {forkedFrom && (
+          <>
+            <span aria-hidden>·</span>
+            <Link
+              to="/$slug"
+              params={{ slug: forkedFrom.slug }}
+              // The way back for the page being opened, on the history entry
+              // this click creates — see `useBackTo`.
+              state={{ from }}
+              className="hover:text-foreground hover:underline"
+            >
+              {t('sprite.fork.parent', { title: forkedFrom.title })}
+            </Link>
+          </>
         )}
         {/* No licence here any more. The row still carries the one it was
             published under — nothing about that changed — but the byline is

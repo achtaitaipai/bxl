@@ -329,6 +329,37 @@ const forkedSprite = alias(sprite, 'fork');
 const avatarSprite = alias(sprite, 'avatar_sprite');
 
 /**
+ * And a fourth, for the one row read *up* the parentage: the drawing a fork was
+ * started from.
+ *
+ * The count below walks the same column the other way, off the same index —
+ * `forked_from_id` — and this one needs none: a fork holds its parent's primary
+ * key. Read on a single address alone, like the count, and for the same reason:
+ * a cell in the feed names what it shows and nothing behind it.
+ */
+const forkParent = alias(sprite, 'fork_parent');
+
+/**
+ * That drawing as the fiche needs it — a title to print, and the address to
+ * point at — or `null` when there is none.
+ *
+ * A function for the reason `toProfileAvatar` is one: both columns come off a
+ * left join, so drizzle types them as though the row were always there, and the
+ * two ways it may be missing have to be stated somewhere. They are stated here,
+ * once: a sprite drawn from an empty artboard was never parented, and a fork
+ * whose original has since been deleted has had its parentage set null under it.
+ */
+function toForkParent({
+  slug,
+  title,
+}: {
+  slug: string | null;
+  title: string | null;
+}) {
+  return slug && title ? { slug, title } : null;
+}
+
+/**
  * How many sprites were drawn out of the one being selected.
  *
  * A correlated subquery rather than a counter column beside `like_count`: that
@@ -798,12 +829,30 @@ export async function getSpriteBySlug({
   const [row] = await db
     // The fork count is this read's alone, and not part of `spriteColumns`: it
     // is a subquery per row, and the feed renders twenty rows a page without
-    // showing the number on any of them.
-    .select({ ...spriteColumns(viewerId), forkCount: forkCount() })
+    // showing the number on any of them. What the sprite was itself drawn out
+    // of is here for the same reason, and is the other half of the same fact.
+    .select({
+      ...spriteColumns(viewerId),
+      forkCount: forkCount(),
+      parentSlug: forkParent.slug,
+      parentTitle: forkParent.title,
+    })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
     .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
     .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .leftJoin(
+      forkParent,
+      and(
+        eq(sprite.forkedFromId, forkParent.id),
+        // Published alone, for the reason `forkCount` gives the other way
+        // round: a link nobody but one author can open is worse than no link.
+        // `resolveForkParent` refuses to record a draft in the first place, so
+        // this is the backstop rather than the rule — and the one that would
+        // hold the day a sprite could be taken back out of the world.
+        eq(forkParent.status, SPRITE_PUBLISHED),
+      ),
+    )
     .where(
       and(
         eq(sprite.slug, slug),
@@ -824,12 +873,17 @@ export async function getSpriteBySlug({
     });
   }
 
-  return { ...toSpriteItem(row), forkCount: row.forkCount };
+  return {
+    ...toSpriteItem(row),
+    forkCount: row.forkCount,
+    forkedFrom: toForkParent({ slug: row.parentSlug, title: row.parentTitle }),
+  };
 }
 
 /**
- * One sprite as its own page reads it: everything a card holds, plus the number
- * only this screen shows — how many drawings were made out of it.
+ * One sprite as its own page reads it: everything a card holds, plus what only
+ * this screen shows — how many drawings were made out of it, and the one it was
+ * made out of itself.
  */
 export type SpriteDetail = Awaited<ReturnType<typeof getSpriteBySlug>>;
 

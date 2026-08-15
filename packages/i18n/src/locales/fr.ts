@@ -212,6 +212,11 @@ export const fr = {
   'sprite.fork.count': 'Repris {{count}} fois',
   'sprite.fork.see': 'Voir ce qui en a été tiré',
   'sprite.fork.empty': "Personne n'est encore reparti de ce dessin.",
+  // …and the same parentage read the other way, on the fiche of the fork: the
+  // drawing it was started from, as the link that leads to it. « D'après », the
+  // word a cartel uses for a work made after another — the byline it sits in is
+  // about where this drawing comes from, and this is the rest of that sentence.
+  'sprite.fork.parent': "D'après {{title}}",
   // One label and no companion: a face is changed by wearing another drawing,
   // so the sprite already worn offers nothing rather than a way back.
   'sprite.avatar.set': 'En faire mon avatar',
