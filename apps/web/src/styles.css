@@ -21,17 +21,25 @@ body {
 }
 
 /*
- * The height of what is pinned to the top of the page: the header, plus the
- * toolbar the home stacks directly under it — two rows of controls until `lg`,
- * one from there on.
+ * The height of what is pinned to the top of the page: the header, plus the line
+ * of state the home stacks directly under it.
+ *
+ * One number at every width, and that is the point rather than a saving. The line
+ * is a sentence with two icons at its end — it has never needed a second row, and
+ * everything that used to force one has moved: the button that draws a sprite is
+ * in the header, the size of the grid is behind one of those icons, and the
+ * search takes the sentence's own place instead of standing beside it. See
+ * `SpriteFeedBar`.
  *
  * Tokens rather than Tailwind classes because more than one file has to agree on
  * them: the strip sizes itself with them, and so does the scroll padding below,
- * which is what keeps a snapped row from coming to rest underneath the strip.
+ * which is what keeps a snapped row from coming to rest underneath the strip. It
+ * follows that nothing may change this height while the page is being read —
+ * which is why the categories open *over* the wall rather than under the line.
  */
 :root {
   --app-header: 3.5rem;
-  --app-toolbar: 5rem;
+  --app-toolbar: 2.75rem;
   --app-chrome: calc(var(--app-header) + var(--app-toolbar));
 
   /*
@@ -47,13 +55,6 @@ body {
 @media (width >= 40rem) {
   :root {
     --app-gutter: 2.5rem;
-  }
-}
-
-/* Tailwind's `lg`, where the toolbar folds into a single row. */
-@media (width >= 64rem) {
-  :root {
-    --app-toolbar: 2.75rem;
   }
 }
 

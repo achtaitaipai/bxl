@@ -1,4 +1,5 @@
 import {
+  countSpritesInput,
   createSpriteInput,
   listSpritesInput,
   spriteForksInput,
@@ -10,6 +11,7 @@ import {
 
 import { protectedProcedure, publicProcedure, router } from '#lib/trpc';
 import {
+  countSprites,
   createSprite,
   deleteSprite,
   getOwnedSprite,
@@ -31,6 +33,14 @@ export const spriteRouter = router({
     .query(({ ctx, input }) =>
       listSprites({ ...input, viewerId: ctx.session?.user.id, t: ctx.t }),
     ),
+
+  // How long that same feed is. Public for the reason the feed is, and asked
+  // apart from it rather than answered alongside — see `countSprites`. It takes
+  // no session: the number is about what the page shows, which is the same for
+  // everyone.
+  count: publicProcedure
+    .input(countSpritesInput)
+    .query(({ input }) => countSprites(input)),
 
   // The address the feed advertises, and the only other public read: an author
   // hands out `/chateau-fort`, and whoever follows it has no session yet.

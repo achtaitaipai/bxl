@@ -22,7 +22,10 @@ test('a guest keeps their sprites when they open an account', async ({
     .getByRole('button', { name: t('auth.guest.name') });
   await expect(account).toBeVisible();
 
-  await page.getByRole('link', { name: t('header.newSprite') }).click();
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: t('header.newSprite') })
+    .click();
   await page.getByLabel(t('sprite.form.title')).fill(title);
 
   // The same two clicks publish.spec.ts explains: `spritePixels` refuses an

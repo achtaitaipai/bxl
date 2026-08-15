@@ -7,11 +7,17 @@ test.describe('the public feed', () => {
   test('renders the seeded sprites signed out', async ({ page }) => {
     await page.goto('/');
 
-    // The toolbar under the header says what the grid is narrowed to, so the
+    // The line under the header says what the grid is narrowed to, so the
     // page's own heading is there for the document rather than for the eye.
     await expect(
       page.getByRole('heading', { level: 1, name: t('home.title') }),
     ).toBeAttached();
+    // …and the first thing that line says is how many there are. The number is
+    // the seed's and changes with it, so what is pinned here is the sentence:
+    // the wording with a digit where the count goes.
+    await expect(
+      page.getByText(new RegExp(t('home.count', { count: '\\d+' }))).first(),
+    ).toBeVisible();
     // A cell of the grid is an <article> with the title as its heading.
     const tile = page.getByRole('article').first();
     await expect(tile).toBeVisible();
@@ -27,19 +33,39 @@ test.describe('the public feed', () => {
   test('draws the grid at the size the URL asks for', async ({ page }) => {
     await page.goto('/');
 
-    const group = page.getByRole('group', { name: t('home.sizeLabel') });
-    // Four steps, and exactly one of them held down — which is what says the
-    // control shows its own state rather than only setting it.
-    const current = group.getByRole('button', { pressed: true });
-    await expect(group.getByRole('button')).toHaveCount(4);
-    await expect(current).toHaveAccessibleName(t('home.size.medium'));
+    // One button, four steps behind it: the line is a sentence, and a row of
+    // four toggles beside it was three controls too many.
+    const sizes = page.getByRole('button', {
+      name: t('home.sizeLabel'),
+      exact: true,
+    });
+    await sizes.click();
 
-    // The last step is « une sprite par ligne », and pressing it says so in the
+    const menu = page.getByRole('menu', { name: t('home.sizeLabel') });
+    // Four steps, and exactly one of them ticked — which is what says the menu
+    // holds a choice rather than a list of things to do.
+    await expect(menu.getByRole('menuitemradio')).toHaveCount(4);
+    await expect(
+      menu.getByRole('menuitemradio', { checked: true }),
+    ).toHaveAccessibleName(t('home.size.medium'));
+
+    // The last step is « un sprite par ligne », and picking it says so in the
     // address — a layout worth choosing is worth handing to someone else.
-    await page.getByRole('button', { name: t('home.size.full') }).click();
+    await menu
+      .getByRole('menuitemradio', { name: t('home.size.full') })
+      .click();
 
     await expect(page).toHaveURL(/[?&]size=full/);
-    await expect(current).toHaveAccessibleName(t('home.size.full'));
+    // Read back out of the menu rather than off the trigger, which wears the
+    // step as an icon and has no name of its own to change. Put away again
+    // before the page is measured: an open menu is over the grid.
+    await sizes.click();
+    await expect(
+      menu.getByRole('menuitemradio', { checked: true }),
+    ).toHaveAccessibleName(t('home.size.full'));
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
     // One column, and the drawing no taller than what the viewport has left:
     // the reader asked for one sprite per row, not for one per scroll.
     const viewport = page.viewportSize();
@@ -63,8 +89,9 @@ test.describe('the public feed', () => {
 
     // And back to the default, which the address writes by leaving it out — as
     // with the ordering.
-    await page
-      .getByRole('button', { name: t('home.size.medium'), exact: true })
+    await sizes.click();
+    await menu
+      .getByRole('menuitemradio', { name: t('home.size.medium'), exact: true })
       .click();
 
     await expect(page).not.toHaveURL(/[?&]size=/);
@@ -93,36 +120,67 @@ test.describe('the public feed', () => {
   test('filters by category through the URL', async ({ page }) => {
     await page.goto('/');
 
-    // One control for the whole filter, pinned under the header: the grid is
-    // paginated and unbounded, and a chip bar left on the first screen is a
-    // filter nobody halfway down can reach.
-    // Exact, like every `getByLabel` here: the page labels each sprite with its
-    // own title, and a substring match would one day find one of those rather
-    // than the control — as a strict-mode violation, far from the copy that
-    // caused it.
-    const filter = page.getByLabel(t('home.filterLabel'), { exact: true });
-    await filter.selectOption({ label: t('sprite.category.tiles') });
+    // A segment of the line rather than a select: it prints the category in
+    // force, and opens the eight over the wall. Its name is « Catégorie » and
+    // then that value — the word it shows says what the category *is*, and the
+    // one carried off screen says what it is *of*; neither on its own is a name.
+    //
+    // Anchored, and on the word plus its space: the page labels each sprite with
+    // its own title, and a loose substring would one day find one of those
+    // rather than the control — as a strict-mode violation, far from the copy
+    // that caused it. Matching the value too would be exact, but then the
+    // locator would have to be rebuilt every time the thing it points at moves.
+    const filter = page.getByRole('button', {
+      name: new RegExp(`^${t('home.filterLabel')} `),
+    });
+    await expect(filter).toHaveAccessibleName(
+      `${t('home.filterLabel')} ${t('home.filterAllCategories')}`,
+    );
+
+    await filter.click();
+    await page
+      .getByRole('group', { name: t('home.filterLabel') })
+      .getByRole('button', { name: t('sprite.category.tiles'), exact: true })
+      .click();
 
     await expect(page).toHaveURL(/[?&]category=tiles/);
     // Chosen, and still chosen after the navigation it caused: the value is
-    // read back from the URL rather than kept beside it.
-    await expect(filter).toHaveValue('tiles');
+    // read back from the URL rather than kept beside it. It is also what the
+    // line now says, the segment being the sentence and the control at once.
+    await expect(filter).toHaveAccessibleName(
+      `${t('home.filterLabel')} ${t('sprite.category.tiles')}`,
+    );
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
   test('orders through the URL, and shuffles with a seed', async ({ page }) => {
     await page.goto('/');
 
-    const sort = page.getByLabel(t('home.sortLabel'), { exact: true });
+    // The last segment of the line, and a menu like the size: it prints the
+    // ordering in force, behind the word that says what the ordering is of. Same
+    // anchored name as the category above, and for the same two reasons.
+    const sort = page.getByRole('button', {
+      name: new RegExp(`^${t('home.sortLabel')} `),
+    });
+    // Opened and picked from in one gesture, four times over: the wording is
+    // resolved at the call site, so this stays a locator helper rather than a
+    // second place that knows the keys.
+    const pick = async (ordering: string) => {
+      await sort.click();
+      await page.getByRole('menuitemradio', { name: ordering }).click();
+    };
+
     // Anything but « les plus récents »: that one is the default, and the
     // address writes it by leaving it out — there would be nothing to assert.
-    await sort.selectOption({ label: t('home.sort.likes') });
+    await pick(t('home.sort.likes'));
 
     await expect(page).toHaveURL(/[?&]sort=likes/);
-    await expect(sort).toHaveValue('likes');
+    await expect(sort).toHaveAccessibleName(
+      `${t('home.sortLabel')} ${t('home.sort.likes')}`,
+    );
     await expect(page.getByRole('article').first()).toBeVisible();
 
-    await sort.selectOption({ label: t('home.sort.random') });
+    await pick(t('home.sort.random'));
 
     // The shuffle is in the address too — without it the second page of the
     // feed would be dealt from a different order than the first.
@@ -130,19 +188,29 @@ test.describe('the public feed', () => {
     await expect(page).toHaveURL(/[?&]seed=\d+/);
     await expect(page.getByRole('article').first()).toBeVisible();
 
-    // …and a second shuffle is one click away, which re-picking the option the
-    // select already holds could not do.
+    // …and a second shuffle is at the foot of that same menu, where it appears
+    // only under this sort: re-picking the ordering already in force fires
+    // nothing, so redrawing needs an item of its own.
     const seed = new URL(page.url()).searchParams.get('seed');
-    await page.getByLabel(t('home.reshuffle'), { exact: true }).click();
+    await sort.click();
+    await page.getByRole('menuitem', { name: t('home.reshuffle') }).click();
 
     await expect(page).not.toHaveURL(new RegExp(`[?&]seed=${seed}(&|$)`));
     await expect(page).toHaveURL(/[?&]seed=\d+/);
     await expect(page.getByRole('article').first()).toBeVisible();
 
-    await sort.selectOption({ label: t('home.sort.color') });
+    await pick(t('home.sort.color'));
 
     await expect(page).toHaveURL(/[?&]sort=color/);
-    await expect(sort).toHaveValue('color');
+    await expect(sort).toHaveAccessibleName(
+      `${t('home.sortLabel')} ${t('home.sort.color')}`,
+    );
+    // And the shuffle item goes with the sort that read it.
+    await sort.click();
+    await expect(
+      page.getByRole('menuitem', { name: t('home.reshuffle') }),
+    ).toBeHidden();
+    await page.keyboard.press('Escape');
     // The shuffle is left behind on the way out of « au hasard »: it means
     // nothing to the other sorts, and carrying it would split their cache in
     // two for a value none of them reads.
@@ -153,8 +221,14 @@ test.describe('the public feed', () => {
   test('searches by title through the URL, accents aside', async ({ page }) => {
     await page.goto('/');
 
-    // By role rather than by label, unlike the two selects above: the label
-    // names the popup listbox as well as the input, so `getByLabel` finds both.
+    // The field is not standing beside the line, it is what the line becomes:
+    // nothing to type into until it is asked for.
+    await page
+      .getByRole('button', { name: t('home.searchOpen'), exact: true })
+      .click();
+
+    // By role rather than by label: the label names the popup listbox as well as
+    // the input, so `getByLabel` would find both.
     const search = page.getByRole('combobox', {
       name: t('home.searchLabel'),
       exact: true,
@@ -176,12 +250,69 @@ test.describe('the public feed', () => {
       page.getByRole('article').getByRole('heading', { name: 'Fantôme' }),
     ).toBeVisible();
 
-    // Cleared through the button the reader actually has, and the filter leaves
-    // nothing behind — not even an empty `q=`.
-    await page.getByRole('button', { name: t('home.searchClear') }).click();
+    // Closing the field does not drop the query: it puts it back down into the
+    // line as a segment of its own, quoted, which is what says the search is
+    // still on while nothing is being typed.
+    await page
+      .getByRole('button', { name: t('home.searchClose'), exact: true })
+      .click();
 
-    await expect(search).toHaveValue('');
+    const term = page.getByRole('button', {
+      name: new RegExp(`^${t('home.searchLabel')} `),
+    });
+    await expect(term).toHaveAccessibleName(
+      `${t('home.searchLabel')} ${t('home.searchTerm', { query: 'fantome' })}`,
+    );
+
+    // And dropping it is the button beside that segment — a different gesture
+    // from closing, so a different control. The filter leaves nothing behind,
+    // not even an empty `q=`.
+    await page
+      .getByRole('button', { name: t('home.searchClear'), exact: true })
+      .click();
+
+    await expect(term).toBeHidden();
     await expect(page).not.toHaveURL(/[?&]q=/);
     await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
+  test('keeps a query that was closed on top of, and leaves on Escape', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    const open = page.getByRole('button', {
+      name: t('home.searchOpen'),
+      exact: true,
+    });
+    const search = page.getByRole('combobox', {
+      name: t('home.searchLabel'),
+      exact: true,
+    });
+
+    await open.click();
+    // Typed and left inside the same quarter second, which the test above never
+    // is: the field unmounts on Enter and takes the pending debounce with it, so
+    // the query only reaches the address if the way out carries it there.
+    await search.fill('fantome');
+    await search.press('Enter');
+    await expect(search).toBeHidden();
+    await expect(page).toHaveURL(/[?&]q=fantome/);
+    await expect(
+      page.getByRole('button', {
+        name: new RegExp(`^${t('home.searchLabel')} `),
+      }),
+    ).toBeVisible();
+
+    // Escape on a field with no popup under it is the way out too — the
+    // combobox takes the ones that have a list to close, and only those.
+    await open.click();
+    await expect(search).toBeFocused();
+    await search.press('Escape');
+
+    await expect(search).toBeHidden();
+    // And back onto what opened it, rather than at the top of the document.
+    await expect(open).toBeFocused();
+    await expect(page).toHaveURL(/[?&]q=fantome/);
   });
 });

@@ -37,6 +37,7 @@ import {
 } from '#features/sprite/schema';
 import type { Sprite } from '@repo/db/schema';
 import type {
+  CountSpritesInput,
   CreateSpriteInput,
   ListSpritesInput,
   SpriteForksInput,
@@ -507,6 +508,28 @@ function matchesQuery(q: string | undefined) {
 }
 
 /**
+ * What the reader themself narrowed the feed by: the category they picked, and
+ * the words they typed. Filters rather than orderings, both of them — the cursor
+ * is cut from the sort's own key either way, so a feed still paginates under
+ * both.
+ *
+ * Shared with `countSprites` because the two have to be about the same rows: the
+ * line above the grid says how many there are, and a filter that reached one of
+ * them and not the other would print a number the grid visibly disagrees with.
+ * Everything else `querySprites` narrows by — an author, a parentage, a draft —
+ * is the caller's rather than the reader's, and stays there.
+ */
+function readerFilters({
+  category,
+  q,
+}: Pick<ListSpritesInput, 'category' | 'q'>) {
+  return [
+    category ? eq(sprite.category, category) : undefined,
+    matchesQuery(q),
+  ];
+}
+
+/**
  * Keyset pagination over the ordering key the sort names — all of them read
  * DESC. Unlike an offset, it stays correct when rows are inserted while the
  * reader is scrolling: the page after the cursor is always the page after the
@@ -576,10 +599,7 @@ async function querySprites({
     .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
     .where(
       and(
-        category ? eq(sprite.category, category) : undefined,
-        // A filter like the category, not an ordering: the cursor is cut from
-        // the sort's own key either way, so all three still paginate.
-        matchesQuery(q),
+        ...readerFilters({ category, q }),
         authorId ? eq(sprite.authorId, authorId) : undefined,
         forkedFromId ? eq(sprite.forkedFromId, forkedFromId) : undefined,
         likedByUserId ? likedBy(likedByUserId) : undefined,
@@ -609,6 +629,29 @@ export function listSprites(
   // The search and the suggestions come through here too, so a draft is out of
   // all three at once.
   return querySprites({ ...input, includeDrafts: false });
+}
+
+/**
+ * How many sprites that feed holds — the first thing the line above it says.
+ *
+ * A read of its own rather than a field riding along with the page. `list` is
+ * paginated and its pages are cached one by one, so a total carried on each of
+ * them would be counted again for every screen the reader scrolls past, and
+ * would go stale on whichever pages they do not scroll back to. Asked once per
+ * feed instead, and cached under the two filters that decide it.
+ *
+ * Published only, and without the `viewerId` every other read here takes: this
+ * counts what the page shows, and the page shows what anyone can see.
+ */
+export async function countSprites(input: CountSpritesInput) {
+  const [row] = await db
+    .select({ total: count() })
+    .from(sprite)
+    .where(and(...readerFilters(input), eq(sprite.status, SPRITE_PUBLISHED)));
+
+  // An aggregate over no rows is still one row of zero; the fallback is for the
+  // type, which has no way to know that.
+  return { total: row?.total ?? 0 };
 }
 
 /**

@@ -89,6 +89,39 @@ export const comboboxVariants = tv({
     withoutIcon: {
       true: { input: 'pl-3' },
     },
+    /**
+     * For a field that stands inside a line of running text rather than in a
+     * form: no border, no ground, no height of its own — what says « this is a
+     * field » is the caret in it and the words that made way for it.
+     *
+     * Last of the variants deliberately: it undoes what `size` set, and these
+     * are merged in the order they are declared.
+     *
+     * The clear button goes with the frame. A bare field has no room to hold one
+     * without it landing on the text, and a line that swaps itself for a field
+     * has already put a way out somewhere the reader can see — see the home's
+     * own bar in apps/web.
+     *
+     * The popup keeps a width of its own instead of the control's: the control
+     * is now as wide as what has been typed into it, and three letters is not a
+     * width to show suggestions at.
+     */
+    frameless: {
+      true: {
+        control: [
+          'h-auto border-transparent bg-transparent',
+          // The ring goes with the frame, and is replaced rather than dropped: a
+          // rectangle drawn round the words is the very box this variant exists
+          // to remove, and it would be up the whole time the field is open. A
+          // rule under what is being typed says the same thing in the line's own
+          // language — the segments beside it are underlined too, dotted.
+          'data-focus:border-b-foreground data-focus:ring-0 data-focus:ring-offset-0',
+        ],
+        input: 'px-0 py-0',
+        clearTrigger: 'hidden',
+        content: 'w-auto min-w-64 max-w-[min(24rem,100vw-2rem)]',
+      },
+    },
   },
   defaultVariants: {
     size: 'md',
@@ -154,12 +187,14 @@ export function Combobox<T extends ComboboxItem>({
   children,
   size,
   labelHidden,
+  frameless,
   className,
   ...props
 }: ComboboxProps<T>) {
   const slots = comboboxVariants({
     size,
     labelHidden,
+    frameless,
     withoutIcon: !icon,
   });
 
@@ -205,6 +240,15 @@ export function Combobox<T extends ComboboxItem>({
             {icon}
           </span>
         )}
+        {/*
+          `maxLength` is forwarded because nothing else can be: everything a
+          caller spreads reaches Ark's root, which is a `<div>`.
+
+          Nothing else belongs here, and `autoFocus` least of all — it is a root
+          prop of Ark's own (« autofocus the input on mount »), and setting it on
+          this element instead silently detaches the input from the machine: it
+          keeps taking text and stops reporting any of it.
+        */}
         <ArkCombobox.Input maxLength={maxLength} className={slots.input()} />
         {/*
           Ark's own `ClearTrigger` is not the part for this: it hides itself on

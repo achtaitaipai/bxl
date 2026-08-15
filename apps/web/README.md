@@ -154,7 +154,36 @@ positions too, or `mandatory` would scroll them back off.
 `--app-header` and `--app-toolbar` in `src/styles.css` are the measurements that
 have to be shared rather than written as classes: the strip sizes itself with
 them, and `scroll-padding-top` reads them so a snapped row does not come to rest
-underneath it.
+underneath it. `--app-toolbar` is one value at every width, and the rule under
+the line is drawn on the very box that height is set on — `box-sizing` is
+`border-box` here, so a border moved onto a wrapper adds a pixel the scroll
+padding does not know about, and under `mandatory` that is a page which opens
+already scrolled.
+
+**The line above the wall is a sentence, not a toolbar.** `SpriteFeedBar` prints
+how many sprites there are, under which category, in which order — « 248 sprites
+· Toutes catégories · Récents » — and each of those words opens what it names.
+The home is a place to wander rather than to query, so what is permanently on
+screen says where the reader is, and the ways elsewhere are one click inside it.
+Three consequences, each load-bearing:
+
+- The search **takes the sentence's place** rather than sitting beside it. The
+  segments come out, the field goes in at the same height, and the state comes
+  back behind the caret as plain text; closing puts the query down into the
+  sentence as one more segment, quoted, with the way to drop it beside it.
+  `SpriteSearch` is frameless and as wide as what has been typed — an `<input>`
+  has an intrinsic width of about twenty characters that no `w-full` removes, so
+  the width comes from an invisible twin of the text and the field is laid over
+  it.
+- The categories open **over** the wall, not under the line, because
+  `--app-toolbar` has to stay one number while the page is being read.
+- « Dessiner un sprite » lives in `app-header`, not here: it is the action of the
+  site rather than a filter of the feed, and it is offered on every page.
+
+The count behind the first segment is `sprite.count`, its own query — keyed on
+the two filters and not on the ordering, so changing sort leaves it alone. It is
+prefetched by the route beside the feed, or the sentence would arrive one word
+short.
 
 **Leaving a feed for a fiche and coming back is one journey, and three things
 have to survive it** — the feed, the reader's place in it, and the drawings

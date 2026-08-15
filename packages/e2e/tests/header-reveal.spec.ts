@@ -24,9 +24,11 @@ test.describe('the top chrome', () => {
 
     await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
     await expect(header).not.toBeInViewport();
-    // The home's toolbar leaves with it — the two are read as one bar.
+    // The home's line of state leaves with it — the two are read as one bar.
     await expect(
-      page.getByLabel(t('home.filterLabel'), { exact: true }),
+      page.getByRole('button', {
+        name: new RegExp(`^${t('home.filterLabel')} `),
+      }),
     ).not.toBeInViewport();
 
     // Turning round brings it back without having to go anywhere near the top.

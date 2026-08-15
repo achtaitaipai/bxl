@@ -1,29 +1,27 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
-import { Button, Select } from '@repo/ui';
+import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
   DEFAULT_SPRITE_SORT,
-  SPRITE_CATEGORIES,
   SPRITE_SEED_MAX,
-  SPRITE_SORTS,
   spriteCategoryInput,
   spriteSearchInput,
   spriteSeedInput,
   spriteSortInput,
 } from '@repo/contract/sprite';
-import type { SpriteCategory, SpriteSort } from '@repo/contract/sprite';
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
 import {
+  spriteCountQueryOptions,
+  useSpriteCountQuery,
+} from '#/features/sprite/api/count-sprites';
+import {
   spriteListQueryOptions,
   useSpriteListQuery,
 } from '#/features/sprite/api/get-sprites';
+import { SpriteFeedBar } from '#/features/sprite/components/sprite-feed-bar';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
-import { SpriteGridSize } from '#/features/sprite/components/sprite-grid-size';
-import { SpriteSearch } from '#/features/sprite/components/sprite-search';
-import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import {
   DEFAULT_SPRITE_TILE_SIZE,
   SPRITE_TILE_SIZES,
@@ -68,6 +66,13 @@ export const Route = createFileRoute('/')({
   }),
   loader: ({ context: { queryClient }, deps }) => {
     void queryClient.prefetchInfiniteQuery(spriteListQueryOptions(deps));
+    // The number the line above the grid opens on. Warmed here like the feed
+    // itself, or the sentence would arrive one word short and fill in a moment
+    // later. It is keyed on less than the feed is — the ordering does not change
+    // how many there are — so switching sort finds this entry already there.
+    void queryClient.prefetchQuery(
+      spriteCountQueryOptions({ category: deps.category, q: deps.q }),
+    );
   },
   head: () => ({ meta: pageTitle(t('home.title')) }),
   component: Home,
@@ -78,47 +83,52 @@ function Home() {
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
   const query = useSpriteListQuery({ category, q, sort, seed });
+  const count = useSpriteCountQuery({ category, q });
 
   const sprites = query.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <main className="w-full">
-      {/* The page's own heading. Nothing shows it — the toolbar under it says
-          what the grid is narrowed to, and a title repeating « tous les
-          sprites » over a wall of drawings only pushed them down — but the
-          document still needs to say what it is. */}
+      {/* The page's own heading. Nothing shows it — the line under it says what
+          the grid is narrowed to, and a title repeating « tous les sprites »
+          over a wall of drawings only pushed them down — but the document still
+          needs to say what it is. */}
       <h1 className="sr-only">{t('home.title')}</h1>
 
       {/*
-        The strip of utilities, pinned under the header rather than scrolling
-        away above the grid: the feed is unbounded, and a filter left behind on
-        the first screen is a filter nobody halfway down the page can reach.
+        The line of state, pinned under the header rather than scrolling away
+        above the grid: the feed is unbounded, and a filter left behind on the
+        first screen is a filter nobody halfway down the page can reach.
 
-        Four of them, laid out two ways. Below `lg` it is a grid of two rows —
-        what stretches on the left, what has its own width on the right: the
-        search field over the two selects, the size control over the « draw »
-        button. A grid rather than a wrapping row, because a row only breaks
-        where its items refuse to shrink any further, and four controls that can
-        all shrink land on one unreadable line.
-
-        From `lg` the four of them fit side by side and it becomes exactly that,
-        one row. The order changes with it: the size control sits beside the
-        « draw » button on a narrow screen, and at the end of the strip once
-        there is a strip.
-
-        Its height is `--app-toolbar` — two rows' worth, then one — rather than a
+        Its height is `--app-toolbar` — one row, at every width — rather than a
         class of its own: the grid under it snaps, and the scroll padding that
-        keeps a snapped row clear of this strip has to read the same number. See
+        keeps a snapped row clear of it has to read the same number. See
         `src/styles.css`.
+
+        It leaves with the header rather than after it, which is what makes the
+        two read as one bar — see `CHROME_BAR_CLASS`.
       */}
-      {/* It leaves with the header rather than after it, which is what makes the
-          two read as one bar — see `CHROME_BAR_CLASS`. */}
       <div
         data-app-chrome
-        className={`sticky top-[var(--app-header)] z-20 grid h-[var(--app-toolbar)] grid-cols-[1fr_auto] content-center items-center gap-x-3 gap-y-2 border-b border-border bg-background px-4 sm:px-8 lg:flex ${CHROME_BAR_CLASS}`}
+        className={`sticky top-[var(--app-header)] z-20 bg-background ${CHROME_BAR_CLASS}`}
       >
-        <SpriteSearch
-          value={q ?? ''}
+        <SpriteFeedBar
+          category={category}
+          q={q}
+          // The bar is told what the feed *is*, not what the address says: a
+          // sentence cannot print « rien », and the ordering an empty address
+          // means is the default one.
+          sort={sort ?? DEFAULT_SPRITE_SORT}
+          size={size ?? DEFAULT_SPRITE_TILE_SIZE}
+          total={count.data?.total}
+          onCategoryChange={(next) => {
+            void navigate({
+              // Merged into what is already there rather than replacing it: the
+              // ordering is a separate choice and survives this one. An absent
+              // key clears the filter, rather than encoding `category=`.
+              search: (previous) => ({ ...previous, category: next }),
+            });
+          }}
           onSearch={(next) => {
             void navigate({
               // Merged like the others, and replacing rather than stacking: the
@@ -128,122 +138,25 @@ function Home() {
               replace: true,
             });
           }}
-          className="order-1 min-w-0 lg:min-w-36 lg:flex-1"
-        />
-
-        {/* Two controls on one line, and a line that has to hold the « draw »
-            button too: each select takes an equal share of what is left on a
-            narrow screen, and from `lg` the pair takes its own width and the
-            search field absorbs the rest — the one control that reads fine at
-            any size. */}
-        <div className="order-3 flex min-w-0 items-center gap-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase lg:order-2 lg:flex-none">
-          {/* The word beside each select, once there is room for it on top of
-              the controls themselves — every select is named for a screen reader
-              whether or not it is showing. */}
-          <span aria-hidden className="hidden xl:inline">
-            {t('home.filterLabel')}
-          </span>
-          <Select
-            // Named here rather than by the label beside it, which is hidden on
-            // a narrow screen — the control keeps its name at every width.
-            aria-label={t('home.filterLabel')}
-            size="sm"
-            value={category ?? ''}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-
-              void navigate({
-                // Merged into what is already there rather than replacing it:
-                // the ordering is a separate choice and survives this one. An
-                // absent key clears the filter, rather than encoding `category=`.
-                search: (previous) => ({
-                  ...previous,
-                  category: value ? (value as SpriteCategory) : undefined,
-                }),
-              });
-            }}
-            className="min-w-0 flex-1 font-sans tracking-normal normal-case lg:w-auto lg:min-w-40 lg:flex-none"
-          >
-            <option value="">{t('home.filterAll')}</option>
-            {SPRITE_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {t(CATEGORY_KEYS[value])}
-              </option>
-            ))}
-          </Select>
-
-          <span aria-hidden className="hidden xl:inline">
-            {t('home.sortLabel')}
-          </span>
-          <Select
-            aria-label={t('home.sortLabel')}
-            size="sm"
-            value={sort ?? DEFAULT_SPRITE_SORT}
-            onChange={(event) => {
-              const value = event.currentTarget.value as SpriteSort;
-
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  // The default ordering is what an address that says nothing
-                  // means, so it is written by leaving it out.
-                  sort: value === DEFAULT_SPRITE_SORT ? undefined : value,
-                  // A shuffle is drawn on the way into « au hasard », and
-                  // dropped on the way out — no other sort reads it.
-                  seed: value === 'random' ? drawSeed() : undefined,
-                }),
-              });
-            }}
-            className="min-w-0 flex-1 font-sans tracking-normal normal-case lg:w-auto lg:min-w-36 lg:flex-none"
-          >
-            {SPRITE_SORTS.map((value) => (
-              <option key={value} value={value}>
-                {t(SORT_KEYS[value])}
-              </option>
-            ))}
-          </Select>
-
-          {/* Re-picking the option already picked fires no `change`, so without
-              this the reader is held to the one shuffle they were dealt until
-              they leave « au hasard » and come back. */}
-          {sort === 'random' && (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={t('home.reshuffle')}
-              title={t('home.reshuffle')}
-              className="shrink-0 px-2"
-              onClick={() => {
-                void navigate({
-                  search: (previous) => ({ ...previous, seed: drawSeed() }),
-                });
-              }}
-            >
-              <svg
-                aria-hidden
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="square"
-                className="size-4"
-              >
-                <path d="M3 7h4l10 10h4M17 7h4M3 17h4l3-3M17 17h4" />
-                <path d="M18 4l3 3-3 3M18 14l3 3-3 3" />
-              </svg>
-            </Button>
-          )}
-        </div>
-
-        {/* It changes how the page is read rather than what it holds, so it sits
-            apart from the filter and the ordering — over the « draw » button on a
-            phone, at the end of the strip once there is one. Offered at every
-            width, narrow ones included: the three grid steps mean three columns,
-            two and one there, and the fourth stands a sprite on a row of its
-            own — which is the range that matters on a phone. */}
-        <SpriteGridSize
-          value={size ?? DEFAULT_SPRITE_TILE_SIZE}
-          onChange={(next) => {
+          onSortChange={(next) => {
+            void navigate({
+              search: (previous) => ({
+                ...previous,
+                // The default ordering is what an address that says nothing
+                // means, so it is written by leaving it out.
+                sort: next === DEFAULT_SPRITE_SORT ? undefined : next,
+                // A shuffle is drawn on the way into « au hasard », and dropped
+                // on the way out — no other sort reads it.
+                seed: next === 'random' ? drawSeed() : undefined,
+              }),
+            });
+          }}
+          onReshuffle={() => {
+            void navigate({
+              search: (previous) => ({ ...previous, seed: drawSeed() }),
+            });
+          }}
+          onSizeChange={(next) => {
             void navigate({
               search: (previous) => ({
                 ...previous,
@@ -264,16 +177,7 @@ function Home() {
               resetScroll: false,
             });
           }}
-          className="order-2 shrink-0 justify-self-end lg:order-3"
         />
-
-        {/* Shown signed in or not, and at the same place either way: drawing is
-            what the page invites to, and the guard on `/sprites/new` turns a
-            signed-out click into the sign-in page — which offers « continuer en
-            invité » — rather than into a button that was never there. */}
-        <Button size="sm" className="order-4 shrink-0" asChild>
-          <Link to="/sprites/new">{t('header.newSprite')}</Link>
-        </Button>
       </div>
 
       {/* The gutters are the route's, as on the fiche — so the grid's own line

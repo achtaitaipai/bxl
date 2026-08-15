@@ -223,9 +223,23 @@ export const fr = {
 
   // Home — the public feed
   'home.title': 'Tous les sprites',
-  // The two controls of the toolbar. Each label is both the word printed beside
-  // its select and the name the select carries for a screen reader, so it has to
-  // read as one on its own — the strip is narrow, and the word is all there is.
+
+  // The line above the grid says where the reader is before it offers to move
+  // them: how many sprites there are, under which category, in which order.
+  // Each of the three is a segment that opens something, so each has to read on
+  // its own — there is no label beside it to lean on any more.
+  //
+  // Two keys for the count rather than a plural rule: this wording is a flat
+  // map with no machinery behind it, and French takes the singular from zero as
+  // well as from one.
+  'home.count': '{{count}} sprites',
+  'home.countOne': '{{count}} sprite',
+  // What the category segment says when nothing narrows the feed. Longer than
+  // the chip that means the same thing, on purpose: the chip stands in a row of
+  // categories, where « Toutes » can only be about those, while the segment
+  // stands in a sentence and has to name what it is all of.
+  'home.filterAllCategories': 'Toutes catégories',
+  // The accessible name of that segment, and of the group of chips it opens.
   'home.filterLabel': 'Catégorie',
   'home.filterAll': 'Toutes',
   'home.sortLabel': 'Tri',
@@ -234,21 +248,33 @@ export const fr = {
   'home.sort.recent': 'Récents',
   'home.sort.color': 'Par couleur',
   'home.sort.random': 'Au hasard',
-  // The button beside the select, shown only while « au hasard » is the sort:
-  // picking an option already picked fires nothing, so redrawing the shuffle
-  // needs a control of its own. Icon-only on screen, hence a name that says the
-  // whole gesture for whoever hears it rather than sees it.
+  // Last in the sort menu, and only there while « au hasard » is the sort:
+  // picking the option already picked fires nothing, so redrawing the shuffle
+  // needs an item of its own. It says the whole gesture rather than « encore »,
+  // since nothing beside it says what is being redrawn.
   'home.reshuffle': 'Retirer au hasard',
   'home.empty': "Aucun sprite dans cette catégorie pour l'instant.",
+
+  // The search takes the line's place rather than sitting beside it, so it needs
+  // a word for opening it and one for putting it away — on top of the ones the
+  // field itself carries.
+  'home.searchOpen': 'Rechercher un sprite',
+  'home.searchClose': 'Fermer la recherche',
   'home.searchLabel': 'Recherche',
   'home.searchPlaceholder': 'Rechercher un sprite…',
   'home.searchClear': 'Effacer la recherche',
+  // What the query looks like once the field is closed on it: a segment of the
+  // sentence like the two below it, quoted, with the clear button beside it. The
+  // guillemets are the wording's rather than the component's — another language
+  // quotes differently.
+  'home.searchTerm': '« {{query}} »',
   'home.searchNoSuggestion': 'Aucune suggestion',
   'home.searchEmpty': 'Aucun sprite ne correspond à « {{query}} ».',
-  // How big the grid draws its sprites, as four buttons named one by one: each
-  // is icon-only, and the group's own label names what the four of them are
-  // about. Keyed by the `SPRITE_TILE_SIZES` values in apps/web — the one control
-  // of the strip the server knows nothing about.
+
+  // How big the grid draws its sprites: four steps behind one menu, each named
+  // one by one, and the menu's own label naming what the four are about. Keyed
+  // by the `SPRITE_TILE_SIZES` values in apps/web — the one control of the line
+  // the server knows nothing about.
   //
   // Three of them are a thumbnail at three sizes and say so; the last is a step
   // of another kind, so it is named after what it does rather than after a

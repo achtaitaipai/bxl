@@ -113,6 +113,38 @@ export function AppHeader() {
         </div>
 
         <nav className="col-span-7 flex h-full items-center justify-end gap-x-3 sm:col-span-8 sm:gap-x-6">
+          {/* The one thing the app invites to, and so the one thing that belongs
+              beside the wordmark rather than among the feed's own filters, where
+              it used to sit. It is here on every page for the same reason it was
+              shown to everyone on the home: drawing is not a thing one comes back
+              to a particular screen to do.
+
+              Shown signed in or not, and at the same place either way — the guard
+              on `/sprites/new` turns a signed-out click into the sign-in page,
+              which offers « continuer en invité », rather than into a button that
+              was never there.
+
+              The word steps aside on a narrow screen and the mark stands for it,
+              named all the same: the account beside it is a name of unknown
+              length, and two things competing for one line is what the header
+              spends its width on first. */}
+          <Button size="sm" asChild className="shrink-0">
+            <Link to="/sprites/new" aria-label={t('header.newSprite')}>
+              <svg
+                aria-hidden
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="square"
+                className="size-3.5 shrink-0"
+              >
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+              <span className="hidden sm:inline">{t('header.newSprite')}</span>
+            </Link>
+          </Button>
+
           {session.isPending ? null : account ? (
             <>
               <Menu

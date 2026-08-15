@@ -171,6 +171,74 @@ describe('sprite.list', () => {
   });
 });
 
+// The number the home prints above the grid. Every one of these asks the same
+// question twice — how many does `count` say, and how many does `list` hand over
+// — because that is the only thing that can go wrong here: a filter reaching one
+// of the two and not the other prints a number the reader can see is false.
+describe('sprite.count', () => {
+  const both = async (input: { category?: 'tiles' | 'people'; q?: string }) => {
+    const [{ total }, { items }] = await Promise.all([
+      caller().sprite.count(input),
+      caller().sprite.list({ ...input, limit: 50 }),
+    ]);
+
+    return { total, listed: items.length };
+  };
+
+  it('counts nothing rather than failing', async () => {
+    await expect(caller().sprite.count({})).resolves.toEqual({ total: 0 });
+  });
+
+  it('counts the whole feed when nothing narrows it', async () => {
+    const author = await createUser();
+    await seedFeed(author.id);
+
+    expect(await both({})).toEqual({ total: 5, listed: 5 });
+  });
+
+  it('counts within the category, like the feed does', async () => {
+    const author = await createUser();
+    await createSpriteRow({ authorId: author.id, category: 'tiles' });
+    await createSpriteRow({ authorId: author.id, category: 'tiles' });
+    await createSpriteRow({ authorId: author.id, category: 'people' });
+
+    expect(await both({ category: 'tiles' })).toEqual({ total: 2, listed: 2 });
+  });
+
+  it('composes the search with the category, like the feed does', async () => {
+    const author = await createUser();
+    await createSpriteRow({
+      authorId: author.id,
+      category: 'tiles',
+      title: 'Château fort',
+      slug: 'chateau-fort',
+    });
+    await createSpriteRow({
+      authorId: author.id,
+      category: 'people',
+      title: 'Châtelaine',
+      slug: 'chatelaine',
+    });
+
+    expect(await both({ q: 'chat', category: 'tiles' })).toEqual({
+      total: 1,
+      listed: 1,
+    });
+  });
+
+  // The one rule that is the server's rather than the reader's, and the one this
+  // count could most easily have forgotten: a draft is invisible, so it is
+  // uncounted — including to its own author, since this number is about what the
+  // page shows and the page shows what anyone can see.
+  it('leaves drafts out', async () => {
+    const author = await createUser();
+    await createSpriteRow({ authorId: author.id });
+    await createSpriteRow({ authorId: author.id, status: 'draft' });
+
+    expect(await both({})).toEqual({ total: 1, listed: 1 });
+  });
+});
+
 describe('sprite.list search', () => {
   /** A sprite under the two names it really has: its title, and its address. */
   const titled = (authorId: string, title: string, slug: string) =>

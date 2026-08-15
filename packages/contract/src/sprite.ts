@@ -161,6 +161,24 @@ export const listSpritesInput = z.object({
 });
 
 /**
+ * What the line above the feed counts.
+ *
+ * Picked out of the list's own input rather than restated: it is the same feed,
+ * asked how long it is instead of asked for its first page. Picking is what
+ * keeps the two in step — a third filter added above has to be picked here or
+ * deliberately left out, and either way it is a decision somebody makes rather
+ * than a drift nothing catches.
+ *
+ * Neither the ordering nor the page is in it: how the rows are arranged, and how
+ * many of them are handed over at a time, change nothing about how many there
+ * are.
+ */
+export const countSpritesInput = listSpritesInput.pick({
+  category: true,
+  q: true,
+});
+
+/**
  * Whether a sprite is out in the world or set aside.
  *
  * A draft is not a lesser sprite, it is an invisible one: the feed skips it, the
@@ -294,6 +312,7 @@ export const spriteLikersInput = spriteIdInput.extend(relationPage);
 export const spriteForksInput = spriteIdInput.extend(relationPage);
 
 export type ListSpritesInput = z.infer<typeof listSpritesInput>;
+export type CountSpritesInput = z.infer<typeof countSpritesInput>;
 export type CreateSpriteInput = z.infer<typeof createSpriteInput>;
 export type UpdateSpriteInput = z.infer<typeof updateSpriteInput>;
 export type SpriteLikersInput = z.infer<typeof spriteLikersInput>;

@@ -36,8 +36,13 @@ export {
   MenuContent,
   MenuIndicator,
   MenuItem,
+  MenuItemIndicator,
+  MenuItemText,
   MenuPortal,
   MenuPositioner,
+  MenuRadioItem,
+  MenuRadioItemGroup,
+  MenuSeparator,
   MenuTrigger,
 } from '#components/menu';
 

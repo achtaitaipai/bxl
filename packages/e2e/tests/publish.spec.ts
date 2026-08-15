@@ -48,7 +48,13 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.getByRole('link', { name: t('header.newSprite') }).click();
+  // Out of the header rather than off the page: drawing is now offered from the
+  // chrome on every screen, and a profile with nothing on it offers it a second
+  // time in its own empty state.
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: t('header.newSprite') })
+    .click();
   await expect(page).toHaveURL(/\/sprites\/new$/);
 
   // The screen opens on a name rather than on an empty line — two words of the

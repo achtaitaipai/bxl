@@ -69,6 +69,19 @@ The narrowing is the point: `ctx.session.user.id` in a protected resolver needs
 no null check. `sprite.list` is public on purpose — the feed reads signed out, and
 the session is only what fills in `likedByMe`.
 
+`sprite.count` sits beside it and reads no session at all: it answers how long
+that feed is, which is the same number for everyone. It takes the two filters
+`listSpritesInput` takes and neither the ordering nor the page — `countSpritesInput`
+is _picked_ from the list's own input rather than restated, so a third filter has
+to be picked here or deliberately left out. Both go through `readerFilters` in
+the service for the same reason: the home prints the count directly above the
+rows, and a filter that reached one and not the other would show a number the
+reader can see is wrong.
+
+A read of its own rather than a field on the page, because `list` is paginated
+and its pages are cached one by one: a total riding along would be recomputed for
+every screen scrolled past, and go stale on the pages nobody scrolls back to.
+
 The context also carries `locale` and a `t` bound to it, both built by
 `apps/server` from the request's `Accept-Language`.
 

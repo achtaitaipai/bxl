@@ -51,4 +51,10 @@ describe('publicProcedure', () => {
       items: [],
     });
   });
+
+  // The line above that feed says how long it is before anyone has signed in,
+  // so the number is as public as the rows it counts.
+  it('counts the feed signed out', async () => {
+    await expect(caller().sprite.count({})).resolves.toEqual({ total: 0 });
+  });
 });
