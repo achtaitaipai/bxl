@@ -74,7 +74,7 @@ export function PublishConfirmDialog({
                 </p>
 
                 <DialogDescription asChild>
-                  <LicenseNotice message={t('sprite.license.notice')} />
+                  <LicenseNotice />
                 </DialogDescription>
 
                 <div className="mt-2 flex flex-wrap items-center gap-2">

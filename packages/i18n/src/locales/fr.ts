@@ -190,12 +190,20 @@ export const fr = {
   // read out for whoever cannot see the tile it fades on the gallery.
   'sprite.status.draft': 'Brouillon',
 
-  // What publishing costs, said wherever a button does it: the create screen,
+  // What publishing does, said wherever a button does it: the create screen,
   // the edit screen of a draft, and the draft's own page. All three ask over
   // the drawing itself, and the link after any of them goes to the same page.
+  //
+  // Said as what the drawing becomes rather than as what its author gives up:
+  // the facts are the same either way, but a sentence that only counts the
+  // losses reads as a warning against the one button on the screen.
+  //
+  // `{{license}}` is where the link to the terms goes — the name of the licence
+  // itself, mid-sentence, rather than an invitation trailing after the full
+  // stop. The two keys are one sentence: the second has to read as its subject.
   'sprite.license.notice':
-    "En publiant, vous placez ce dessin dans le domaine public sous licence CC0 1.0 : n'importe qui pourra le reprendre, le modifier et s'en servir, même commercialement, sans vous demander. C'est définitif.",
-  'sprite.license.link': 'Conditions et licence',
+    "Une fois publié, ce dessin est à tout le monde : {{license}}, libre de reprise, de modification et d'usage.",
+  'sprite.license.link': 'licence CC0 1.0',
 
   // The confirmation the publishing button opens, on the two screens that draw
   // — « Publier » when creating, « Enregistrer et publier » on a draft — and on
