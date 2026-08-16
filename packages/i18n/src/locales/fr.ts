@@ -96,7 +96,7 @@ export const fr = {
   'sprite.category.abstract': 'Abstrait',
 
   // Sprite card and list
-  'sprite.card.byline': 'par {{author}} · {{date}}',
+  'sprite.card.byline': 'par {{author}}',
   'sprite.card.slug': '/{{slug}}',
   'sprite.list.error': 'Impossible de charger les sprites : {{message}}',
   // The one place the app lets itself joke, at the foot of a feed the reader

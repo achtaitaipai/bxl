@@ -122,7 +122,10 @@ export function SpriteSpecimen({
         <span aria-hidden>·</span>
         {/* The one place on the page that says who drew this, so it is also the
             way to the rest of what they drew. Plain text for an author with no
-            profile row — see `spriteColumns` in `@repo/api`. */}
+            profile row — see `spriteColumns` in `@repo/api`. The date is its own
+            item beside it rather than part of it: what the link leads to is the
+            author, and a date inside the underline reads as if the profile were
+            dated too. */}
         {author.handle ? (
           <Link
             to="/u/$handle"
@@ -136,19 +139,13 @@ export function SpriteSpecimen({
               label=""
               className="size-4"
             />
-            {t('sprite.card.byline', {
-              author: author.name,
-              date: formatSpriteDate(createdAt),
-            })}
+            {t('sprite.card.byline', { author: author.name })}
           </Link>
         ) : (
-          <span>
-            {t('sprite.card.byline', {
-              author: author.name,
-              date: formatSpriteDate(createdAt),
-            })}
-          </span>
+          <span>{t('sprite.card.byline', { author: author.name })}</span>
         )}
+        <span aria-hidden>·</span>
+        <span>{formatSpriteDate(createdAt)}</span>
         {/* And, when there is one, the drawing this one was started from. Last
             in the row because it is the only item about another sprite: the
             three before it say what this drawing is, who made it and when, and

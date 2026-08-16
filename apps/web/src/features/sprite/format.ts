@@ -3,7 +3,7 @@
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
 
 /**
- * The publication date of a sprite, as `sprite.card.byline` expects it.
+ * The publication date of a sprite, as the byline shows it.
  *
  * Shared by the card and the page a slug leads to, so the same sprite is not
  * dated two different ways depending on how the reader got to it. The value
