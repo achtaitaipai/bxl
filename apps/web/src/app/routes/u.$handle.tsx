@@ -1,8 +1,8 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { DEFAULT_PROFILE_TAB, PROFILE_TABS } from '@repo/contract/profile';
-import { Button, cn } from '@repo/ui';
+import { cn } from '@repo/ui';
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
@@ -115,7 +115,7 @@ function Profile() {
           scrolls through the gap the header left. */}
       <div
         data-app-chrome
-        className={`sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center justify-between gap-4 border-b border-border bg-background px-4 sm:px-8 ${CHROME_BAR_CLASS}`}
+        className={`sticky top-[var(--app-header)] z-20 flex h-[var(--app-toolbar)] items-center border-b border-border bg-background px-4 sm:px-8 ${CHROME_BAR_CLASS}`}
       >
         {/* Two tabs, as links: each is an address, so both are hoverable,
             openable in a tab and preloaded like every other link on the site.
@@ -131,17 +131,6 @@ function Profile() {
             <TabLink tab="likes" current={tab} label={t('profile.tabLikes')} />
           </ul>
         </nav>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Only on one's own page, and this is where « mes sprites » kept it:
-              a new account lands here with an empty gallery, and without this
-              the only invitation to draw is on the home feed it just left. */}
-          {profile.data?.isMe && (
-            <Button size="sm" asChild>
-              <Link to="/sprites/new">{t('header.newSprite')}</Link>
-            </Button>
-          )}
-        </div>
       </div>
 
       <div className="px-4 py-[var(--app-gutter)] sm:px-8">
