@@ -121,7 +121,7 @@ export function AppHeader() {
 
               Shown signed in or not, and at the same place either way — the guard
               on `/sprites/new` turns a signed-out click into the sign-in page,
-              which offers « continuer en invité », rather than into a button that
+              which offers « continue as a guest », rather than into a button that
               was never there.
 
               The word steps aside on a narrow screen and the mark stands for it,
@@ -152,7 +152,7 @@ export function AppHeader() {
                 positioning={{ placement: 'bottom-end', gutter: 8 }}
               >
                 {/* Shown at every width, unlike the email it is named after:
-                    this menu is the only way to « mes sprites », so a narrow
+                    this menu is the only way to « my sprites », so a narrow
                     screen cannot be the one that hides it. */}
                 <MenuTrigger className="flex max-w-32 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:max-w-48">
                   <span className="truncate">

@@ -150,7 +150,7 @@ test.describe('a sprite at its own address', () => {
 
     // The count is a control of its own beside the heart — the heart is what a
     // signed-out visitor is sent to sign-in by, this is not. It shows a bare
-    // number and carries « n j'aime » as its name, which is also what titles
+    // number and carries « n likes » as its name, which is also what titles
     // the dialog; the number is the seed's, so both are read off the button
     // rather than spelled out here.
     const count = page.getByTitle(t('sprite.like.see'));
@@ -167,7 +167,7 @@ test.describe('a sprite at its own address', () => {
     // `packages/seed/src/data/sprites.ts` — this tier takes `@repo/i18n` and
     // `@repo/env` and nothing else — so keep the two in step, the same
     // arrangement `like.spec.ts` has with the demo account.
-    await page.goto('/damier');
+    await page.goto('/checkerboard');
 
     await page.getByTitle(t('sprite.fork.see')).click();
     const dialog = page.getByRole('dialog');
@@ -190,19 +190,19 @@ test.describe('a sprite at its own address', () => {
   test('leads back to the drawing a fork was started from', async ({
     page,
   }) => {
-    // « Fantôme » is the seed's fork of « Sourire », duplicated from
+    // « Ghost » is the seed's fork of « Smile », duplicated from
     // `packages/seed/src/data/sprites.ts` for the reason the test above gives.
-    await page.goto('/fantome');
+    await page.goto('/ghost');
 
     await page
       .getByRole('link', {
-        name: t('sprite.fork.parent', { title: 'Sourire' }),
+        name: t('sprite.fork.parent', { title: 'Smile' }),
       })
       .click();
 
-    await expect(page).toHaveURL('/sourire');
+    await expect(page).toHaveURL('/smile');
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Sourire' }),
+      page.getByRole('heading', { level: 1, name: 'Smile' }),
     ).toBeVisible();
 
     // And the original's own way out comes back to the fork it was opened from,
@@ -210,18 +210,18 @@ test.describe('a sprite at its own address', () => {
     // entry it creates, like a cell of a grid does.
     await page.getByRole('link', { name: t('common.back') }).click();
 
-    await expect(page).toHaveURL('/fantome');
+    await expect(page).toHaveURL('/ghost');
   });
 
   test('says nothing of a parentage on a drawing that has none', async ({
     page,
   }) => {
-    // « Damier » is what the forks above were drawn out of, and was itself
+    // « Checkerboard » is what the forks above were drawn out of, and was itself
     // drawn from an empty artboard.
-    await page.goto('/damier');
+    await page.goto('/checkerboard');
 
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Damier' }),
+      page.getByRole('heading', { level: 1, name: 'Checkerboard' }),
     ).toBeVisible();
     // The wording without a title in it, which `getByRole` matches as a
     // substring: what is asserted is that no link on the page is that line at
@@ -242,7 +242,7 @@ test.describe('a sprite at its own address', () => {
       .click();
 
     // The native size is the one worth pinning: it is the file nothing else in
-    // the app offers, and the one a menu of a single « télécharger » never
+    // the app offers, and the one a menu of a single « download » never
     // gave. Located by the words beside the number rather than by « 8 px »,
     // which is a substring of « 128 px » two rows below it.
     await expect(
@@ -256,7 +256,7 @@ test.describe('a sprite at its own address', () => {
   }) => {
     // One segment, so it matches `$slug` rather than falling off the tree —
     // and it still has to read as the not-found screen.
-    await page.goto('/rien-du-tout');
+    await page.goto('/nothing-at-all');
 
     await expect(
       page.getByRole('heading', { level: 1, name: t('notFound.title') }),

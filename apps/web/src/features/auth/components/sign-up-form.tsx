@@ -54,7 +54,7 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
       consent={
         <p className="text-xs text-muted-foreground">
           {t('auth.signUp.terms')}{' '}
-          <Link to="/conditions" className="text-foreground hover:underline">
+          <Link to="/terms" className="text-foreground hover:underline">
             {t('auth.signUp.termsLink')}
           </Link>
         </p>

@@ -99,7 +99,7 @@ function entryEnd(lines: string[], start: number): number {
 
 /**
  * Where the new key belongs: right after the last key sharing the longest
- * dotted prefix. `fr.ts` groups its keys by screen rather than sorting them, so
+ * dotted prefix. `en.ts` groups its keys by screen rather than sorting them, so
  * following the prefix is what keeps `sprite.form.*` together without asking the
  * caller to name a section.
  */
@@ -150,8 +150,8 @@ const i18nKey: PlopTypes.CustomActionFunction = (answers, config) => {
       throw new Error(`"${key}" already exists in ${file}.`);
     }
 
-    // `JSON.stringify` rather than string concatenation: French wording is full
-    // of apostrophes, and prettier picks the final quote style anyway.
+    // `JSON.stringify` rather than string concatenation: wording is full of
+    // apostrophes, and prettier picks the final quote style anyway.
     const entry = `  ${JSON.stringify(key)}: ${JSON.stringify(value)},`;
     lines.splice(insertionPoint(lines, key, file), 0, entry);
     writeFile(root, file, lines.join('\n'));

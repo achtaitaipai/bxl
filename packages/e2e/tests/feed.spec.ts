@@ -49,7 +49,7 @@ test.describe('the public feed', () => {
       menu.getByRole('menuitemradio', { checked: true }),
     ).toHaveAccessibleName(t('home.size.medium'));
 
-    // The last step is « un sprite par ligne », and picking it says so in the
+    // The last step is « one sprite per row », and picking it says so in the
     // address — a layout worth choosing is worth handing to someone else.
     await menu
       .getByRole('menuitemradio', { name: t('home.size.full') })
@@ -121,7 +121,7 @@ test.describe('the public feed', () => {
     await page.goto('/');
 
     // A segment of the line rather than a select: it prints the category in
-    // force, and opens the eight over the wall. Its name is « Catégorie » and
+    // force, and opens the eight over the wall. Its name is « Category » and
     // then that value — the word it shows says what the category *is*, and the
     // one carried off screen says what it is *of*; neither on its own is a name.
     //
@@ -170,7 +170,7 @@ test.describe('the public feed', () => {
       await page.getByRole('menuitemradio', { name: ordering }).click();
     };
 
-    // Anything but « les plus récents »: that one is the default, and the
+    // Anything but « recent »: that one is the default, and the
     // address writes it by leaving it out — there would be nothing to assert.
     await pick(t('home.sort.likes'));
 
@@ -211,7 +211,7 @@ test.describe('the public feed', () => {
       page.getByRole('menuitem', { name: t('home.reshuffle') }),
     ).toBeHidden();
     await page.keyboard.press('Escape');
-    // The shuffle is left behind on the way out of « au hasard »: it means
+    // The shuffle is left behind on the way out of « at random »: it means
     // nothing to the other sorts, and carrying it would split their cache in
     // two for a value none of them reads.
     await expect(page).not.toHaveURL(/[?&]seed=/);
@@ -233,18 +233,18 @@ test.describe('the public feed', () => {
       name: t('home.searchLabel'),
       exact: true,
     });
-    // « Fantôme » is one of the seeded sprites — see `packages/seed`. The title
+    // « Café » is one of the seeded sprites — see `packages/seed`. The title
     // is data rather than wording, which is why it is written out here and not
     // read from `@repo/i18n` like every selector around it.
-    await search.fill('fantome');
+    await search.fill('cafe');
 
-    // Typed without its circumflex and found anyway: the query and the column
+    // Typed without its accent and found anyway: the query and the column
     // it is compared against are folded the same way. The suggestions are the
     // one thing a pause still buys, so this is also what says that debounce
     // lands — and that the popup opens inside the dialog, where the focus trap
     // can reach it.
     await expect(
-      page.getByRole('option').filter({ hasText: 'Fantôme' }),
+      page.getByRole('option').filter({ hasText: 'Café' }),
     ).toBeVisible();
 
     // And the feed behind is untouched meanwhile: what is being typed is the
@@ -259,19 +259,20 @@ test.describe('the public feed', () => {
     // Validating is what closes the dialog, writes the query and narrows the
     // wall — one gesture, one history entry.
     await expect(search).toBeHidden();
-    await expect(page).toHaveURL(/[?&]q=fantome/);
+    await expect(page).toHaveURL(/[?&]q=cafe/);
     await expect(
-      page.getByRole('article').getByRole('heading', { name: 'Fantôme' }),
+      page.getByRole('article').getByRole('heading', { name: 'Café' }),
     ).toBeVisible();
 
     // The query comes back down into the line as a segment of its own, quoted,
     // which is what says the search is still on while nothing is being typed.
+    // Named in full rather than by its prefix: the magnifier that opens the
+    // dialog is worded from the same stem, so a prefix would match both.
     const term = page.getByRole('button', {
-      name: new RegExp(`^${t('home.searchLabel')} `),
+      name: `${t('home.searchLabel')} ${t('home.searchTerm', { query: 'cafe' })}`,
+      exact: true,
     });
-    await expect(term).toHaveAccessibleName(
-      `${t('home.searchLabel')} ${t('home.searchTerm', { query: 'fantome' })}`,
-    );
+    await expect(term).toBeVisible();
 
     // And dropping it is the button beside that segment — a different gesture
     // from searching again, so a different control. The filter leaves nothing
@@ -303,30 +304,31 @@ test.describe('the public feed', () => {
     // Enter in the field is the same commitment as the button beside it. Typed
     // and validated inside the same quarter second, which the test above never
     // is: nothing is waiting on a debounce to reach the address any more.
-    await search.fill('fantome');
+    await search.fill('cafe');
     await search.press('Enter');
     await expect(search).toBeHidden();
-    await expect(page).toHaveURL(/[?&]q=fantome/);
+    await expect(page).toHaveURL(/[?&]q=cafe/);
     await expect(
       page.getByRole('button', {
-        name: new RegExp(`^${t('home.searchLabel')} `),
+        name: `${t('home.searchLabel')} ${t('home.searchTerm', { query: 'cafe' })}`,
+        exact: true,
       }),
     ).toBeVisible();
 
     // Reopening starts from the query in force rather than from an empty field.
     await open.click();
     await expect(search).toBeFocused();
-    await expect(search).toHaveValue('fantome');
+    await expect(search).toHaveValue('cafe');
 
     // Typed over and then dismissed: dismissing is not validating, so the
     // address keeps the query that was actually run.
-    await search.fill('chateau');
+    await search.fill('sword');
     await page
       .getByRole('button', { name: t('home.searchClose'), exact: true })
       .click();
 
     await expect(search).toBeHidden();
-    await expect(page).toHaveURL(/[?&]q=fantome/);
+    await expect(page).toHaveURL(/[?&]q=cafe/);
 
     // Escape is the other way out, on a field with no popup under it — the
     // combobox takes the ones that have a list to close, and only those.
@@ -338,6 +340,6 @@ test.describe('the public feed', () => {
     // And the focus goes back onto what opened the dialog, rather than to the
     // top of the document.
     await expect(open).toBeFocused();
-    await expect(page).toHaveURL(/[?&]q=fantome/);
+    await expect(page).toHaveURL(/[?&]q=cafe/);
   });
 });

@@ -7,7 +7,7 @@ const DEFAULT_DELAY = 250;
  * The value, once it has stopped changing for `delay` milliseconds.
  *
  * What it buys is one request and one history entry per pause rather than per
- * keystroke — « chateau » is eight of each otherwise, seven of which the reader
+ * keystroke — « sailboat » is eight of each otherwise, seven of which the reader
  * never sees the answer to.
  *
  * The timer is cleared on every change, so a value that keeps moving never

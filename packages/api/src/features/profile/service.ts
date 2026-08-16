@@ -122,7 +122,7 @@ function toProfile(row: ProfileRow) {
      *
      * It travels beside the pixels because one screen needs the identity rather
      * than the image: a sprite's own page asks « am I the avatar », and answers
-     * with « en faire mon avatar » or with the way to take it off.
+     * with « make it my avatar » or with the way to take it off.
      */
     avatarSpriteId: row.avatarSpriteId,
   };
@@ -136,7 +136,7 @@ export type ProfileDetail = ProfileSummary & {
   links: string[];
   spriteCount: number;
   likeCount: number;
-  /** Whether the reader is looking at themselves — what puts « Modifier » on the page. */
+  /** Whether the reader is looking at themselves — what puts « Edit » on the page. */
   isMe: boolean;
 };
 
@@ -269,8 +269,8 @@ export async function updateProfile({
     // the reader would be told about an index. The index stays as the backstop
     // for two writers racing, where it fails as an INTERNAL_SERVER_ERROR.
     //
-    // The collision is on the folded name, so this fires on « Alice Rirette »
-    // when somebody already answers to « alice rirette ». Which is the rule:
+    // The collision is on the folded name, so this fires on « Alice Chuckle »
+    // when somebody already answers to « alice chuckle ». Which is the rule:
     // one address, one account.
     if (conflict) {
       throw new TRPCError({

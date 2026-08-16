@@ -53,7 +53,7 @@ export const InAByline: Story = {
   render: (args) => (
     <p className="flex items-center gap-1.5 text-xs">
       <AvatarView {...args} label="" className="size-4" />
-      par Alice Rirette · 12 août 2026
+      by Alice Chuckle · 12 August 2026
     </p>
   ),
 };

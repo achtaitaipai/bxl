@@ -38,7 +38,7 @@ export const profileLikesQueryOptions = (handle: string) =>
 /**
  * The reader's own profile, or null signed out.
  *
- * What the header points « mon profil » at, and what every screen ending on
+ * What the header points « my profile » at, and what every screen ending on
  * one's own page reads its address from — see `useGoToMyProfile`. Cached like
  * the session it follows: the handle only changes when its owner changes it, and
  * `useUpdateProfile` invalidates this by hand when they do.

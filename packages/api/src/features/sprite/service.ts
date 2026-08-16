@@ -103,7 +103,7 @@ const colorKeyField: CursorField = {
   column: sprite.colorKey,
   // Off the ordering key the SELECT brought back rather than off the sprite:
   // the column is not one of the fields a reader is shown — see `sortKeyColumn`.
-  // Marked, because « populaires » writes a small integer here too.
+  // Marked, because « popular » writes a small integer here too.
   encode: (row) => `${COLOR_CURSOR_PREFIX}${row.sortKey}`,
   decode: (raw) => {
     const parsed = cursorColorKey.safeParse(raw);
@@ -122,7 +122,7 @@ const idField: CursorField = {
  * The shuffle a caller who asked for none gets: an arbitrary constant — the
  * multiplier of the historical glibc generator, picked for being nothing in
  * particular. A feed shuffled the same way every time is still a shuffled feed,
- * and it keeps `seed` optional rather than making « au hasard » fail without one.
+ * and it keeps `seed` optional rather than making « at random » fail without one.
  */
 const DEFAULT_SHUFFLE_SEED = 1_103_515_245;
 
@@ -131,13 +131,13 @@ const DEFAULT_SHUFFLE_SEED = 1_103_515_245;
  * double. Multiplying by a constant coprime with a prime is a bijection, so
  * distinct seeds stay distinct — and a small one, which the reader is as free
  * to type into the URL as any other, stops being small. Without this step
- * `rowid * seed` would not wrap for a seed of 2, and « au hasard » would answer
+ * `rowid * seed` would not wrap for a seed of 2, and « at random » would answer
  * the feed in reverse insertion order.
  */
 const SHUFFLE_SPREAD = 2_654_435_761n;
 
 /**
- * « Au hasard », as something SQLite can order by.
+ * « At random », as something SQLite can order by.
  *
  * `random()` cannot do it: it draws a new value per row and per statement, so
  * the second page would be cut from a different order than the first, and the
@@ -187,7 +187,7 @@ function shuffleField(seed: number): CursorField {
 /**
  * The ordering key as a column of the page, for the sorts whose key is not one.
  *
- * « Au hasard » orders by an expression over `rowid`, and « par couleur » by a
+ * « At random » orders by an expression over `rowid`, and « by colour » by a
  * column `spriteColumns` does not carry — a rank the reader is never shown — so
  * both have to bring their key back for the cursor to be cut from it. The other
  * two read theirs off the sprite and select a literal `null` here: one word in
@@ -218,7 +218,7 @@ function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
     case 'color':
       // Ten ranks over the whole feed, so this is the key that ties the most —
       // and the two columns behind it decide the order *inside* a colour, which
-      // is « les plus récents » again.
+      // is « recent » again.
       return [colorKeyField, createdAtField, idField];
     case 'random':
       // Nothing to close: `rowid` is unique and the shuffle keeps it so.
@@ -398,7 +398,7 @@ function spriteColumns(viewerId: string | undefined) {
     pixels: sprite.pixels,
     category: sprite.category,
     // Always `published` on the feed and on a stranger's read — the queries
-    // below see to that — so this is only ever news on « mes sprites » and on
+    // below see to that — so this is only ever news on « my sprites » and on
     // the author's own preview of a draft.
     status: sprite.status,
     // Null on a draft, and so on nothing anyone but its author ever reads —
@@ -480,7 +480,7 @@ export type SpriteListItem = ReturnType<typeof toSpriteItem>;
  * « The title contains this », compared on the slug.
  *
  * Not on `title`: SQLite's LIKE folds ASCII case and nothing else — no accents,
- * no collation to borrow — so « chateau » would not find « Château » there. The
+ * no collation to borrow — so « cafe » would not find « Café » there. The
  * slug is the title already folded, and `fold` is the very function that
  * produced it, so both sides of the comparison speak one alphabet. Neither `%`
  * nor `_` survives `fold`, so the pattern has nothing to escape against — the
@@ -529,7 +529,7 @@ function readerFilters({
  * under the reader, and the reason the client never re-sorts on a like. « Par
  * couleur » pays it too, and for the same shape of reason: `sprite.color_key` is
  * generated from the drawing, so an author editing theirs mid-scroll moves it
- * between two of the reader's pages. « Les plus récents » and « au hasard » are
+ * between two of the reader's pages. « Recent » and « at random » are
  * the two that are immune: neither key moves once the row is written. A row
  * *deleted* mid-scroll costs the reader nothing under any of the four — every
  * cursor is cut from values, never from a row it has to find again.
@@ -558,7 +558,7 @@ async function querySprites({
   /**
    * Narrows the list to the sprites one reader has liked — the second tab of a
    * profile. A filter like the two above, and deliberately not an ordering: the
-   * tab is read with the same four sorts as the feed, so « les plus récents »
+   * tab is read with the same four sorts as the feed, so « recent »
    * here means the newest *sprites* somebody liked rather than the ones they
    * liked most recently. The keyset stays cut from the sprite's own columns,
    * which is what lets the tab paginate at all.
@@ -644,7 +644,7 @@ export async function countSprites(input: CountSpritesInput) {
 }
 
 /**
- * One author's sprites — their profile's first tab, and « mes sprites » before
+ * One author's sprites — their profile's first tab, and « my sprites » before
  * that page replaced it.
  *
  * The two are one query because the only thing that separates them is who is
@@ -693,7 +693,7 @@ export function listLikedSprites(
  *
  * The two lists below open from the fiche and are reached by id rather than by
  * address, so neither goes through that query: without this they would answer
- * for a draft, and « zéro j'aime » on an id is still the answer that the id
+ * for a draft, and « zero likes » on an id is still the answer that the id
  * names something. Same `NOT_FOUND` as an unclaimed address, for the same
  * reason it is spelled out there.
  */
@@ -1218,7 +1218,7 @@ export async function updateSprite({
 }
 
 /**
- * Sends a draft out into the world — the gesture « mes sprites » offers on a row.
+ * Sends a draft out into the world — the gesture « my sprites » offers on a row.
  *
  * The only way the status ever moves, and it moves one way. Its own procedure
  * rather than a call to `updateSprite`: that one demands the whole sprite back,
@@ -1278,7 +1278,7 @@ export async function publishSprite({
         // since.
         license: SPRITE_LICENSE,
         // The date the gallery reads the sprite by, moved to the moment it
-        // enters it. « Les plus récents » is the feed's default order and this
+        // enters it. « Recent » is the feed's default order and this
         // is the column it walks, so a drawing set aside for three weeks would
         // otherwise arrive three weeks down a feed nobody scrolls that far —
         // published and unseen, which is the one thing publishing is for.

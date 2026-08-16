@@ -55,9 +55,10 @@ export const auth = betterAuth({
   plugins: [
     anonymous({
       // The default is "Anonymous", and `name` is user-visible — the sprite
-      // byline and the header menu would print English into a French UI. Worded
-      // from `@repo/i18n` like the rest of it, so the e2e specs can select the
-      // guest by the same key rather than by a literal that drifts.
+      // byline and the header menu would print the library's own string rather
+      // than the app's. Worded from `@repo/i18n` like the rest of it, so the e2e
+      // specs can select the guest by the same key rather than by a literal that
+      // drifts.
       generateName: () => t('auth.guest.name'),
       // The one window in which the two ids exist side by side. The plugin
       // deletes the anonymous user immediately after this returns, and the

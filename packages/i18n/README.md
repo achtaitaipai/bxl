@@ -30,7 +30,7 @@ function Title() {
 
 ## Wording
 
-All of it lives in [`src/locales/fr.ts`](src/locales/fr.ts), as a flat map of
+All of it lives in [`src/locales/en.ts`](src/locales/en.ts), as a flat map of
 dotted keys (`sprite.form.title`, `auth.signIn.submit`). Flat because a key is then
 a single greppable string that can be passed around; `as const` because the
 literal types are what the type-checking below is built on.
@@ -38,7 +38,7 @@ literal types are what the type-checking below is built on.
 Placeholders use `{{name}}` and become **required arguments**:
 
 ```ts
-t('common.minLength', { count: 8 }); // « Au moins 8 caractères. »
+t('common.minLength', { count: 8 }); // « At least 8 characters. »
 t('common.minLength'); // ✗ compile error: missing params
 t('home.title', { count: 8 }); // ✗ compile error: no placeholder here
 t('nope'); // ✗ compile error: unknown key
@@ -52,7 +52,7 @@ database without adding its label fails the build.
 
 `turbo gen translation-key --args <key> "<wording>"` drops the key into every
 locale, next to the keys that already share its prefix — which is what keeps
-`fr.ts` grouped by screen instead of drifting into an alphabetical pile.
+`en.ts` grouped by screen instead of drifting into an alphabetical pile.
 
 ## Adding a locale
 
@@ -76,7 +76,7 @@ const t = createTranslator(localeFromRequest);
 
 `resolveLocale()` is the other half: it reads an `Accept-Language` header and
 narrows it to a locale this package actually ships, honouring `q=` weights and
-matching `fr-FR` to `fr`. An absent, unreadable or unmatched header yields
+matching `en-GB` to `en`. An absent, unreadable or unmatched header yields
 `DEFAULT_LOCALE` rather than an error — the header is a preference, not a
 demand.
 

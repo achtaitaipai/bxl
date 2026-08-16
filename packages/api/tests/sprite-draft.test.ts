@@ -140,7 +140,7 @@ describe('sprite.create status', () => {
     const author = await createUser();
 
     const created = await caller(sessionFor(author)).sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
     });
@@ -156,7 +156,7 @@ describe('sprite.create status', () => {
     const author = await createUser();
 
     const created = await caller(sessionFor(author)).sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
       status: 'draft',
@@ -200,7 +200,7 @@ describe('sprite.publish', () => {
     // Publishing what is published is nothing at all, which is what makes a
     // retried request harmless — the date included. Were it stamped again, a
     // client that retries would be a way to carry a sprite back to the top of
-    // « les plus récents » as often as it liked.
+    // « recent » as often as it liked.
     await expect(as.sprite.publish({ id: draft.id })).resolves.toMatchObject({
       status: 'published',
     });
@@ -231,7 +231,7 @@ describe('sprite.publish', () => {
 
     await caller(sessionFor(author)).sprite.publish({ id: draft.id });
 
-    // « Les plus récents » is what a reader who says nothing gets, so this is
+    // « Recent » is what a reader who says nothing gets, so this is
     // where a sprite published today has to be.
     const feed = await caller().sprite.list({ limit: 10 });
     expect(ids(feed)[0]).toBe(draft.id);
@@ -264,7 +264,7 @@ describe('a published sprite', () => {
     // guarded against. Cast, because the type says so first.
     await caller(sessionFor(author)).sprite.update({
       id: published.id,
-      title: 'Un titre modifié',
+      title: 'An edited title',
       category: 'symbols',
       status: 'draft',
     } as Parameters<ReturnType<typeof caller>['sprite']['update']>[0]);
@@ -274,7 +274,7 @@ describe('a published sprite', () => {
       .from(sprite)
       .where(eq(sprite.id, published.id));
     expect(row?.status).toBe('published');
-    expect(row?.title).toBe('Un titre modifié');
+    expect(row?.title).toBe('An edited title');
   });
 });
 

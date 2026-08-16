@@ -19,8 +19,8 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    // The app is French, and so is anything the browser formats for itself.
-    locale: 'fr-FR',
+    // The app is English, and so is anything the browser formats for itself.
+    locale: 'en-GB',
     timezoneId: 'Europe/Paris',
   },
 

@@ -9,7 +9,7 @@ const meta = {
   parameters: { layout: 'centered' },
   tags: ['autodocs'],
   args: {
-    placeholder: 'Décrivez votre sprite…',
+    placeholder: 'Describe your sprite…',
     size: 'md',
     disabled: false,
     invalid: false,
@@ -44,11 +44,11 @@ export const Sizes: Story = {
 };
 
 export const Invalid: Story = {
-  args: { invalid: true, defaultValue: 'Trop court' },
+  args: { invalid: true, defaultValue: 'Too short' },
 };
 
 export const Disabled: Story = {
-  args: { disabled: true, defaultValue: 'Rédaction verrouillée.' },
+  args: { disabled: true, defaultValue: 'Editing locked.' },
 };
 
 /**
@@ -59,17 +59,17 @@ export const InAField: Story = {
   render: (args) => (
     <div className="flex flex-col gap-5">
       <Field
-        label="Contenu"
+        label="Content"
         as="textarea"
-        hint="Deux lignes suffisent."
+        hint="Two lines are enough."
         required
       >
         <Textarea {...args} />
       </Field>
       <Field
-        label="Contenu"
+        label="Content"
         as="textarea"
-        error="Au moins 3 caractères."
+        error="At least 3 characters."
         required
       >
         <Textarea {...args} defaultValue="ok" />

@@ -23,7 +23,7 @@ type SpriteSortMenuProps = {
   value: SpriteSort;
   /** …and how it is told otherwise. */
   onChange: (sort: SpriteSort) => void;
-  /** Another shuffle of « au hasard », the one already showing being fine too. */
+  /** Another shuffle of « at random », the one already showing being fine too. */
   onReshuffle: () => void;
 };
 
@@ -31,15 +31,15 @@ type SpriteSortMenuProps = {
  * The last segment of the feed's line: what the wall is ordered by, and the four
  * orders it could be.
  *
- * The segment prints the ordering in force rather than the word « tri », because
- * the line is a sentence about where the reader is — « 248 sprites · Toutes
- * catégories · Récents » — and a sentence that named its own fields would be a
+ * The segment prints the ordering in force rather than the word « sort », because
+ * the line is a sentence about where the reader is — « 248 sprites · All
+ * categories · Recent » — and a sentence that named its own fields would be a
  * form. The word is carried off screen instead, ahead of the ordering rather
  * than in place of it, so what the segment is about is never only a matter of
  * reading the four values and inferring it — see `SegmentTrigger`.
  *
- * « Retirer au hasard » lives at the foot of this menu and only while « au
- * hasard » is the sort. It used to be a button that appeared in the bar beside
+ * « Shuffle again » lives at the foot of this menu and only while « at
+ * random » is the sort. It used to be a button that appeared in the bar beside
  * the select and vanished again, which is a good part of what made that bar
  * restless: a control that comes and goes moves everything next to it. Here it
  * appears inside something already open, where nothing else moves.
@@ -96,7 +96,7 @@ export function SpriteSortMenu({
 
             {/* Only under the sort that reads a shuffle. A plain item rather
                 than a fifth radio: it is something to do, not one more way to
-                be — picking it leaves « au hasard » exactly where it is. */}
+                be — picking it leaves « at random » exactly where it is. */}
             {value === 'random' && (
               <>
                 <MenuSeparator className="my-1 border-t border-border" />

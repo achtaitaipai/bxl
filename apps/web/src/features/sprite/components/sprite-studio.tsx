@@ -40,16 +40,16 @@ type SpriteStudioProps = {
   meta?: ReactNode;
   submit: SpriteStudioSubmit;
   /**
-   * A second way to submit, beside the first — « Enregistrer » next to
-   * « Publier » when creating, « Enregistrer et publier » next to
-   * « Enregistrer » when editing a draft. Both validate the same drawing, so
+   * A second way to submit, beside the first — « Save » next to
+   * « Publish » when creating, « Save and publish » next to
+   * « Save » when editing a draft. Both validate the same drawing, so
    * neither can be a link out of the form.
    */
   secondarySubmit?: SpriteStudioSubmit;
   pending: boolean;
   /** Server-side failure for the whole screen. */
   error: string | null;
-  /** Extra controls beside the two submits — « Supprimer » when editing. */
+  /** Extra controls beside the two submits — « Delete » when editing. */
   actions?: ReactNode;
   /**
    * Leaving without saving.
@@ -67,7 +67,7 @@ type SpriteStudioProps = {
  *
  * The drawing is the subject here, so it gets the room and everything else
  * gets out of its way — the title is written where it will be read rather than
- * under a « Titre » label, the category is a line of small capitals beside it,
+ * under a « Title » label, the category is a line of small capitals beside it,
  * and the editor's own decks float at the edges of what is left. Nothing
  * scrolls: the artboard is measured against the space, not the other way round.
  *

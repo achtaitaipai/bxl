@@ -1,5 +1,5 @@
 /**
- * Folding a piece of French prose down to an address.
+ * Folding a piece of prose down to an address.
  *
  * It sits here rather than beside either of its callers because there are now
  * two of them and they are on opposite sides of the dependency graph: a sprite
@@ -24,8 +24,8 @@
 export function fold(text: string, maxLength: number): string {
   return (
     text
-      // Neither ligature decomposes under NFD, and the wording is French: « cœur »
-      // has to become « coeur » rather than « c-ur ».
+      // Neither ligature decomposes under NFD, and a title is whatever its author
+      // typed: « cœur » has to become « coeur » rather than « c-ur ».
       .replace(/œ/g, 'oe')
       .replace(/æ/g, 'ae')
       // NFD splits an accented letter into its base plus a combining mark, and

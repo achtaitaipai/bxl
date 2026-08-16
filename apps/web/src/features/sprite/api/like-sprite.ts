@@ -30,7 +30,7 @@ export function useToggleSpriteLike() {
   const feeds = () => [
     trpc.sprite.list.infiniteQueryFilter(),
     // A profile's two tabs are the same rows under another filter, and they
-    // carry the same button. The « j'aime » tab is the odd one: unliking from it
+    // carry the same button. The « likes » tab is the odd one: unliking from it
     // rewrites a card that no longer belongs to the list it is in. Left where it
     // is on purpose — the row leaves on the next natural refetch, and a card
     // vanishing from under the click that produced it is the jump this whole
@@ -154,7 +154,7 @@ export function useToggleSpriteLike() {
       // a refetch moves nothing under the reader. What it takes to patch is a
       // row this mutation does not have. The reader's own name is in
       // `features/auth`, which a feature may not reach into, and where the row
-      // belongs is the server's ordering, not a guess — a list showing « vous »
+      // belongs is the server's ordering, not a guess — a list showing « you »
       // in the wrong place, or twice, is worse than one that arrives a moment
       // late.
       //

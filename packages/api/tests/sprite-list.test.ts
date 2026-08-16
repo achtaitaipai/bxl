@@ -8,8 +8,8 @@ import {
   TEST_AVATAR_SEED,
 } from '#tests/helpers/db';
 
-// Two sprites tie on `likeCount`, two of those also tie on `createdAt`: « les
-// plus aimés » is ordered by (like_count, created_at, id) DESC, and only a
+// Two sprites tie on `likeCount`, two of those also tie on `createdAt`:
+// « popular » is ordered by (like_count, created_at, id) DESC, and only a
 // fixture with both kinds of tie exercises the whole key.
 const AT = {
   early: new Date('2026-01-01T10:00:00.000Z'),
@@ -28,7 +28,7 @@ async function seedFeed(authorId: string) {
 
 type FeedRows = Awaited<ReturnType<typeof seedFeed>>;
 
-/** The same three keys « les plus aimés » orders by, stated by the test itself. */
+/** The same three keys « popular » orders by, stated by the test itself. */
 function expectedByLikes(rows: FeedRows) {
   return [...rows]
     .sort(

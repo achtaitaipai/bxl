@@ -163,12 +163,12 @@ function SpritePage() {
           isSignedIn={Boolean(session)}
           // Computed here rather than in the component, for the reason the line
           // above gives: the shell reads the session, `features/sprite` does
-          // not. It is what puts « Modifier » on the page — and since « mes
+          // not. It is what puts « Edit » on the page — and since « my
           // sprites » was replaced by a public gallery, this fiche is the only
           // way an author reaches the editor for a sprite already published.
           isOwner={session?.user.id === sprite.data.author.id}
           // Everything an author may do to their own drawing that is not
-          // « Modifier ». Assembled here rather than in the component for the
+          // « Edit ». Assembled here rather than in the component for the
           // reason the line above gives, and for one more: `SetAvatarButton`
           // writes to a profile, `features/sprite` may not read
           // `features/profile`, and the route may read both — which is also

@@ -65,7 +65,7 @@ const categoryCheck = check(
 const COLOR_RANK_RADIX = 16;
 
 /**
- * « Par couleur », as an expression over the drawing.
+ * « By colour », as an expression over the drawing.
  *
  * The colour a sprite is mostly made of, ranked along `SPRITE_COLOR_SPECTRUM` —
  * and the whole sort, since the key is what the feed orders by. Counting a
@@ -154,7 +154,7 @@ export const sprite = sqliteTable(
     // sends reaches this column.
     license: text('license'),
     /**
-     * The sprite this one was drawn on top of — « repartir de ce dessin »,
+     * The sprite this one was drawn on top of — « start from this drawing »,
      * recorded rather than forgotten. Null for a sprite drawn from an empty
      * artboard, which is most of them.
      *
@@ -198,17 +198,17 @@ export const sprite = sqliteTable(
       table.createdAt,
       table.id,
     ),
-    // The same thing for « les plus récents », whose keyset drops the like count
+    // The same thing for « recent », whose keyset drops the like count
     // and so cannot walk the index above: its leading column is the one that
-    // sort ignores. « Au hasard » has no index and cannot have one — its order
+    // sort ignores. « At random » has no index and cannot have one — its order
     // is an expression over a seed the request brings with it, so neither the
     // ORDER BY nor the keyset's WHERE can be walked, and every one of its pages
     // scans and sorts the table whole. The one sort whose cost grows with the
     // feed rather than with the page.
     index('sprite_created_at_id_idx').on(table.createdAt, table.id),
-    // And the same again for « par couleur », whose key leads with the rank the
+    // And the same again for « by colour », whose key leads with the rank the
     // column above holds. Indexing a virtual column is what keeps that sort off
-    // the scan « au hasard » cannot avoid: SQLite stores the computed value
+    // the scan « at random » cannot avoid: SQLite stores the computed value
     // here even though the column itself is computed on read.
     index('sprite_color_key_created_at_id_idx').on(
       table.colorKey,
@@ -223,7 +223,7 @@ export const sprite = sqliteTable(
     // No index on `status`, and none of the three above prefixed by it: two
     // values of which one is nearly every row is nothing to walk. The feed
     // carries `status = 'published'` as a filter the ordering indexes apply row
-    // by row — which is also what leaves them usable by « mes sprites », whose
+    // by row — which is also what leaves them usable by « my sprites », whose
     // ordering is the same and whose filter is not.
     // The service picks a free slug before inserting, so this fires only on a
     // race between two writers. It is still what makes "unique" true rather
@@ -237,7 +237,7 @@ export const sprite = sqliteTable(
     uniqueIndex('sprite_slug_unique').on(table.slug),
     // One drawing, one *published* sprite — across the whole table, not per
     // author: the point is a gallery where no two tiles look alike, and
-    // « quelqu'un l'a déjà dessiné » is the answer either way.
+    // « someone has drawn it already » is the answer either way.
     //
     // Partial, because uniqueness is a claim on the gallery and a draft makes
     // none: two authors may hold the same drawing set aside, and the collision
@@ -277,7 +277,7 @@ export const spriteLike = sqliteTable(
     // The primary key already covers the (sprite, reader) lookup; this one is
     // for the other direction, which is what the `on delete cascade` walks.
     index('sprite_like_user_id_idx').on(table.userId),
-    // « Qui a aimé », in the order that list is read — the newest first, the
+    // « Who liked it », in the order that list is read — the newest first, the
     // reader's id closing a key two likes can otherwise tie on. The primary key
     // above finds a sprite's likes but says nothing about their order, so
     // without this every page of the dialog would sort the whole set again.

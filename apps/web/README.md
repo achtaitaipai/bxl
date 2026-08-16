@@ -162,7 +162,7 @@ already scrolled.
 
 **The line above the wall is a sentence, not a toolbar.** `SpriteFeedBar` prints
 how many sprites there are, under which category, in which order — « 248 sprites
-· Toutes catégories · Récents » — and each of those words opens what it names.
+· All categories · Recent » — and each of those words opens what it names.
 The home is a place to wander rather than to query, so what is permanently on
 screen says where the reader is, and the ways elsewhere are one click inside it.
 Three consequences, each load-bearing:
@@ -179,7 +179,7 @@ Three consequences, each load-bearing:
   one fills the field and leaves the reader on the same gesture.
 - The categories open **over** the wall, not under the line, because
   `--app-toolbar` has to stay one number while the page is being read.
-- « Dessiner un sprite » lives in `app-header`, not here: it is the action of the
+- « Draw a sprite » lives in `app-header`, not here: it is the action of the
   site rather than a filter of the feed, and it is offered on every page.
 
 The count behind the first segment is `sprite.count`, its own query — keyed on
@@ -203,7 +203,7 @@ trip on `state: true`, since `?redirect=` comes back on a brand new entry.
 
 _Which row_ is `getScrollRestorationKey` in `src/app/router.tsx`, keyed by
 address rather than by the history entry the router keys by on its own.
-« Retour » is a link, so it pushes, and a pushed entry has never been scrolled;
+« Back » is a link, so it pushes, and a pushed entry has never been scrolled;
 keyed by address the feed comes back where the reader left it. A filter and a
 sort are in the address, so two feeds are two keys.
 

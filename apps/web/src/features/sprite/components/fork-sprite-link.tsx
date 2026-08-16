@@ -29,7 +29,7 @@ type ForkSpriteLinkProps = {
  * A link rather than a button: it is a page, and a signed-out visitor follows it
  * through sign-in and lands on the same prefilled artboard. An icon rather than
  * the sentence it used to be — the fiche now has four controls in one row, and
- * « Repris 7 fois » beside it is the wording that says what this does.
+ * « Started from 7 times » beside it is the wording that says what this does.
  */
 export function ForkSpriteLink({
   pixels,

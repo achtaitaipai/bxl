@@ -22,7 +22,7 @@ type LikersDialogProps = {
  * can do, this says what everyone else did — and lets them see who. Public,
  * like the page it opens from.
  *
- * A bare number, as everywhere else a count sits under a drawing: « 39 j'aime »
+ * A bare number, as everywhere else a count sits under a drawing: « 39 likes »
  * spelled out was a sentence where the heart to its left had already said the
  * verb. The phrase survives as the control's name, which is what a screen
  * reader announces and what titles the dialog it opens.
@@ -32,7 +32,10 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
   const [open, setOpen] = useState(false);
   const likers = useSpriteLikersQuery(spriteId, open);
   const items = likers.data?.pages.flatMap((page) => page.items) ?? [];
-  const label = t('sprite.like.count', { count: likeCount });
+  const label =
+    likeCount === 1
+      ? t('sprite.like.countOne', { count: likeCount })
+      : t('sprite.like.count', { count: likeCount });
 
   return (
     <SpriteDialog

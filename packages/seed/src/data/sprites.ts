@@ -6,8 +6,8 @@ import type { SpriteCategory } from '@repo/contract/sprite';
  * cursor is exercised by simply scrolling.
  *
  * The palette, index by index:
- *   0 noir   1 blanc   2 gris    3 bleu   4 rouge
- *   5 jaune  6 orange  7 vert    8 rose   9 marron
+ *   0 black  1 white   2 grey    3 blue   4 red
+ *   5 yellow 6 orange  7 green   8 pink   9 brown
  *   - transparent
  */
 
@@ -22,8 +22,8 @@ export type SeedSprite = {
   pixels: string;
   category: SpriteCategory;
   /**
-   * The drawing this one was started from, named by its slug — « repartir de ce
-   * dessin », as the gallery would have recorded it.
+   * The drawing this one was started from, named by its slug — « start from this
+   * drawing », as the gallery would have recorded it.
    *
    * A handful of these, because the fiche counts them and opens the list behind
    * the count: without one in the demo data nobody — no developer opening the
@@ -52,10 +52,10 @@ function draw(...rows: readonly string[]): string {
 }
 
 export const SPRITES: SeedSprite[] = [
-  // Voyages & lieux
+  // Travel & places
   {
-    title: 'Montgolfière',
-    slug: 'montgolfiere',
+    title: 'Hot air balloon',
+    slug: 'hot-air-balloon',
     category: 'travel-places',
     pixels: draw(
       '--4444--',
@@ -69,8 +69,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Petite maison',
-    slug: 'petite-maison',
+    title: 'Little house',
+    slug: 'little-house',
     category: 'travel-places',
     pixels: draw(
       '---44---',
@@ -84,8 +84,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Voilier',
-    slug: 'voilier',
+    title: 'Sailboat',
+    slug: 'sailboat',
     category: 'travel-places',
     pixels: draw(
       '---9----',
@@ -99,8 +99,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Fusée',
-    slug: 'fusee',
+    title: 'Rocket',
+    slug: 'rocket',
     category: 'travel-places',
     pixels: draw(
       '---44---',
@@ -114,10 +114,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Personnes
+  // People
   {
-    title: 'Sourire',
-    slug: 'sourire',
+    title: 'Smile',
+    slug: 'smile',
     category: 'people',
     pixels: draw(
       '--5555--',
@@ -131,10 +131,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Fantôme',
-    slug: 'fantome',
-    // Le sourire, repris et vidé de ses yeux.
-    forkedFrom: 'sourire',
+    title: 'Ghost',
+    slug: 'ghost',
+    // The smile, taken up again and emptied of its eyes.
+    forkedFrom: 'smile',
     category: 'people',
     pixels: draw(
       '--1111--',
@@ -163,9 +163,9 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Petit bonhomme',
-    slug: 'petit-bonhomme',
-    // Le robot, ramené à un bonhomme.
+    title: 'Little guy',
+    slug: 'little-guy',
+    // The robot, brought back down to a little guy.
     forkedFrom: 'robot',
     category: 'people',
     pixels: draw(
@@ -180,10 +180,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Nourriture & boissons
+  // Food & drink
   {
-    title: 'Café serré',
-    slug: 'cafe-serre',
+    title: 'Café',
+    slug: 'cafe',
     category: 'food-drink',
     pixels: draw(
       '--------',
@@ -197,8 +197,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Pomme',
-    slug: 'pomme',
+    title: 'Apple',
+    slug: 'apple',
     category: 'food-drink',
     pixels: draw(
       '---97---',
@@ -212,8 +212,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Part de pizza',
-    slug: 'part-de-pizza',
+    title: 'Pizza slice',
+    slug: 'pizza-slice',
     category: 'food-drink',
     pixels: draw(
       '99999999',
@@ -227,10 +227,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Cerises',
-    slug: 'cerises',
-    // La pomme, dédoublée.
-    forkedFrom: 'pomme',
+    title: 'Cherries',
+    slug: 'cherries',
+    // The apple, doubled.
+    forkedFrom: 'apple',
     category: 'food-drink',
     pixels: draw(
       '---77---',
@@ -244,10 +244,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Animaux & nature
+  // Animals & nature
   {
-    title: 'Petit arbre',
-    slug: 'petit-arbre',
+    title: 'Little tree',
+    slug: 'little-tree',
     category: 'animals-nature',
     pixels: draw(
       '--7777--',
@@ -261,8 +261,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Chat',
-    slug: 'chat',
+    title: 'Cat',
+    slug: 'cat',
     category: 'animals-nature',
     pixels: draw(
       '-2----2-',
@@ -276,8 +276,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Poisson',
-    slug: 'poisson',
+    title: 'Fish',
+    slug: 'fish',
     category: 'animals-nature',
     pixels: draw(
       '--------',
@@ -291,8 +291,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Fleur',
-    slug: 'fleur',
+    title: 'Flower',
+    slug: 'flower',
     category: 'animals-nature',
     pixels: draw(
       '--8--8--',
@@ -306,10 +306,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Objets
+  // Objects
   {
-    title: 'Épée',
-    slug: 'epee',
+    title: 'Sword',
+    slug: 'sword',
     category: 'objects',
     pixels: draw(
       '---22---',
@@ -323,8 +323,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Clé',
-    slug: 'cle',
+    title: 'Key',
+    slug: 'key',
     category: 'objects',
     pixels: draw(
       '--55----',
@@ -338,8 +338,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Bombe',
-    slug: 'bombe',
+    title: 'Bomb',
+    slug: 'bomb',
     category: 'objects',
     pixels: draw(
       '------55',
@@ -368,10 +368,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Symboles
+  // Symbols
   {
-    title: 'Cœur',
-    slug: 'coeur',
+    title: 'Heart',
+    slug: 'heart',
     category: 'symbols',
     pixels: draw(
       '-44--44-',
@@ -385,8 +385,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Étoile',
-    slug: 'etoile',
+    title: 'Star',
+    slug: 'star',
     category: 'symbols',
     pixels: draw(
       '---55---',
@@ -400,8 +400,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Éclair',
-    slug: 'eclair',
+    title: 'Lightning bolt',
+    slug: 'lightning-bolt',
     category: 'symbols',
     pixels: draw(
       '----55--',
@@ -415,8 +415,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Flèche',
-    slug: 'fleche',
+    title: 'Arrow',
+    slug: 'arrow',
     category: 'symbols',
     pixels: draw(
       '---33---',
@@ -430,10 +430,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Tuiles
+  // Tiles
   {
-    title: 'Damier',
-    slug: 'damier',
+    title: 'Checkerboard',
+    slug: 'checkerboard',
     category: 'tiles',
     pixels: draw(
       '02020202',
@@ -447,10 +447,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Briques',
-    slug: 'briques',
-    // Le damier, décalé d'une rangée sur deux.
-    forkedFrom: 'damier',
+    title: 'Bricks',
+    slug: 'bricks',
+    // The checkerboard, every other row shifted.
+    forkedFrom: 'checkerboard',
     category: 'tiles',
     pixels: draw(
       '22222222',
@@ -464,8 +464,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Herbe',
-    slug: 'herbe',
+    title: 'Grass',
+    slug: 'grass',
     category: 'tiles',
     pixels: draw(
       '-7-7--7-',
@@ -479,10 +479,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Eau',
-    slug: 'eau',
-    // L'herbe, retournée et repeinte.
-    forkedFrom: 'herbe',
+    title: 'Water',
+    slug: 'water',
+    // The grass, turned over and repainted.
+    forkedFrom: 'grass',
     category: 'tiles',
     pixels: draw(
       '33333333',
@@ -496,10 +496,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
 
-  // Abstrait
+  // Abstract
   {
-    title: 'Dégradé',
-    slug: 'degrade',
+    title: 'Gradient',
+    slug: 'gradient',
     category: 'abstract',
     pixels: draw(
       '44444444',
@@ -513,8 +513,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Spirale',
-    slug: 'spirale',
+    title: 'Spiral',
+    slug: 'spiral',
     category: 'abstract',
     pixels: draw(
       '88888888',
@@ -528,10 +528,10 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Diagonales',
-    slug: 'diagonales',
-    // Le damier encore, penché.
-    forkedFrom: 'damier',
+    title: 'Diagonals',
+    slug: 'diagonals',
+    // The checkerboard again, tilted.
+    forkedFrom: 'checkerboard',
     category: 'abstract',
     pixels: draw(
       '-33--33-',
@@ -545,8 +545,8 @@ export const SPRITES: SeedSprite[] = [
     ),
   },
   {
-    title: 'Confettis',
-    slug: 'confettis',
+    title: 'Confetti',
+    slug: 'confetti',
     category: 'abstract',
     pixels: draw(
       '-4--6--5',

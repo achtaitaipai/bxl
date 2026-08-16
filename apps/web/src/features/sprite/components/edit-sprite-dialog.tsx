@@ -40,7 +40,7 @@ type EditSpriteDialogProps = {
 /**
  * The whole of what an author may still change once their sprite is out there.
  *
- * A dialog rather than the studio, which is where « Modifier » used to lead: the
+ * A dialog rather than the studio, which is where « Edit » used to lead: the
  * studio is a screen built around an artboard, and past publication the artboard
  * has nothing to take — the drawing has been seen, holds its place in the
  * gallery, and was released under a licence nothing takes back. Sending the

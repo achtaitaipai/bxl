@@ -36,7 +36,7 @@ const result = createSpriteInput.safeParse(values);
 ## No wording here
 
 Schemas carry constraints, never messages. The active locale is switchable at
-runtime (`setLocale` in `@repo/i18n`), so a French string baked in at module
+runtime (`setLocale` in `@repo/i18n`), so a translated string baked in at module
 evaluation would freeze on the locale that happened to be active at import time.
 
 Zod emits its default issues; the consumer translates them. `apps/web` does it

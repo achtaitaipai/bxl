@@ -19,7 +19,7 @@ type SpriteGridProps = {
   isPending: boolean;
   /** The query's failure, worded here rather than by the calling route. */
   error?: unknown;
-  /** Translated by the calling route: what « rien » means depends on the screen. */
+  /** Translated by the calling route: what « nothing » means depends on the screen. */
   emptyMessage: string;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
@@ -73,7 +73,7 @@ export function SpriteGrid({
   });
 
   // Only at the last step: there a row is a whole screen, and coming to rest on
-  // one is what « une sprite par ligne » was asking for. At the three grid steps
+  // one is what « one sprite per row » was asking for. At the three grid steps
   // a row is a couple of centimetres, and snapping that pitch takes the scroll
   // away from the reader for nothing — see `styles.css`.
   //

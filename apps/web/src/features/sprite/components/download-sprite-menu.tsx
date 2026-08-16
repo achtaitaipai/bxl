@@ -43,7 +43,7 @@ type DownloadSpriteMenuProps = {
  * The drawing as a PNG, rasterised in the browser at the click, at whichever
  * size was asked for.
  *
- * A menu rather than a button, because « télécharger » is four questions in one
+ * A menu rather than a button, because « download » is four questions in one
  * on a drawing eight pixels across: a sprite sheet wants the eight, a message
  * wants something big enough to see. No round trip for any of them — the whole
  * sprite is already here as sixty-four characters, so the file is made where it
@@ -62,7 +62,7 @@ export function DownloadSpriteMenu({ pixels, slug }: DownloadSpriteMenuProps) {
       const link = document.createElement('a');
       link.href = url;
       // The size is in the name: a reader downloading two of them ends up with
-      // two files rather than « fusee (1).png ».
+      // two files rather than « rocket (1).png ».
       link.download = `${slug}-${PIXEL_GRID_SIZE * scale}.png`;
 
       // In the document rather than detached: a click on an anchor that is not

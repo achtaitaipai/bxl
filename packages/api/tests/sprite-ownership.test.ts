@@ -10,7 +10,7 @@ import { createSpriteRow, createUser } from '#tests/helpers/db';
 // is left out here — these tests are about who may edit, not about what an edit
 // may carry. That one is `sprite-pixels.test.ts`.
 const EDIT = {
-  title: 'Un titre modifié',
+  title: 'An edited title',
   category: 'people',
 } as const;
 
@@ -83,7 +83,7 @@ describe('sprite ownership', () => {
     const author = await createUser();
 
     const { id } = await caller(sessionFor(author)).sprite.create({
-      title: 'Le petit fantôme',
+      title: 'The little ghost',
       pixels:
         '--1111--' +
         '-111111-' +

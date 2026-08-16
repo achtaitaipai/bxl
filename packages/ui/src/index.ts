@@ -63,7 +63,7 @@ export {
 } from '#components/pixel-editor/palette';
 export type { ColorUsage, Sprite } from '#components/pixel-editor/palette';
 // A drawing nobody made — the avatar a profile wears until its owner picks a
-// sprite. The editor's own « au hasard » button reaches for the unseeded half.
+// sprite. The editor's own « draw at random » button reaches for the unseeded half.
 export { spriteFromSeed } from '#components/pixel-editor/random-sprite';
 
 export { Select, selectVariants } from '#components/select';

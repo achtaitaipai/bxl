@@ -17,10 +17,10 @@ const objects = words(objectList);
  *
  * The words are `friendly-words`, the Glitch list — a vocabulary picked so that
  * no pairing of it lands on something unpleasant, which is the whole reason to
- * take a list off the shelf rather than write one. English, unlike every other
- * word on this site: it is a name here, not wording, and the author renames it
- * in whatever language they please. Nothing of it is in `@repo/i18n` for that
- * reason — a locale has nothing to say about a name nobody translated.
+ * take a list off the shelf rather than write one. It is a name here rather
+ * than wording, and the author renames it in whatever language they please —
+ * which is why nothing of it is in `@repo/i18n`: a locale has nothing to say
+ * about a name nobody translated.
  *
  * The two lists are vendored beside this file rather than installed —
  * `words/README.md` says why, and why they are read as text.

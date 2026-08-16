@@ -212,7 +212,7 @@ And one thing it does give you, which is easy to miss:
 ### Derived columns
 
 A column that is a function of another one — `sprite.color_key`, the rank
-« par couleur » orders by, read off `pixels` — belongs to SQLite rather than to
+« by colour » orders by, read off `pixels` — belongs to SQLite rather than to
 the service that writes the row: `generatedAlwaysAs(expr, { mode: 'virtual' })`.
 Nothing can then leave a stale value behind when the drawing it is derived from
 is edited, and there is no second write to forget.

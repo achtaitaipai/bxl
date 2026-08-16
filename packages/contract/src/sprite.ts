@@ -61,14 +61,14 @@ export const spritePixels = z
   // Named through `params` rather than given a message: a schema here carries
   // constraints only, and zod has no issue code of its own for this one — so
   // without a marker it arrives as a bare `custom` and the form has nothing to
-  // say but « valeur invalide ». `zodErrorMap` in apps/web maps the name to the
+  // say but « invalid value ». `zodErrorMap` in apps/web maps the name to the
   // wording, which is where every other message it shows comes from too.
   .refine((pixels) => pixels !== TRANSPARENT_PIXEL.repeat(PIXEL_LENGTH), {
     params: { rule: 'spriteDrawn' },
   });
 
 /**
- * The palette, in the order « par couleur » walks it — the third restatement of
+ * The palette, in the order « by colour » walks it — the third restatement of
  * the encoding described above, and for the same reason: the column the sort
  * reads is generated from this tuple in `@repo/db`, which cannot import
  * `@repo/ui`.
@@ -114,7 +114,7 @@ export const DEFAULT_SPRITE_SORT = 'recent' satisfies SpriteSort;
 export const spriteSortInput = z.enum(SPRITE_SORTS);
 
 /**
- * The seed « au hasard » shuffles with — the shuffle is a function of it, so
+ * The seed « at random » shuffles with — the shuffle is a function of it, so
  * the same seed always yields the same order and the reader can scroll it, or
  * share it, without the rows moving under them. Drawn by whoever asks for that
  * sort; the bound is here because both sides need it, the browser to draw one
@@ -214,14 +214,14 @@ export const spriteStatusInput = z.enum(SPRITE_STATUSES);
  *
  * An SPDX identifier rather than « CC0 1.0 », because what it names is stored:
  * `@repo/db` keeps it on the row and `@repo/api` writes it at publication, and a
- * record has to stay readable by something other than this app's French
- * wording. The reading in French is `terms.license.*` in `@repo/i18n`, and the
- * deed itself is at the address below — served by Creative Commons in the
- * reader's own language, so there is no French URL to pick here.
+ * record has to stay readable by something other than this app's own wording.
+ * The reading in prose is `terms.license.*` in `@repo/i18n`, and the deed itself
+ * is at the address below — served by Creative Commons in the reader's own
+ * language, so there is no localised URL to pick here.
  *
  * No sprite prints it any more: the fiche is one screen and the terms are the
  * same for every drawing on it, so they are said where they decide something —
- * `/conditions`, and the confirmation an author presses to publish. The column
+ * `/terms`, and the confirmation an author presses to publish. The column
  * is still per-row, and for the reason it always was: it records this author's
  * release under the rule as it stood that day, not the rule.
  *
@@ -242,7 +242,7 @@ export const spriteId = z.uuid();
 export const spriteIdInput = z.object({ id: spriteId });
 
 // Named on its own for the reason `spriteId` above is: two things validate a
-// title, the form below and the address « repartir de ce dessin » builds, which
+// title, the form below and the address « start from this drawing » builds, which
 // carries the parent's title over to the new artboard.
 export const spriteTitle = z
   .string()
@@ -259,7 +259,7 @@ export const createSpriteInput = z.object({
   // Publishing stays the default gesture: a caller that says nothing about the
   // status — every client written before this field existed — still publishes.
   status: spriteStatusInput.default(SPRITE_PUBLISHED),
-  // Which sprite this one was started from — « repartir de ce dessin » carries
+  // Which sprite this one was started from — « start from this drawing » carries
   // it from the fiche to the editor and the editor sends it back. Optional
   // because most sprites start from an empty artboard, and a claim rather than
   // a fact: the server keeps it only if the id still names a sprite the author
@@ -279,7 +279,7 @@ export const spriteSlug = z
 export const spriteSlugInput = z.object({ slug: spriteSlug });
 
 // Without the status: an edit is about the sprite, not about whether it is out
-// there. Omitted rather than ignored, so « repasser en brouillon » is not a
+// there. Omitted rather than ignored, so « back to draft » is not a
 // request the server has to refuse — it is one no client can phrase.
 // `sprite.publish` is the one way the status ever moves, and it takes an id.
 //

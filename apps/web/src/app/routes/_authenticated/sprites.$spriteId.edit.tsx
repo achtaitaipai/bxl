@@ -113,7 +113,7 @@ function EditSprite() {
    * Saves, then — for the second button — publishes what was just saved.
    *
    * In this order, and awaited: publishing a draft from here has to carry the
-   * edits that are on screen, or « enregistrer et publier » would publish the
+   * edits that are on screen, or « save and publish » would publish the
    * version the author has just changed. And it is the publish that can be
    * refused — the drawing may have been published by someone else meanwhile —
    * so a failure there leaves the author on a saved sprite, still a draft, with

@@ -39,7 +39,7 @@ export function resolveLocale(header: string | null | undefined): Locale {
     if (tag === '*') break;
     if (isLocale(tag)) return tag;
 
-    // `fr-FR` asks for French, and French is what `fr` ships.
+    // `en-GB` asks for English, and English is what `en` ships.
     const [primary = ''] = tag.split('-');
     if (isLocale(primary)) return primary;
   }

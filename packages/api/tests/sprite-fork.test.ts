@@ -51,7 +51,7 @@ describe('forkedFrom', () => {
     const author = await createUser();
 
     const drawn = await caller(sessionFor(author)).sprite.create({
-      title: 'De zéro',
+      title: 'From scratch',
       pixels: testPixels(),
       category: 'objects',
     });
@@ -83,7 +83,7 @@ describe('forkedFrom', () => {
     const author = await createUser();
 
     const fork = await caller(sessionFor(author)).sprite.create({
-      title: 'Sur un fantôme',
+      title: 'On a ghost',
       pixels: testPixels(),
       category: 'objects',
       forkedFrom: '00000000-0000-4000-8000-000000000000',
@@ -139,7 +139,7 @@ describe('sprite.bySlug forkCount', () => {
     const original = await createSpriteRow({ authorId: author.id });
 
     await caller(sessionFor(author)).sprite.create({
-      title: 'Pas encore prêt',
+      title: 'Not ready yet',
       pixels: testPixels(),
       category: 'objects',
       status: SPRITE_DRAFT,

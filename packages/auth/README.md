@@ -47,9 +47,9 @@ own session on the same cadence, and that read is what refreshes the cookie.
 
 ## Guests
 
-The `anonymous` plugin is on, so « continuer en invité » opens a real session
+The `anonymous` plugin is on, so « continue as a guest » opens a real session
 against a real `user` row — one with `is_anonymous` set, a generated
-`temp@<uuid>.com` address and the name « Invité ». Nothing else distinguishes it:
+`temp@<uuid>.com` address and the name « Guest ». Nothing else distinguishes it:
 `protectedProcedure` narrows a guest's session like any other, so a guest draws,
 publishes and likes exactly as a signed-up reader does.
 
@@ -106,8 +106,8 @@ only tier with a database behind it — and
 
 In `apps/web`, `/sign-in` and `/sign-up` both carve out guests in `beforeLoad`
 (a live session normally redirects away, and signing up _from_ a guest session is
-the whole mechanism), and the header menu offers them « Créer un compte ». There
-is no second « continuer en invité » button once a guest has one — the endpoint
+the whole mechanism), and the header menu offers them « Create an account ». There
+is no second « continue as a guest » button once a guest has one — the endpoint
 answers a second anonymous sign-in with a 400.
 
 ## Cookies across sites
@@ -194,11 +194,11 @@ Note that `advanced.ipAddress.trustedProxies` — which reads like the answer to
 all of this — does not exist in Better Auth 1.4.22. It type-checks, because the
 option object is not checked for excess properties, and it does nothing.
 
-The 429 body is Better Auth's own English sentence with no error code, and the
+The 429 body is Better Auth's own sentence with no error code, and the
 retry delay rides on a non-standard `X-Retry-After` header. `apps/server` lists
 that header in the CORS `exposeHeaders` so the browser can read it, and
-`apps/web/src/features/auth/api/auth-error.ts` turns the status into French
-wording from `@repo/i18n`.
+`apps/web/src/features/auth/api/auth-error.ts` turns the status into wording
+from `@repo/i18n`.
 
 ## Emails
 

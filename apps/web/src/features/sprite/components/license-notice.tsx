@@ -35,7 +35,7 @@ export function LicenseNotice({ className, ...props }: ComponentProps<'p'>) {
   return (
     <p className={cn('text-sm text-muted-foreground', className)} {...props}>
       {before}
-      <Link to="/conditions" className="text-foreground hover:underline">
+      <Link to="/terms" className="text-foreground hover:underline">
         {t('sprite.license.link')}
       </Link>
       {after}

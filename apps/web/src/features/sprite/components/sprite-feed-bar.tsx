@@ -42,7 +42,7 @@ type SpriteFeedBarProps = {
  * The line above the wall.
  *
  * It carries no controls in the usual sense: it carries a sentence — « 248
- * sprites · Toutes catégories · Récents » — whose words open what they name. The
+ * sprites · All categories · Recent » — whose words open what they name. The
  * page is a place to wander rather than a place to query, so what is permanently
  * on screen says *where the reader is*, and every way of going elsewhere is one
  * click inside that.
@@ -112,14 +112,14 @@ export function SpriteFeedBar({
     };
   }, [pickingCategory]);
 
-  // Zero takes the singular in French as one does, and this wording is a flat map
-  // with no plural rule behind it — so the two cases are two keys.
+  // One is the only count that takes the singular, and this wording is a flat
+  // map with no plural rule behind it — so the two cases are two keys.
   const countLabel =
     total === undefined
       ? undefined
-      : total > 1
-        ? t('home.count', { count: total })
-        : t('home.countOne', { count: total });
+      : total === 1
+        ? t('home.countOne', { count: total })
+        : t('home.count', { count: total });
 
   const categoryLabel = category
     ? t(CATEGORY_KEYS[category])

@@ -10,7 +10,7 @@ type Options = {
    * Whether saving refreshes the feature's queries on its own.
    *
    * Off where the save is the first half of one gesture rather than the whole
-   * of it — « enregistrer et publier », on the edit screen — so that the
+   * of it — « save and publish », on the edit screen — so that the
    * gesture costs one round of refetches instead of two. The screen that turns
    * it off owes the invalidation at the end of the gesture, whichever way it
    * ended.

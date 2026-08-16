@@ -7,15 +7,15 @@ import { fold } from '#slug';
  * lines about itself, a handful of links, and a sprite for an avatar.
  *
  * There is one name, and it is the identity. It is written as prose — « Alice
- * Rirette », capitals and accents and a space — and the address it is read at is
- * that name folded: `/u/alice-rirette`. Nobody types the second one; it follows
+ * Chuckle », capitals and accents and a space — and the address it is read at is
+ * that name folded: `/u/alice-chuckle`. Nobody types the second one; it follows
  * the first, and two accounts may not fold to the same address, which is what
  * makes the name unique.
  *
  * Two consequences worth stating plainly, because both are deliberate:
  *
- *   - **Uniqueness is on the fold, not on the spelling.** « Alice Rirette » and
- *     « alice  rirette » are the same name, and the second is refused. So is a
+ *   - **Uniqueness is on the fold, not on the spelling.** « Alice Chuckle » and
+ *     « alice  chuckle » are the same name, and the second is refused. So is a
  *     name whose only difference is an accent — one address, one account.
  *   - **Renaming moves the address.** Every link already handed out to the old
  *     one stops working. That is the price of a single field, and it was chosen
@@ -116,7 +116,7 @@ export function handleFromName(name: string): string | null {
  * something at least three characters long, or the account would have no
  * address at all: « 🙂🙂 » and « 日本 » are refused here rather than silently
  * given an invented handle. Named through `params` for the reason `spritePixels`
- * gives in `#sprite` — a bare `custom` issue reads as « valeur invalide », and
+ * gives in `#sprite` — a bare `custom` issue reads as « invalid value », and
  * this one deserves a sentence.
  *
  * What it does *not* check is whether the name is taken. That is a question for

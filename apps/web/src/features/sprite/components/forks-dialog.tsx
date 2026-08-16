@@ -24,7 +24,7 @@ type ForksDialogProps = {
  * cell the home's grid is built from, so a fork is shown the way it is shown
  * everywhere else — and following one opens its own fiche.
  *
- * Shown at nought too, unlike the sentence it replaces: « repris 0 fois » was a
+ * Shown at nought too, unlike the sentence it replaces: « started from 0 times » was a
  * claim about something that had not happened, a `0` beside a fork is a counter
  * — and one that never appears from under the reader's cursor the moment
  * someone takes the drawing up.
@@ -32,7 +32,7 @@ type ForksDialogProps = {
 export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
   const { t } = useTranslations();
   const [open, setOpen] = useState(false);
-  // Following a fork leads to a fiche of its own, and « Retour » there has to
+  // Following a fork leads to a fiche of its own, and « Back » there has to
   // come back here — to the drawing it was made from, which is how the reader
   // got there. One step back, not the whole chain: this fiche's own way back is
   // on its own history entry, where the reader left it.
@@ -53,7 +53,10 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
   useEffect(() => setOpen(false), [from.to]);
   const forks = useSpriteForksQuery(spriteId, open);
   const items = forks.data?.pages.flatMap((page) => page.items) ?? [];
-  const label = t('sprite.fork.count', { count: forkCount });
+  const label =
+    forkCount === 1
+      ? t('sprite.fork.countOne', { count: forkCount })
+      : t('sprite.fork.count', { count: forkCount });
 
   return (
     <SpriteDialog

@@ -166,7 +166,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
       {
         type: 'input',
         name: 'value',
-        message: 'French wording — {{name}} for a placeholder',
+        message: 'Wording — {{name}} for a placeholder',
         validate: (input: string) => input.trim().length > 0 || 'Required.',
       },
     ],

@@ -156,7 +156,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // Named after the gesture rather than after the count: on the fiche the
   // number is the control beside this one — it opens the list of who liked —
   // and this is the heart itself, which is what would be refused.
-  // Exact, because « 0 j'aime » — the control beside it, which opens the list of
+  // Exact, because « 0 likes » — the control beside it, which opens the list of
   // who liked — contains this name.
   const likeButton = page.getByRole('button', {
     name: t('sprite.like.add'),
@@ -188,7 +188,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await page.getByRole('link', { name: t('common.edit') }).click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
-  const editedTitle = `${title} (corrigée)`;
+  const editedTitle = `${title} (corrected)`;
   await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
   // Publishing asks first here too, and over the title as it has just been
   // edited — which is the assertion this whole detour exists for: what the
@@ -221,7 +221,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   ).toBeVisible();
   await visitor.close();
 
-  // The detour through the public page: its « repartir de ce dessin » hands the
+  // The detour through the public page: its « start from this drawing » hands the
   // drawing to the editor through the URL, and the session in hand is what lets
   // this spec assert the artboard on the other side rather than the sign-in it
   // would otherwise be sent to. The two red pixels above are what identifies
@@ -279,8 +279,8 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
 
   // A button rather than a link: leaving the studio goes to an address built
   // from the author's handle, which the form has no way to look up on its own.
-  // Exact, now that it is a button: the editor's « annuler la dernière action »
-  // is one too, and its name contains this one.
+  // Exact, now that it is a button: the editor's toolbar is a row of buttons
+  // too, and a name matched as a substring would reach into it.
   await page
     .getByRole('button', { name: t('common.cancel'), exact: true })
     .click();
@@ -292,7 +292,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await page.getByRole('link', { name: editedTitle }).click();
   const spriteUrl = page.url();
 
-  // « Modifier » is a button here and not a link: past publication the drawing
+  // « Edit » is a button here and not a link: past publication the drawing
   // is final, so what is left to edit is two fields, and they open over the
   // sprite rather than on a screen of their own.
   await page.getByRole('button', { name: t('common.edit') }).click();
@@ -307,7 +307,7 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
     editDialog.getByRole('grid', { name: t('sprite.form.canvas') }),
   ).toBeHidden();
 
-  const finalTitle = `${title} (rangée)`;
+  const finalTitle = `${title} (tidied)`;
   const finalCategory = t('sprite.category.symbols');
   await editDialog.getByLabel(t('sprite.form.title')).fill(finalTitle);
   await editDialog

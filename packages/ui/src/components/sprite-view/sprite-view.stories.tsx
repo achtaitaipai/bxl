@@ -74,7 +74,7 @@ export const Sizes: Story = {
  * than throwing.
  */
 export const Malformed: Story = {
-  args: { value: '44zz44', label: 'Douze caractères' },
+  args: { value: '44zz44', label: 'Twelve characters' },
 };
 
 /** How the feed actually arranges them: a thumbnail beside its title. */

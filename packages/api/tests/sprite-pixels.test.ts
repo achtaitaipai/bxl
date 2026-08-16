@@ -25,14 +25,14 @@ describe('sprite.create drawing', () => {
     const as = await publisher();
 
     await expect(
-      as.sprite.create({ title: 'Fantôme', pixels: GHOST, category: 'people' }),
-    ).resolves.toMatchObject({ slug: 'fantome' });
+      as.sprite.create({ title: 'Ghost', pixels: GHOST, category: 'people' }),
+    ).resolves.toMatchObject({ slug: 'ghost' });
   });
 
   it('refuses one the table already holds, whoever drew it first', async () => {
     const first = await publisher();
     await first.sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
     });
@@ -55,7 +55,7 @@ describe('sprite.create drawing', () => {
   it('writes no row for the refused create — not even the slug it would have taken', async () => {
     const first = await publisher();
     await first.sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
     });
@@ -63,7 +63,7 @@ describe('sprite.create drawing', () => {
     const second = await publisher();
     await expect(
       second.sprite.create({
-        title: 'Fantôme',
+        title: 'Ghost',
         pixels: GHOST,
         category: 'people',
       }),
@@ -72,11 +72,11 @@ describe('sprite.create drawing', () => {
     // `fantome-2` was never claimed, so the next legal create takes it.
     await expect(
       second.sprite.create({
-        title: 'Fantôme',
+        title: 'Ghost',
         pixels: testPixels(),
         category: 'people',
       }),
-    ).resolves.toMatchObject({ slug: 'fantome-2' });
+    ).resolves.toMatchObject({ slug: 'ghost-2' });
   });
 });
 
@@ -86,7 +86,7 @@ describe('a drawing held as a draft', () => {
     const second = await publisher();
 
     await first.sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
       status: 'draft',
@@ -109,7 +109,7 @@ describe('a drawing held as a draft', () => {
     const second = await publisher();
 
     await first.sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
       status: 'draft',
@@ -129,7 +129,7 @@ describe('a drawing held as a draft', () => {
     const second = await publisher();
 
     await first.sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: GHOST,
       category: 'people',
     });
@@ -180,7 +180,7 @@ describe('sprite.update drawing', () => {
       // drawing, and not the drawing.
       caller(sessionFor(owner)).sprite.update({
         id: target.id,
-        title: 'Un titre modifié',
+        title: 'An edited title',
         category: 'symbols',
       }),
     ).resolves.toMatchObject({ id: target.id });
@@ -189,7 +189,7 @@ describe('sprite.update drawing', () => {
       .select()
       .from(sprite)
       .where(eq(sprite.id, target.id));
-    expect(row?.title).toBe('Un titre modifié');
+    expect(row?.title).toBe('An edited title');
     expect(row?.category).toBe('symbols');
     expect(row?.pixels).toBe(target.pixels);
   });
@@ -201,7 +201,7 @@ describe('sprite.update drawing', () => {
     await expect(
       caller(sessionFor(owner)).sprite.update({
         id: target.id,
-        title: 'Un titre modifié',
+        title: 'An edited title',
         // The row's very own drawing, which is the point: what is refused is the
         // field, not a change to it. A client that still sends it is one that
         // thinks this sprite is a draft, and it is told so rather than being let
@@ -232,7 +232,7 @@ describe('sprite.update drawing', () => {
 
     await caller(sessionFor(owner)).sprite.update({
       id: target.id,
-      title: 'Un titre modifié',
+      title: 'An edited title',
       pixels: sibling.pixels,
       category: 'symbols',
     });
@@ -258,7 +258,7 @@ describe('sprite.update drawing', () => {
     // in it.
     await caller(sessionFor(owner)).sprite.update({
       id: target.id,
-      title: 'Un titre modifié',
+      title: 'An edited title',
       pixels: published.pixels,
       category: 'symbols',
     });
@@ -277,7 +277,7 @@ describe('sprite.update drawing', () => {
     await expect(
       caller(sessionFor(stranger)).sprite.update({
         id: target.id,
-        title: 'Un titre modifié',
+        title: 'An edited title',
         // Frozen, as the second test above has it — but ownership is settled
         // first, so a stranger is told nothing about the state of a sprite they
         // cannot edit.

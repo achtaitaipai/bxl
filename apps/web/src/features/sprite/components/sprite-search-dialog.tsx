@@ -216,7 +216,7 @@ function SpriteSearchForm({
           </button>
         }
         // Only once the answer is in. Held against the debounced query rather
-        // than the typed one, and against the flight: « aucune suggestion » on
+        // than the typed one, and against the flight: « no suggestion » on
         // a field that has not been asked yet is a wrong answer, and the reader
         // reads it in the pause between two letters.
         emptyMessage={

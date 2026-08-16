@@ -32,7 +32,7 @@ type SpriteSpecimenProps = {
    */
   isOwner: boolean;
   /**
-   * What else the author may do with this drawing, rendered beside « Modifier ».
+   * What else the author may do with this drawing, rendered beside « Edit ».
    *
    * A slot rather than a component, because what goes in it belongs to another
    * feature: wearing a sprite as an avatar is a profile write, and one feature
@@ -89,7 +89,7 @@ export function SpriteSpecimen({
 
   return (
     <article className="flex min-h-0 flex-1 flex-col">
-      {/* « Retour » rather than « Retour à l'accueil »: since the reader's own
+      {/* « Back » rather than « Back to the home page »: since the reader's own
           way in is what this leads back to, the accueil is only one of the
           places it goes — and naming the wrong one is worse than naming none.
           The path and its search are two props, never one string: see
@@ -171,9 +171,9 @@ export function SpriteSpecimen({
         )}
         {/* No licence here any more. The row still carries the one it was
             published under — nothing about that changed — but the byline is
-            about who made the drawing and when, and « Domaine public (CC0 1.0) »
+            about who made the drawing and when, and « Public domain (CC0 1.0) »
             was a third item read as a third fact about the author. What the
-            reader may do with the drawings is said whole on `/conditions`, and
+            reader may do with the drawings is said whole on `/terms`, and
             said again on the screen where an author is about to publish one,
             which is the moment it decides anything. */}
       </p>
@@ -230,17 +230,17 @@ export function SpriteSpecimen({
         {/* What the reader takes away, at the other end of the row: the left of
             it is what the sprite has been given, this is what it gives back. */}
         {/* Wrapping, and right-aligned when it does: the author's controls are
-            the longest thing in this row — « publier », « supprimer » and what
+            the longest thing in this row — « publish », « delete » and what
             either of them has to report when it fails. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
           {/* The author's way back to their own drawing. Only theirs — the
               server scopes the edit form to the owner anyway, so this is the
-              affordance rather than the rule. Beside « télécharger » rather
+              affordance rather than the rule. Beside « download » rather
               than among the votes: it is something done *to* the sprite, not a
               reading of it. */}
           {isOwner && (
             <>
-              {/* « En faire mon avatar », « publier », « supprimer » — whatever
+              {/* « Make it my avatar », « publish », « delete » — whatever
                   the route supplies. Here rather than on the profile because
                   this is where the drawing is shown at full size, which is the
                   moment somebody decides what to do with it. */}

@@ -5,10 +5,10 @@ import { Select } from '#components/select';
 
 const options = (
   <>
-    <option value="travel-places">Voyages &amp; lieux</option>
-    <option value="people">Personnes</option>
-    <option value="animals-nature">Animaux &amp; nature</option>
-    <option value="tiles">Tuiles</option>
+    <option value="travel-places">Travel &amp; places</option>
+    <option value="people">People</option>
+    <option value="animals-nature">Animals &amp; nature</option>
+    <option value="tiles">Tiles</option>
   </>
 );
 
@@ -64,12 +64,7 @@ export const Disabled: Story = {
 /** Wrapped in a `Field` with `as="select"`. */
 export const InAField: Story = {
   render: (args) => (
-    <Field
-      label="Catégorie"
-      as="select"
-      hint="Choisissez la plus proche."
-      required
-    >
+    <Field label="Category" as="select" hint="Pick the closest one." required>
       <Select {...args} />
     </Field>
   ),

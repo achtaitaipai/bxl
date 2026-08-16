@@ -72,8 +72,13 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
         )}
 
         <p className="mt-3 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
-          {t('profile.countSprites', { count: profile.spriteCount })} ·{' '}
-          {t('profile.countLikes', { count: profile.likeCount })}
+          {profile.spriteCount === 1
+            ? t('profile.countSpritesOne', { count: profile.spriteCount })
+            : t('profile.countSprites', { count: profile.spriteCount })}{' '}
+          ·{' '}
+          {profile.likeCount === 1
+            ? t('profile.countLikesOne', { count: profile.likeCount })
+            : t('profile.countLikes', { count: profile.likeCount })}
         </p>
       </div>
 
@@ -91,7 +96,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
  *
  * Computed rather than stored — see the note on `PROFILE_LINKS_MAX` in
  * `@repo/contract/profile`. A renamed site relabels itself, and nobody can write
- * « mon site » over an address that is not.
+ * « my site » over an address that is not.
  *
  * The `URL` constructor cannot throw on what the contract lets through, which
  * validates the scheme and the host before this ever sees the string. The

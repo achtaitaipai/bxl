@@ -32,13 +32,13 @@ describe('profile.update', () => {
 
     await caller(sessionFor(reader)).profile.update({
       ...FORM,
-      name: 'Alice Rirette',
+      name: 'Alice Chuckle',
     });
 
     // The whole of the merged-field design in one assertion: one field went in,
     // two columns came out, and the second is the first folded.
     expect(await storedProfile(reader.id)).toMatchObject({
-      handle: 'alice-rirette',
+      handle: 'alice-chuckle',
     });
   });
 
@@ -68,7 +68,7 @@ describe('profile.update', () => {
 
     await caller(sessionFor(taken)).profile.update({
       ...FORM,
-      name: 'Alice Rirette',
+      name: 'Alice Chuckle',
     });
 
     // A different spelling of the same address, which is the point: uniqueness
@@ -76,7 +76,7 @@ describe('profile.update', () => {
     await expect(
       caller(sessionFor(reader)).profile.update({
         ...FORM,
-        name: 'ALICE   rirette',
+        name: 'ALICE   chuckle',
       }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
@@ -86,7 +86,7 @@ describe('profile.update', () => {
 
     await caller(sessionFor(reader)).profile.update({
       ...FORM,
-      name: 'Alice Rirette',
+      name: 'Alice Chuckle',
     });
 
     // The conflict check excludes the writer, or nobody could ever edit their
@@ -94,7 +94,7 @@ describe('profile.update', () => {
     await expect(
       caller(sessionFor(reader)).profile.update({
         ...FORM,
-        name: 'Alice Rirette',
+        name: 'Alice Chuckle',
         bio: 'Dessine des tuiles.',
       }),
     ).resolves.toBeUndefined();
@@ -257,7 +257,7 @@ describe('profile.byHandle', () => {
 
     const profile = await caller().profile.byHandle({ handle: reader.handle });
 
-    // A like outlives its sprite leaving the feed, and the « j'aime » tab shows
+    // A like outlives its sprite leaving the feed, and the « likes » tab shows
     // published rows only — so the number over it counts the same thing.
     expect(profile).toMatchObject({ likeCount: 1 });
   });
@@ -270,7 +270,7 @@ describe('profile.byHandle', () => {
     });
     const theirs = await caller().profile.byHandle({ handle: reader.handle });
 
-    // What puts « Modifier le profil » on the page, and nothing else: every
+    // What puts « Edit the profile » on the page, and nothing else: every
     // other difference between the two reads is a row the server withheld.
     expect(mine).toMatchObject({ isMe: true });
     expect(theirs).toMatchObject({ isMe: false });

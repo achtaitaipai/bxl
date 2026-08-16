@@ -42,7 +42,7 @@ const searchInput = z.object({
   // reload. Written only once the reader validates; see `SpriteSearchDialog`.
   q: spriteSearchInput.optional().catch(undefined),
   sort: spriteSortInput.optional().catch(undefined),
-  // Which shuffle « au hasard » is showing. It is in the URL for the same
+  // Which shuffle « at random » is showing. It is in the URL for the same
   // reason the sort is, and for one more: the feed is paginated, and a seed
   // redrawn between two pages would deal the reader the same sprite twice.
   seed: spriteSeedInput.optional().catch(undefined),
@@ -90,7 +90,7 @@ function Home() {
   return (
     <main className="w-full">
       {/* The page's own heading. Nothing shows it — the line under it says what
-          the grid is narrowed to, and a title repeating « tous les sprites »
+          the grid is narrowed to, and a title repeating « every sprite »
           over a wall of drawings only pushed them down — but the document still
           needs to say what it is. */}
       <h1 className="sr-only">{t('home.title')}</h1>
@@ -116,7 +116,7 @@ function Home() {
           category={category}
           q={q}
           // The bar is told what the feed *is*, not what the address says: a
-          // sentence cannot print « rien », and the ordering an empty address
+          // sentence cannot print « nothing », and the ordering an empty address
           // means is the default one.
           sort={sort ?? DEFAULT_SPRITE_SORT}
           size={size ?? DEFAULT_SPRITE_TILE_SIZE}
@@ -146,7 +146,7 @@ function Home() {
                 // The default ordering is what an address that says nothing
                 // means, so it is written by leaving it out.
                 sort: next === DEFAULT_SPRITE_SORT ? undefined : next,
-                // A shuffle is drawn on the way into « au hasard », and dropped
+                // A shuffle is drawn on the way into « at random », and dropped
                 // on the way out — no other sort reads it.
                 seed: next === 'random' ? drawSeed() : undefined,
               }),
@@ -182,7 +182,7 @@ function Home() {
       </div>
 
       {/* The gutters are the route's, as on the fiche — so the grid's own line
-          of « aucun sprite » lands where the drawings it is standing in for
+          of « no sprite » lands where the drawings it is standing in for
           would have. */}
       {/* The vertical gutter is the token rather than a pair of classes: the
           scroll padding has to add it to the pinned strip to know where a row
@@ -194,7 +194,7 @@ function Home() {
           isPending={query.isPending}
           error={query.error}
           // A feed narrowed to nothing by a search says which search, so the
-          // reader can tell « rien sous ce mot » from « rien du tout ».
+          // reader can tell « nothing under that word » from « nothing at all ».
           emptyMessage={
             q ? t('home.searchEmpty', { query: q }) : t('home.empty')
           }
@@ -208,7 +208,7 @@ function Home() {
 }
 
 /**
- * One shuffle, drawn when the reader asks for « au hasard ».
+ * One shuffle, drawn when the reader asks for « at random ».
  *
  * Here rather than in a schema: `@repo/contract` owns the bound a seed has to
  * fall inside, and this is the only place that draws one.

@@ -26,7 +26,7 @@ export const cursorLikeCount = z
 
 /**
  * A prime comfortably above any row count this will ever hold — 2³¹ − 1. The
- * shuffle « au hasard » orders by is taken modulo it, so it is at once the
+ * shuffle « at random » orders by is taken modulo it, so it is at once the
  * arithmetic the service does and the bound a cursor cut from that shuffle has
  * to fall inside — which is why it sits here, beside the schema that enforces
  * it, rather than beside the expression that produces it. `@repo/contract`
@@ -45,7 +45,7 @@ export const cursorShuffleKey = z
  * What marks the colour rank in a cursor, and the one field of any key that is
  * written with a marker at all.
  *
- * « Par couleur » and « populaires » lead their key with the same shape — a
+ * « By colour » and « popular » lead their key with the same shape — a
  * small integer, then a date, then an id — so a cursor cut from either would
  * read perfectly as the other's: a like count of 5 is also a legal colour rank.
  * The reader would then be handed a page cut from the wrong place rather than

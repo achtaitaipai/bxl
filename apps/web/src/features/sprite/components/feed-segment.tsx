@@ -18,14 +18,14 @@ export function SegmentTrigger({
   children,
   className,
   /**
-   * What the segment is about — « Tri », « Catégorie » — for anyone who cannot
+   * What the segment is about — « Sort », « Category » — for anyone who cannot
    * see the sentence it stands in.
    *
    * Read out *before* the word on screen rather than instead of it, which is
    * what an `aria-label` here would do: the segment prints its value and the
-   * line supplies the field, so a name of « Tri » alone would announce a
+   * line supplies the field, so a name of « Sort » alone would announce a
    * control whose setting is unreadable. Keeping the visible word inside the
-   * name is also what lets « clique sur Récents » work in a speech tool.
+   * name is also what lets « click Recent » work in a speech tool.
    */
   label,
   /**
@@ -69,8 +69,8 @@ export function SegmentTrigger({
  * What stands between two segments.
  *
  * A glyph rather than a rule, because the line is punctuated rather than
- * divided: the reader is meant to read « 248 sprites, toutes catégories,
- * récents » as one statement, and a border between the parts turns it into a
+ * divided: the reader is meant to read « 248 sprites, all categories,
+ * recent » as one statement, and a border between the parts turns it into a
  * toolbar again. It is a divider all the same, so it is hidden from anyone
  * listening — the segments either side already say what they are.
  */

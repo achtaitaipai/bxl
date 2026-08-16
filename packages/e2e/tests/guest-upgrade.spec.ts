@@ -8,7 +8,7 @@ test('a guest keeps their sprites when they open an account', async ({
   // publish.spec.ts.
   const stamp = Date.now();
   const email = `e2e-guest-${stamp}@example.test`;
-  const title = `Sprite invité ${stamp}`;
+  const title = `Guest sprite ${stamp}`;
 
   await page.goto('/sign-in');
   await page.getByRole('button', { name: t('auth.signIn.guest') }).click();
@@ -48,7 +48,7 @@ test('a guest keeps their sprites when they open an account', async ({
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
     .click();
   // A published sprite lands on its author's own profile, which is a public
-  // address built from their handle — a guest's is derived from « Invité ».
+  // address built from their handle — a guest's is derived from « Guest ».
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
@@ -58,7 +58,7 @@ test('a guest keeps their sprites when they open an account', async ({
   await page.getByRole('menuitem', { name: t('header.signUp') }).click();
   await expect(page).toHaveURL(/\/sign-up$/);
 
-  await page.getByLabel(t('auth.field.name')).fill('Ada invitée');
+  await page.getByLabel(t('auth.field.name')).fill('Ada Guest');
   await page.getByLabel(t('auth.field.email')).fill(email);
   await page.getByLabel(t('auth.field.password')).fill('e2e-password');
   await page.getByRole('button', { name: t('auth.signUp.submit') }).click();

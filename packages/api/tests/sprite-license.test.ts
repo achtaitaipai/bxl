@@ -26,7 +26,7 @@ describe('sprite.create', () => {
     const author = await createUser();
 
     const created = await caller(sessionFor(author)).sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: testPixels(),
       category: 'people',
     });
@@ -38,7 +38,7 @@ describe('sprite.create', () => {
     const author = await createUser();
 
     const created = await caller(sessionFor(author)).sprite.create({
-      title: 'Fantôme',
+      title: 'Ghost',
       pixels: testPixels(),
       category: 'people',
       status: 'draft',
@@ -90,7 +90,7 @@ describe('sprite.update', () => {
     // release survives an author who changes their mind about the rest.
     await caller(sessionFor(author)).sprite.update({
       id: published.id,
-      title: 'Un titre modifié',
+      title: 'An edited title',
       category: 'symbols',
     });
 

@@ -118,7 +118,7 @@ there for the rule below.
 
 `sprite_pixels_unique` is a unique index over the whole table, not over
 `(author_id, pixels)`: the point is a gallery where no two tiles look alike, and
-« quelqu'un l'a déjà dessiné » is the answer whoever drew it first. The column
+« someone has drawn it already » is the answer whoever drew it first. The column
 holds the drawing verbatim over an alphabet with no case, so equality on the
 text is equality on the image.
 
@@ -136,7 +136,7 @@ an author. Two things follow, and both are load-bearing:
   a sprite they cannot edit. Everything happens in one transaction, so the
   window between the two the SELECT would otherwise open is not there.
 
-The visible consequence is « repartir de ce dessin » in `apps/web`: it copies a
+The visible consequence is « start from this drawing » in `apps/web`: it copies a
 drawing into the editor, and submitting it untouched is refused. The wording
 says so, and the artboard is already open to change it.
 
@@ -244,8 +244,8 @@ from `DATABASE_URL`: the suite empties every table between tests.
 
 **Assert on the `code`, never on the message.** `createCaller` skips the HTTP
 boundary, and with it the `errorFormatter` — so an `INTERNAL_SERVER_ERROR` here
-still carries its English source message rather than the French one a browser
-would be shown, and pinning either one couples the test to wording.
+still carries its raw source message rather than the wording a browser would be
+shown, and pinning either one couples the test to wording.
 
 ```ts
 await expect(caller().sprite.mine({ limit: 10 })).rejects.toMatchObject({

@@ -14,7 +14,7 @@ type SetAvatarButtonProps = {
 };
 
 /**
- * « En faire mon avatar », on the page of the drawing itself.
+ * « Make it my avatar », on the page of the drawing itself.
  *
  * There is no picker anywhere: an avatar is chosen where it can be seen at full
  * size, which is the moment somebody decides it is the drawing they want to be
@@ -36,7 +36,7 @@ export function SetAvatarButton({ spriteId, status }: SetAvatarButtonProps) {
   if (!myProfile.data) return null;
 
   // Nothing on the drawing already worn, and nothing on a draft — an offer that
-  // would be refused. « Publier » is the button right beside this one, and this
+  // would be refused. « Publish » is the button right beside this one, and this
   // appears once it has been pressed.
   if (myProfile.data.avatarSpriteId === spriteId) return null;
   if (status !== SPRITE_PUBLISHED) return null;

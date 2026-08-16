@@ -75,7 +75,7 @@ The specs themselves say nothing about the budget on purpose. A count written
 next to a `test()` is a count that goes stale the day another spec is added, and
 it went stale here more than once before this table existed.
 
-**Selectors come from `t()`, never from a literal.** The app is French and has no
+**Selectors come from `t()`, never from a literal.** The app has no
 `data-testid`; the wording lives in `@repo/i18n`, so importing it is what makes a
 copy change break the spec at the commit that caused it. Where a label is not
 enough, reach for the accessible attributes the components already set —

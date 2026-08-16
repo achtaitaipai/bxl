@@ -34,7 +34,7 @@ export const spriteListQueryOptions = ({
       category,
       q,
       sort,
-      // Read by « au hasard » alone. Dropped for every other sort rather than
+      // Read by « at random » alone. Dropped for every other sort rather than
       // sent and ignored: it is part of the query key, and a seed left over
       // from a shuffle would split their cache for nothing.
       seed: sort === 'random' ? seed : undefined,
@@ -53,7 +53,7 @@ export const SPRITE_SUGGESTION_COUNT = 6;
  * The same query rather than one of its own, because it answers the same
  * question and brings the `pixels` along: a suggestion can show the drawing it
  * is about. `sort` is pinned to the default rather than following the feed's —
- * a suggestion dealt « au hasard » would move between two keystrokes.
+ * a suggestion dealt « at random » would move between two keystrokes.
  *
  * A plain query beside the feed's infinite one: tRPC keys the two apart, so
  * neither serves the other's pages.

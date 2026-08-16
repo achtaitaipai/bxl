@@ -46,8 +46,8 @@ rather than importing it, and takes only `@repo/i18n` and `@repo/env`.
 
 ## Conventions
 
-- **Comments and documentation in English.** User-facing wording is French and
-  belongs in `@repo/i18n`, never inline in a component.
+- **Comments and documentation in English**, like the interface itself.
+  User-facing wording belongs in `@repo/i18n`, never inline in a component.
 - **Comments explain _why_, not _what_.** The existing ones are the de facto
   convention doc — match their density and tone.
 - **Business logic lives in `packages/api`**, organised by feature:

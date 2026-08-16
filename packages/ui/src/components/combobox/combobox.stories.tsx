@@ -8,13 +8,13 @@ import {
 } from '#components/combobox';
 
 const CATEGORIES: ComboboxItem[] = [
-  { value: 'travel-places', label: 'Voyages & lieux' },
-  { value: 'people', label: 'Personnes' },
-  { value: 'food-drink', label: 'Nourriture & boissons' },
-  { value: 'animals-nature', label: 'Animaux & nature' },
-  { value: 'objects', label: 'Objets' },
-  { value: 'symbols', label: 'Symboles' },
-  { value: 'tiles', label: 'Tuiles' },
+  { value: 'travel-places', label: 'Travel & places' },
+  { value: 'people', label: 'People' },
+  { value: 'food-drink', label: 'Food & drink' },
+  { value: 'animals-nature', label: 'Animals & nature' },
+  { value: 'objects', label: 'Objects' },
+  { value: 'symbols', label: 'Symbols' },
+  { value: 'tiles', label: 'Tiles' },
 ];
 
 const SearchIcon = () => (
@@ -57,10 +57,10 @@ const meta = {
   tags: ['autodocs'],
   args: {
     items: CATEGORIES,
-    label: 'Catégorie',
-    placeholder: 'Rechercher une catégorie…',
-    emptyMessage: 'Aucune suggestion',
-    clearLabel: 'Effacer la recherche',
+    label: 'Category',
+    placeholder: 'Search for a category…',
+    emptyMessage: 'No suggestion',
+    clearLabel: 'Clear the search',
     icon: <SearchIcon />,
     size: 'md',
     labelHidden: false,

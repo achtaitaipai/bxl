@@ -2,7 +2,7 @@
 
 A gallery of 8×8 pixel sprites. You draw one in the browser, publish it under
 its own address, and it joins a feed anyone can browse, filter and like. The
-interface is in French; the code and its documentation are in English.
+interface, the code and its documentation are all in English.
 
 ## What it does
 
@@ -35,7 +35,7 @@ two tiles look alike, and the database says so rather than the service.
 | Front end  | React 19, Vite, TanStack Router / Query / Form                                  |
 | Styling    | Tailwind CSS 4 + [Ark UI](https://ark-ui.com), Storybook for `@repo/ui`         |
 | Validation | Zod schemas shared by server and browser (`@repo/contract`)                     |
-| Wording    | Typed i18n (`@repo/i18n`), French locale                                        |
+| Wording    | Typed i18n (`@repo/i18n`), English locale                                       |
 | Env        | Validated at startup (`@repo/env`), single root `.env`                          |
 
 ## Getting started

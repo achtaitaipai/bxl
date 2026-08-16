@@ -68,7 +68,10 @@ export function LikeButton({
   const from = useLocation({ select: (location) => location.state.from });
   const toggle = useToggleSpriteLike();
 
-  const count = t('sprite.like.count', { count: likeCount });
+  const count =
+    likeCount === 1
+      ? t('sprite.like.countOne', { count: likeCount })
+      : t('sprite.like.count', { count: likeCount });
   // The count is the accessible name wherever it is also the button's face, so
   // it is announced along with it; what the click does is carried by
   // `aria-pressed` below, and spelt out by the tooltip, which is read as the

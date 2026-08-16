@@ -1,16 +1,16 @@
-import { fr } from '#locales/fr';
+import { en } from '#locales/en';
 
-export const LOCALES = ['fr'] as const;
+export const LOCALES = ['en'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
-export const DEFAULT_LOCALE: Locale = 'fr';
+export const DEFAULT_LOCALE: Locale = 'en';
 
 /**
  * The reference locale, with its messages kept as literal types — that is what
  * lets `t()` derive both the key union and the `{{param}}` names.
  */
-export type Messages = typeof fr;
+export type Messages = typeof en;
 
 /** Every key of the app, read off the reference locale. */
 export type TranslationKey = keyof Messages;
@@ -22,5 +22,5 @@ export type TranslationKey = keyof Messages;
 export type Dictionary = Record<TranslationKey, string>;
 
 export const TRANSLATIONS = {
-  fr,
+  en,
 } satisfies Record<Locale, Dictionary>;

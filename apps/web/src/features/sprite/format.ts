@@ -1,6 +1,6 @@
 // Built once: `Intl.DateTimeFormat` is expensive to instantiate per render, and
 // the feed renders twenty bylines at a time.
-const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
+const dateFormatter = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' });
 
 /**
  * The publication date of a sprite, as the byline shows it.

@@ -6,7 +6,7 @@ import { SPRITE_LICENSE_URL } from '@repo/contract/sprite';
 
 import { pageTitle } from '#/utils/document-title';
 
-export const Route = createFileRoute('/conditions')({
+export const Route = createFileRoute('/terms')({
   head: () => ({ meta: pageTitle(t('terms.title')) }),
   component: Terms,
 });

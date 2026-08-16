@@ -1,0 +1,407 @@
+/**
+ * The whole wording of the app, in one flat map of dotted keys.
+ *
+ * Flat rather than nested: a key is a single string, so it can be grepped from
+ * anywhere and passed around without walking an object. `as const` is what
+ * gives `t()` its literal types — both the key union and the `{{param}}` names
+ * are read straight off these values.
+ *
+ * Placeholders use `{{name}}`; every one of them becomes a required argument of
+ * `t()` at the call site.
+ */
+export const en = {
+  // App shell
+  'app.name': 'Baxel',
+  // The browser tab. Separator and order are part of the wording: a locale is
+  // free to write them differently.
+  'app.documentTitle': '{{page}} · {{app}}',
+
+  // Header
+  'header.newSprite': 'Draw a sprite',
+  'header.signIn': 'Sign in',
+  'header.signUp': 'Create an account',
+  'header.signOut': 'Sign out',
+  'header.markColor': 'Change the colour of the square',
+  'header.myProfile': 'My profile',
+
+  // Shared wording, reused across screens
+  'common.loading': 'Loading…',
+  'common.pending': 'One moment…',
+  'common.cancel': 'Cancel',
+  'common.edit': 'Edit',
+  'common.delete': 'Delete',
+  'common.backHome': 'Back to the home page',
+
+  // Form validation — what `zodErrorMap` in apps/web maps zod's issues onto
+  'common.required': 'This field is required.',
+  'common.invalid': 'This value is invalid.',
+  'common.invalidEmail': 'This email address is invalid.',
+  'common.minLength': 'At least {{count}} characters.',
+  'common.maxLength': 'At most {{count}} characters.',
+  'common.retry': 'Try again',
+  'common.networkError':
+    'Could not reach the server. Check your connection, then try again.',
+  'common.close': 'Close',
+  'common.showMore': 'Show more',
+  'common.back': 'Back',
+  'common.nameAddressable':
+    'This name must contain at least three letters or digits.',
+
+  // Sign in
+  'auth.signIn.title': 'Sign in',
+  'auth.signIn.description': 'Good to see you again.',
+  'auth.signIn.submit': 'Sign in',
+  'auth.signIn.failed': 'Could not sign you in.',
+  'auth.signIn.noAccount': 'No account yet?',
+  'auth.signIn.createAccount': 'Create one',
+  'auth.signIn.guest': 'Continue as a guest',
+  'auth.signIn.guestFailed': 'Could not sign you in as a guest.',
+
+  // Sign up
+  'auth.signUp.title': 'Create an account',
+  'auth.signUp.description': 'It takes a few seconds.',
+  'auth.signUp.submit': 'Create my account',
+  'auth.signUp.failed': 'Could not create the account.',
+  'auth.signUp.hasAccount': 'Already registered?',
+  'auth.signUp.signIn': 'Sign in',
+  'auth.signUp.terms':
+    'By creating an account, you accept the terms of use — including the fact that every published sprite is released into the public domain under the CC0 1.0 licence.',
+  'auth.signUp.termsLink': 'Read the terms',
+
+  // Auth form fields
+  'auth.field.name': 'Name',
+  'auth.field.namePlaceholder': 'Ada',
+  'auth.field.email': 'Email address',
+  'auth.field.emailPlaceholder': 'you@example.com',
+  'auth.field.password': 'Password',
+
+  // Rate limiting — Better Auth answers a 429 with wording of its own, these
+  // replace it. The delay comes from its `X-Retry-After`, absent when it cannot
+  // be read.
+  'auth.rateLimit.retry': 'Too many attempts. Try again in a moment.',
+  'auth.rateLimit.retryIn':
+    'Too many attempts. Try again in {{seconds}} seconds.',
+  'auth.error.invalidCredentials': 'Wrong email address or password.',
+  'auth.error.emailTaken': 'An account already exists with this email address.',
+  'auth.guest.name': 'Guest',
+
+  // Sprite categories — keyed by the `SPRITE_CATEGORIES` enum values
+  'sprite.category.travel-places': 'Travel & places',
+  'sprite.category.people': 'People',
+  'sprite.category.food-drink': 'Food & drink',
+  'sprite.category.animals-nature': 'Animals & nature',
+  'sprite.category.objects': 'Objects',
+  'sprite.category.symbols': 'Symbols',
+  'sprite.category.tiles': 'Tiles',
+  'sprite.category.abstract': 'Abstract',
+
+  // Sprite card and list
+  'sprite.card.byline': 'by {{author}}',
+  'sprite.card.slug': '/{{slug}}',
+  'sprite.list.error': 'Could not load the sprites: {{message}}',
+  // The one place the app lets itself joke, at the foot of a feed the reader
+  // has got to the end of — and the one place it drops the register the rest of
+  // this file keeps.
+  'sprite.list.end': 'That’s all of them… go touch some grass :)',
+  'sprite.list.moreError': 'Could not load the rest: {{message}}',
+
+  // Sprite form
+  'sprite.form.title': 'Title',
+  'sprite.form.titlePlaceholder': 'Castle',
+  // An untouched artboard, which the schema refuses. Zod has no vocabulary for
+  // that rule, so the wording is reached through the `rule` marker on it — see
+  // `zodErrorMap` in apps/web.
+  'sprite.form.pixelsRequired': 'Draw at least one pixel.',
+  'sprite.form.canvas': 'Drawing grid',
+  'sprite.form.palette': 'Colour',
+  'sprite.form.clear': 'Clear the drawing',
+  'sprite.form.grid': 'Guides',
+  'sprite.form.transparent': 'Transparent',
+  // The editor's second bar. Every one of these names a button with no text
+  // but an icon, so the wording is both its tooltip and everything a screen
+  // reader gets.
+  'sprite.form.tools': 'Tools',
+  'sprite.form.pen': 'Pencil',
+  'sprite.form.fill': 'Paint bucket',
+  'sprite.form.move': 'Move the drawing',
+  'sprite.form.undo': 'Undo',
+  'sprite.form.redo': 'Redo',
+  'sprite.form.rotate': 'Rotate a quarter turn',
+  // Named after what moves rather than after the axis it turns about: a
+  // horizontal mirror swaps left and right.
+  'sprite.form.mirrorHorizontal': 'Horizontal mirror',
+  'sprite.form.mirrorVertical': 'Vertical mirror',
+  // A verb rather than « Random »: the button draws over what is there, and an
+  // adjective names a setting one might turn on rather than a thing about to
+  // happen to the drawing.
+  'sprite.form.random': 'Draw at random',
+  // One of the sixty-four cells of the artboard, as a screen reader reads it.
+  'sprite.form.cell': 'Row {{row}}, column {{column}}, {{color}}',
+  'sprite.form.category': 'Category',
+  'sprite.form.deleteConfirm': 'Confirm the deletion',
+  'sprite.form.deletePending': 'Deleting…',
+  'sprite.like.add': 'Like',
+  'sprite.like.remove': 'Unlike',
+  // Two keys for the count rather than a plural rule, as on the feed below:
+  // this wording is a flat map with no machinery behind it.
+  'sprite.like.count': '{{count}} likes',
+  'sprite.like.countOne': '{{count}} like',
+  'sprite.like.signIn': 'Sign in to like this sprite',
+  'sprite.like.error': 'Could not vote: {{message}}',
+  'sprite.like.see': 'See who liked it',
+  'sprite.like.empty': 'Nobody has liked this sprite yet.',
+
+  // The palette, index-aligned with `PIXEL_COLOR_NAMES` in @repo/ui: a swatch
+  // is a button with no text, so this is all a screen reader has to go on.
+  'sprite.color.black': 'Black',
+  'sprite.color.white': 'White',
+  'sprite.color.grey': 'Grey',
+  'sprite.color.blue': 'Blue',
+  'sprite.color.red': 'Red',
+  'sprite.color.yellow': 'Yellow',
+  'sprite.color.orange': 'Orange',
+  'sprite.color.green': 'Green',
+  'sprite.color.pink': 'Pink',
+  'sprite.color.brown': 'Brown',
+
+  // The page a slug leads to — one screen, and a row of five controls under the
+  // drawing. Four of them are icons, so each of these is both the tooltip and
+  // everything a screen reader is given.
+  //
+  // « Start from this drawing » names the gesture rather than the record it
+  // leaves: what the reader does is start from someone's drawing, and « fork » is
+  // a word for the row in the database.
+  'sprite.detail.duplicate': 'Start from this drawing',
+  'sprite.detail.download': 'Download as PNG',
+  'sprite.detail.downloadError': 'Could not download.',
+  'sprite.detail.listError': 'Could not load the list: {{message}}',
+  'sprite.detail.downloadSize': '{{size}} px',
+  'sprite.detail.downloadNative': 'Native size',
+  'sprite.detail.share': 'Share',
+  // What an author may do to their own drawing from its page, and what either
+  // gesture says when the server refuses it. « Publish » is here rather than in a
+  // list, because a profile's gallery carries no controls beside a tile: a
+  // drawing set aside is followed to its own page like any other.
+  'sprite.detail.publish': 'Publish',
+  'sprite.detail.publishError': 'Could not publish: {{message}}',
+  'sprite.detail.deleteError': 'Could not delete: {{message}}',
+  // The word on a drawing nobody but its author can reach — on its page, and
+  // read out for whoever cannot see the tile it fades on the gallery.
+  'sprite.status.draft': 'Draft',
+
+  // What publishing does, said wherever a button does it: the create screen,
+  // the edit screen of a draft, and the draft's own page. All three ask over
+  // the drawing itself, and the link after any of them goes to the same page.
+  //
+  // Said as what the drawing becomes rather than as what its author gives up:
+  // the facts are the same either way, but a sentence that only counts the
+  // losses reads as a warning against the one button on the screen.
+  //
+  // `{{license}}` is where the link to the terms goes — the name of the licence
+  // itself, mid-sentence, rather than an invitation trailing after the full
+  // stop. The two keys are one sentence: the second has to read as its subject.
+  'sprite.license.notice':
+    'Once published, this drawing belongs to everyone: {{license}}, free to reuse, to modify and to build on.',
+  'sprite.license.link': 'the CC0 1.0 licence',
+
+  // The confirmation the publishing button opens, on the two screens that draw
+  // — « Publish » when creating, « Save and publish » on a draft — and on the
+  // draft's own page. The notice above is what it reads, at the moment it is
+  // true rather than over an artboard nothing has been drawn on yet.
+  //
+  // Named after the drawing, since an author may have several on the go, and
+  // the two ways out say which gesture they are rather than « yes » and « no ».
+  'sprite.publish.confirmTitle': 'Publish “{{title}}”?',
+  'sprite.publish.confirmSubmit': 'Publish for good',
+  'sprite.publish.confirmCancel': 'Back to the drawing',
+  'sprite.publish.confirmCategory': 'Category: {{category}}',
+  'sprite.fork.count': 'Started from {{count}} times',
+  'sprite.fork.countOne': 'Started from {{count}} time',
+  'sprite.fork.see': 'See what came of it',
+  'sprite.fork.empty': 'Nobody has started from this drawing yet.',
+  // …and the same parentage read the other way, on the fiche of the fork: the
+  // drawing it was started from, as the link that leads to it. « After », the
+  // word a cartel uses for a work made after another — the byline it sits in is
+  // about where this drawing comes from, and this is the rest of that sentence.
+  'sprite.fork.parent': 'After {{title}}',
+  // One label and no companion: a face is changed by wearing another drawing,
+  // so the sprite already worn offers nothing rather than a way back.
+  'sprite.avatar.set': 'Make it my avatar',
+
+  // Home — the public feed
+  'home.title': 'Every sprite',
+
+  // The line above the grid says where the reader is before it offers to move
+  // them: how many sprites there are, under which category, in which order.
+  // Each of the three is a segment that opens something, so each has to read on
+  // its own — there is no label beside it to lean on any more.
+  //
+  // Two keys for the count rather than a plural rule: this wording is a flat
+  // map with no machinery behind it, and one is the only count that takes the
+  // singular.
+  'home.count': '{{count}} sprites',
+  'home.countOne': '{{count}} sprite',
+  // What the category segment says when nothing narrows the feed. Longer than
+  // the chip that means the same thing, on purpose: the chip stands in a row of
+  // categories, where « All » can only be about those, while the segment stands
+  // in a sentence and has to name what it is all of.
+  'home.filterAllCategories': 'All categories',
+  // The accessible name of that segment, and of the group of chips it opens.
+  'home.filterLabel': 'Category',
+  'home.filterAll': 'All',
+  'home.sortLabel': 'Sort',
+  // Keyed by the `SPRITE_SORTS` enum values, like the categories above.
+  'home.sort.likes': 'Popular',
+  'home.sort.recent': 'Recent',
+  'home.sort.color': 'By colour',
+  'home.sort.random': 'At random',
+  // Last in the sort menu, and only there while « at random » is the sort:
+  // picking the option already picked fires nothing, so redrawing the shuffle
+  // needs an item of its own. It says the whole gesture rather than « again »,
+  // since nothing beside it says what is being redrawn.
+  'home.reshuffle': 'Shuffle again',
+  'home.empty': 'No sprite in this category yet.',
+
+  // The search takes the line's place rather than sitting beside it, so it needs
+  // a word for opening it and one for putting it away — on top of the ones the
+  // field itself carries.
+  'home.searchOpen': 'Search for a sprite',
+  'home.searchClose': 'Close the search',
+  'home.searchLabel': 'Search',
+  'home.searchPlaceholder': 'Search for a sprite…',
+  'home.searchClear': 'Clear the search',
+  // What the query looks like once the field is closed on it: a segment of the
+  // sentence like the two below it, quoted, with the clear button beside it. The
+  // quotation marks are the wording's rather than the component's — another
+  // language quotes differently.
+  'home.searchTerm': '“{{query}}”',
+  'home.searchNoSuggestion': 'No suggestion',
+  'home.searchEmpty': 'No sprite matches “{{query}}”.',
+
+  // How big the grid draws its sprites: four steps behind one menu, each named
+  // one by one, and the menu's own label naming what the four are about. Keyed
+  // by the `SPRITE_TILE_SIZES` values in apps/web — the one control of the line
+  // the server knows nothing about.
+  //
+  // Three of them are a thumbnail at three sizes and say so; the last is a step
+  // of another kind, so it is named after what it does rather than after a
+  // size that no longer means anything at one drawing per row.
+  'home.sizeLabel': 'Thumbnail size',
+  'home.size.small': 'Small thumbnails',
+  'home.size.medium': 'Medium thumbnails',
+  'home.size.large': 'Large thumbnails',
+  'home.size.full': 'One sprite per row',
+  'home.searchTitle': 'Search for a sprite',
+  'home.searchSubmit': 'Search',
+
+  // New sprite
+  // Only the tab wears it: the screen is the artboard, and the title an author
+  // types on it is the one heading it has room for.
+  'newSprite.title': 'Draw a sprite',
+  'newSprite.submit': 'Publish',
+  'newSprite.submitDraft': 'Save',
+
+  // Edit sprite
+  'editSprite.title': 'Edit the sprite',
+  // The address itself and nothing else: it sits in the cartel line beside the
+  // category, where a word introducing it would be longer than the thing it
+  // introduces — and where a path reads as one. Same shape as the one a card
+  // prints, deliberately.
+  'editSprite.slug': '/{{slug}}',
+  'editSprite.submit': 'Save',
+  'editSprite.notFoundTitle': 'Sprite not found',
+  'editSprite.notFound': 'This sprite cannot be found, or it is not yours.',
+  'editSprite.back': 'Back to my sprites',
+  'editSprite.publish': 'Save and publish',
+  // Why the dialog that opens on a published sprite holds two fields and no
+  // artboard — said as the state of the drawing rather than as a refusal, since
+  // nothing here was asked for and turned down.
+  'editSprite.finalDrawing':
+    'The drawing changes no more. Only the title and the category can still be edited.',
+
+  // Terms — the page the two consent notices link to.
+  //
+  // The whole page, wording and all, because that is where user-facing text
+  // lives here and a legal clause is no exception: the rule the app enforces in
+  // `@repo/api` is written down once, in the reader's language, at an address
+  // that can be linked to.
+  'terms.title': 'Terms of use',
+  'terms.intro':
+    'Baxel is a gallery of sprites eight pixels by eight. By creating an account, or by publishing a drawing without one, you accept what follows.',
+  'terms.license.title': 'Published sprites are in the public domain',
+  'terms.license.body':
+    'Every sprite published on Baxel is placed under the CC0 1.0 Universal licence. You waive, as far as the law allows, your rights over the drawing: anyone may copy it, modify it and use it, including for commercial purposes, without asking your permission or crediting you.',
+  'terms.license.irrevocable':
+    'This waiver is final. Deleting a sprite removes it from the gallery, but does not take back the rights over the copies already made. A draft is under no licence for as long as it is not published: it alone is still entirely yours.',
+  'terms.license.link': 'Read the text of the CC0 1.0 licence',
+  // No example named, and none to add later: a rule that puts one symbol
+  // forward ranks the rest behind it, and every reader who came to argue starts
+  // from that ranking. The category is the rule.
+  //
+  // Both halves of a sprite are covered, because a hateful drawing fits in
+  // sixty-four pixels as easily as a hateful sentence fits in a title — and the
+  // title is the free text of the two.
+  'terms.conduct.title': 'Nothing hateful',
+  'terms.conduct.body':
+    'Hate symbols, insults and anything that goes after people for who they are have no place here. This holds for the drawing as much as for the title you give it.',
+  'terms.account.title': 'Your account',
+  'terms.account.body':
+    'Your display name is public, your email address is not. You can also draw as a guest, without an account: the rules above hold in the same way for what you publish that way.',
+  // Last, because it is what happens when the clauses above are not kept — and
+  // the account, not only the sprite: a licence cannot be taken back, so the
+  // only thing left to withdraw is the drawing from the gallery and the way in.
+  'terms.moderation.title': 'Removal',
+  'terms.moderation.body':
+    'A sprite that breaks these rules may be removed from the gallery without notice, and the account that published it closed. Removal holds for the future: the drawing leaves the gallery, but the waiver made in publishing it stays made.',
+
+  // Not found — an unknown URL, or a notFound() thrown by a route
+  'notFound.title': 'Page not found',
+  'notFound.description':
+    'This address leads nowhere. It may have changed, or it may never have existed.',
+
+  // Unhandled error — a throw during render or in a loader
+  'appError.title': 'An error occurred',
+  'appError.description':
+    'Something went wrong. Try again — if it happens again, come back later.',
+  'appError.retry': 'Try again',
+
+  // Server-side errors, surfaced as-is by the client
+  'error.sprite.notFound': 'This sprite cannot be found.',
+  'error.sprite.malformedCursor': 'Invalid pagination cursor.',
+  'error.sprite.duplicatePixels':
+    'This drawing already exists: every sprite is unique.',
+  'error.sprite.finalPixels':
+    'The drawing of a published sprite is final: only its title and its category can still be edited.',
+  'error.internal': 'An unexpected error occurred. Try again later.',
+  'error.rateLimited': 'Too many requests. Wait a moment before trying again.',
+  'error.payloadTooLarge': 'This request is too large.',
+  'error.profile.notFound': 'This profile cannot be found.',
+  'error.profile.nameTaken': 'This name is already taken.',
+  'error.profile.nameUnaddressable':
+    'This name cannot serve as an address. Add letters or digits.',
+  'error.profile.avatarNotPublished':
+    'This drawing has to be published before it can become an avatar.',
+  'profile.title': '{{name}}’s profile',
+  'profile.tabSprites': 'Sprites',
+  'profile.tabLikes': 'Likes',
+  // « Published » would be a claim about a list that also holds this author's
+  // drafts when they are the one reading it — and an empty gallery has neither,
+  // whoever is looking.
+  'profile.spritesEmpty': 'No sprite yet.',
+  'profile.likesEmpty': 'No liked sprite yet.',
+  'profile.countSprites': '{{count}} sprites',
+  'profile.countSpritesOne': '{{count}} sprite',
+  'profile.countLikes': '{{count}} likes',
+  'profile.countLikesOne': '{{count}} like',
+  'profile.edit': 'Edit the profile',
+  'profile.editTitle': 'Edit the profile',
+  'profile.editSubmit': 'Save',
+  'profile.editFailed': 'The profile could not be saved.',
+  'profile.fieldBio': 'Description',
+  'profile.fieldBioPlaceholder': 'A few words about you.',
+  'profile.fieldLinks': 'Links',
+  'profile.fieldLinkPlaceholder': 'https://example.com',
+  'profile.linkAdd': 'Add a link',
+  'profile.linkRemove': 'Remove this link',
+  'profile.fieldNameHint': 'Your public address: /u/{{handle}}',
+} as const;

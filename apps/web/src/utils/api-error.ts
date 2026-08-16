@@ -5,12 +5,12 @@ import { TRPCClientError } from '@trpc/client';
 /**
  * The codes whose message the server wrote on purpose.
  *
- * `@repo/i18n` is loaded on both sides, so these arrive already in French, and
+ * `@repo/i18n` is loaded on both sides, so these arrive already worded, and
  * `INTERNAL_SERVER_ERROR` has had its message replaced by the `errorFormatter`
- * before it left. Anything else carries wording nobody translated — zod
- * serialises a `BAD_REQUEST` as its issue list, an `UNAUTHORIZED` is thrown
- * with no message at all — and gets the generic sentence instead of pasting
- * English, or JSON, into a French page.
+ * before it left. Anything else carries wording nobody wrote — zod serialises a
+ * `BAD_REQUEST` as its issue list, an `UNAUTHORIZED` is thrown with no message
+ * at all — and gets the generic sentence instead of pasting a library string, or
+ * JSON, onto the page.
  *
  * The last two never come from a resolver: `apps/server` refuses those above
  * the tRPC adapter and writes the envelope itself, translated the same way.

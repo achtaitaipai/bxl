@@ -43,7 +43,7 @@ export const spriteRouter = router({
     .query(({ input }) => countSprites(input)),
 
   // The address the feed advertises, and the only other public read: an author
-  // hands out `/chateau-fort`, and whoever follows it has no session yet.
+  // hands out `/hot-air-balloon`, and whoever follows it has no session yet.
   bySlug: publicProcedure.input(spriteSlugInput).query(({ ctx, input }) =>
     getSpriteBySlug({
       slug: input.slug,

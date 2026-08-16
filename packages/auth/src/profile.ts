@@ -48,7 +48,7 @@ async function handleIsTaken(handle: string): Promise<boolean> {
 /**
  * Every address already claimed under a stem, read in one query.
  *
- * The numbering below asks « is `invite-2` free », then `invite-3`, and so on:
+ * The numbering below asks « is `guest-2` free », then `guest-3`, and so on:
  * one SELECT each would be up to ten thousand round trips inside a sign-up
  * request. They all start with the same folded stem, so one `LIKE` brings back
  * the whole family and the loop walks a set in memory. A handle is `[a-z0-9-]`
@@ -109,7 +109,7 @@ function numberableStem(name: string): string {
  *
  * A guest is **numbered** instead. They never typed anything — the name is
  * `auth.guest.name` from `@repo/i18n`, the same string for all of them — so
- * there is nobody to refuse and nobody to ask. The second guest is « Invité 2 ».
+ * there is nobody to refuse and nobody to ask. The second guest is « Guest 2 ».
  *
  * The `for` loop rather than a count of existing guests: the numbers are freed
  * when a guest signs up and the row is cascaded away, so counting would keep

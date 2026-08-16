@@ -39,7 +39,7 @@ export const profileRouter = router({
     }),
   ),
 
-  // What the header points « mon profil » at. `null` rather than a throw when
+  // What the header points « my profile » at. `null` rather than a throw when
   // there is no session, so the menu can ask without branching first.
   me: publicProcedure.query(({ ctx }) =>
     ctx.session ? getMyProfile({ userId: ctx.session.user.id }) : null,
