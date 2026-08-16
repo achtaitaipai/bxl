@@ -287,9 +287,17 @@ export const spriteSlugInput = z.object({ slug: spriteSlug });
 // started from is a fact about the moment it was made, like the slug derived
 // from its first title. An edit that could move it would let an author claim a
 // lineage after the fact, and would move a counter under someone else's fiche.
+//
+// The drawing is optional here rather than absent, because it is the one field
+// whose fate depends on the row: a draft may be redrawn until the moment it goes
+// out, and past that the pixels are what everyone has been shown, what the
+// gallery holds unique, and what the licence was granted over — so they stop
+// moving. Only the title and the category still do. The status is not in the
+// input, so the server reads it off the row and refuses the drawing it cannot
+// take; the browser leaves the field out for a sprite it knows is published.
 export const updateSpriteInput = createSpriteInput
   .omit({ status: true, forkedFrom: true })
-  .extend(spriteIdInput.shape);
+  .extend({ ...spriteIdInput.shape, pixels: spritePixels.optional() });
 
 /**
  * One page of the two lists a fiche opens: who liked the sprite, and what was

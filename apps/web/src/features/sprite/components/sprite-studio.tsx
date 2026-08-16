@@ -80,6 +80,10 @@ type SpriteStudioProps = {
  * buttons and by the line under the title, which is what the props above are:
  * a new sprite publishes or is set aside, an existing one is saved, and a draft
  * can still do both.
+ *
+ * Both screens hold something still open. A sprite that is out there is not, its
+ * drawing being final, and it is not edited here at all — `EditSpriteDialog` is
+ * the two fields it has left.
  */
 export function SpriteStudio({
   defaultValues,

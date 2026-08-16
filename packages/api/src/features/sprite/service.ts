@@ -5,18 +5,7 @@ import { sprite, spriteLike, user, userProfile } from '@repo/db/schema';
 // other string — but in the locale *this* request asked for.
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import {
-  and,
-  count,
-  desc,
-  eq,
-  exists,
-  like,
-  lt,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, count, desc, eq, exists, like, lt, or, sql } from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
@@ -1036,27 +1025,19 @@ async function claimSlug(tx: Transaction, title: string): Promise<string> {
  * claims nothing. Which is also why every caller asks itself first whether what
  * it is writing is published at all — a draft goes through none of this.
  *
- * `exceptId` is what makes editing a sprite without touching its drawing legal:
- * the row it would collide with is itself.
+ * No `exceptId` to spare the row from matching itself: the two callers are the
+ * ones that put a drawing into the world, and neither has a published row of its
+ * own to collide with yet. Editing needs none either, a published drawing being
+ * final — see `updateSprite`.
  */
 async function assertPixelsFree(
   tx: Transaction,
-  {
-    pixels,
-    exceptId,
-    t,
-  }: { pixels: string; exceptId?: string; t: TranslateFn },
+  { pixels, t }: { pixels: string; t: TranslateFn },
 ) {
   const [taken] = await tx
     .select({ id: sprite.id })
     .from(sprite)
-    .where(
-      and(
-        eq(sprite.pixels, pixels),
-        eq(sprite.status, SPRITE_PUBLISHED),
-        exceptId ? ne(sprite.id, exceptId) : undefined,
-      ),
-    )
+    .where(and(eq(sprite.pixels, pixels), eq(sprite.status, SPRITE_PUBLISHED)))
     .limit(1);
 
   if (taken) {
@@ -1100,8 +1081,8 @@ export async function createSprite({
 
   return db.transaction(async (tx) => {
     // A draft claims no drawing, so it is not held to one being free — the
-    // check comes back when the sprite is published, in `updateSprite` or in
-    // `setSpriteStatus`.
+    // check comes back when the sprite is published, in `publishSprite`, the
+    // one other place that runs this scan.
     if (input.status === SPRITE_PUBLISHED) {
       await assertPixelsFree(tx, { pixels: input.pixels, t });
     }
@@ -1166,11 +1147,11 @@ export async function updateSprite({
   userId: string;
   t: TranslateFn;
 }) {
-  const { id, ...values } = input;
+  const { id, pixels, ...values } = input;
 
-  // A transaction for the same reason `createSprite` is one: the drawing has to
-  // be looked up and taken without a second writer slipping in between, and the
-  // `begin immediate` libsql opens is what holds the write lock across both.
+  // A transaction for the same reason `createSprite` is one: the status has to
+  // be read and acted on without a second writer slipping in between — a publish
+  // landing between the two would let a drawing through after it went out.
   return db.transaction(async (tx) => {
     // Ownership before the drawing, and both before the write: an id that is
     // not the caller's is a 404 whatever else is wrong with the payload, and a
@@ -1188,17 +1169,30 @@ export async function updateSprite({
       });
     }
 
-    // Before the UPDATE rather than after it: `sprite_pixels_unique` fires on
-    // the statement itself, so a check that came later would never be reached —
-    // the author would get the driver's message instead of this one.
+    // Where the drawing stops being the author's to change. A sprite that is out
+    // there has been seen under those pixels, holds them against every other
+    // sprite in the gallery, and released them under a licence nothing takes
+    // back — so an edit past that point is a retitling and a reclassing, and
+    // nothing else.
     //
-    // And only for a sprite that is out there. An edit cannot change that —
-    // the input does not carry the status — so the row's own is the answer, and
-    // redrawing a draft is nobody else's business.
-    if (owned.status === SPRITE_PUBLISHED) {
-      await assertPixelsFree(tx, { pixels: values.pixels, exceptId: id, t });
+    // Refused rather than dropped: the field is optional exactly so that the
+    // browser can leave it out, and a client that sends it anyway is working
+    // from a sprite it thinks is still a draft. Told so, it can say why the save
+    // did not take; silently ignored, it would report a drawing saved that was
+    // never written.
+    if (owned.status === SPRITE_PUBLISHED && pixels !== undefined) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: t('error.sprite.finalPixels'),
+      });
     }
 
+    // Which is what leaves a redrawn draft unchecked against the uniqueness of
+    // drawings: the rows `sprite_pixels_unique` holds are published ones, and
+    // the only edit that can still reach a drawing is an edit of a sprite that
+    // is not among them. The scan comes back when the draft goes out, in
+    // `publishSprite`.
+    //
     // The slug is not among `values` and is not recomputed here: it is the
     // sprite's address, and re-deriving it from a corrected title would break
     // every link already shared. Retitling is free; the address is not.
@@ -1208,7 +1202,7 @@ export async function updateSprite({
     // this statement alone learns the rule from.
     const [row] = await tx
       .update(sprite)
-      .set(values)
+      .set({ ...values, ...(pixels !== undefined && { pixels }) })
       .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
       .returning({ id: sprite.id });
 

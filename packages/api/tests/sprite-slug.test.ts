@@ -159,9 +159,8 @@ describe('sprite.update slug', () => {
     await as.sprite.update({
       id: created.id,
       title: 'Donjon',
-      // The drawing it already has: an edit that leaves it alone must not
-      // collide with the row it belongs to.
-      pixels,
+      // No drawing: the sprite was published on creation, and past that an edit
+      // carries the title and the category alone.
       category: 'objects',
     });
 

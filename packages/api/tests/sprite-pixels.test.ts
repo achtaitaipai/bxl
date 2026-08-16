@@ -171,46 +171,105 @@ describe('a drawing held as a draft', () => {
 });
 
 describe('sprite.update drawing', () => {
-  it('leaves an edit that keeps its own drawing alone', async () => {
+  it('retitles and reclasses a published sprite, and leaves its drawing where it is', async () => {
     const owner = await createUser();
     const target = await createSpriteRow({ authorId: owner.id });
 
     await expect(
+      // What an edit past publication is: the two fields that describe the
+      // drawing, and not the drawing.
       caller(sessionFor(owner)).sprite.update({
         id: target.id,
         title: 'Un titre modifié',
-        // The row's own drawing: the only match is itself.
-        pixels: target.pixels,
         category: 'symbols',
       }),
     ).resolves.toMatchObject({ id: target.id });
+
+    const [row] = await db
+      .select()
+      .from(sprite)
+      .where(eq(sprite.id, target.id));
+    expect(row?.title).toBe('Un titre modifié');
+    expect(row?.category).toBe('symbols');
+    expect(row?.pixels).toBe(target.pixels);
   });
 
-  it('refuses an edit onto someone else’s drawing, and keeps the row as it was', async () => {
+  it('refuses a published sprite an edit that carries a drawing at all', async () => {
     const owner = await createUser();
-    const stranger = await createUser();
     const target = await createSpriteRow({ authorId: owner.id });
-    const other = await createSpriteRow({ authorId: stranger.id });
 
     await expect(
       caller(sessionFor(owner)).sprite.update({
         id: target.id,
         title: 'Un titre modifié',
-        pixels: other.pixels,
+        // The row's very own drawing, which is the point: what is refused is the
+        // field, not a change to it. A client that still sends it is one that
+        // thinks this sprite is a draft, and it is told so rather than being let
+        // through on the grounds that nothing would have moved.
+        pixels: target.pixels,
         category: 'symbols',
       }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-    // The check runs before the update, so the title it carried never landed.
+    // Refused before the update, so the title it carried never landed either.
     const [row] = await db
       .select()
       .from(sprite)
       .where(eq(sprite.id, target.id));
     expect(row?.title).toBe(target.title);
-    expect(row?.pixels).toBe(target.pixels);
   });
 
-  it('reads a foreign sprite as not found rather than as a duplicate', async () => {
+  it('lets a draft be redrawn, onto a drawing another draft already holds', async () => {
+    const owner = await createUser();
+    const target = await createSpriteRow({
+      authorId: owner.id,
+      status: 'draft',
+    });
+    const sibling = await createSpriteRow({
+      authorId: owner.id,
+      status: 'draft',
+    });
+
+    await caller(sessionFor(owner)).sprite.update({
+      id: target.id,
+      title: 'Un titre modifié',
+      pixels: sibling.pixels,
+      category: 'symbols',
+    });
+
+    const [row] = await db
+      .select()
+      .from(sprite)
+      .where(eq(sprite.id, target.id));
+    expect(row?.pixels).toBe(sibling.pixels);
+  });
+
+  it('lets a draft be redrawn onto a published drawing, and refuses it at the door', async () => {
+    const owner = await createUser();
+    const stranger = await createUser();
+    const target = await createSpriteRow({
+      authorId: owner.id,
+      status: 'draft',
+    });
+    const published = await createSpriteRow({ authorId: stranger.id });
+
+    // The edit goes through: a draft claims nothing, so nothing it holds can
+    // collide. Uniqueness is a rule about the gallery, and this drawing is not
+    // in it.
+    await caller(sessionFor(owner)).sprite.update({
+      id: target.id,
+      title: 'Un titre modifié',
+      pixels: published.pixels,
+      category: 'symbols',
+    });
+
+    // And is met at the one moment it becomes a claim.
+    await expect(
+      caller(sessionFor(owner)).sprite.publish({ id: target.id }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('reads a foreign sprite as not found rather than as a drawing it may not touch', async () => {
     const owner = await createUser();
     const stranger = await createUser();
     const target = await createSpriteRow({ authorId: owner.id });
@@ -219,7 +278,9 @@ describe('sprite.update drawing', () => {
       caller(sessionFor(stranger)).sprite.update({
         id: target.id,
         title: 'Un titre modifié',
-        // A drawing that is taken — by the very row the stranger cannot edit.
+        // Frozen, as the second test above has it — but ownership is settled
+        // first, so a stranger is told nothing about the state of a sprite they
+        // cannot edit.
         pixels: target.pixels,
         category: 'symbols',
       }),

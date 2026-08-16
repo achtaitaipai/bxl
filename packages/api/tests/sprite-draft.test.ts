@@ -265,7 +265,6 @@ describe('a published sprite', () => {
     await caller(sessionFor(author)).sprite.update({
       id: published.id,
       title: 'Un titre modifié',
-      pixels: published.pixels,
       category: 'symbols',
       status: 'draft',
     } as Parameters<ReturnType<typeof caller>['sprite']['update']>[0]);

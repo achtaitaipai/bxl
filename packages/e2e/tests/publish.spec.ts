@@ -286,27 +286,52 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
     .click();
   await expect(page).toHaveURL(/\/u\//);
 
-  // Through the fiche, which is where a published sprite's author finds the
-  // editor now — the gallery on their profile carries no controls, and this is
-  // the assertion that the way in still exists at all.
+  // Through the fiche, which is where a published sprite's author finds every
+  // gesture now — the gallery on their profile carries no controls beside a
+  // tile.
   await page.getByRole('link', { name: editedTitle }).click();
-  await page.getByRole('link', { name: t('common.edit') }).click();
-  await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
+  const spriteUrl = page.url();
 
-  // Nothing left to publish, so the second submit is not there to press.
+  // « Modifier » is a button here and not a link: past publication the drawing
+  // is final, so what is left to edit is two fields, and they open over the
+  // sprite rather than on a screen of their own.
+  await page.getByRole('button', { name: t('common.edit') }).click();
+  const editDialog = page.getByRole('dialog', { name: t('editSprite.title') });
+  await expect(editDialog).toBeVisible();
   await expect(
-    page.getByRole('button', { name: t('editSprite.publish') }),
+    editDialog.getByText(t('editSprite.finalDrawing')),
+  ).toBeVisible();
+  // Which is the assertion the line above only says: there is no artboard in
+  // here at all, so there is nothing to refuse.
+  await expect(
+    editDialog.getByRole('grid', { name: t('sprite.form.canvas') }),
   ).toBeHidden();
 
-  // Deleted from the edit page on purpose: there the control sits inside the
-  // form, and arming it must not submit the form it is nested in. A button
-  // with no explicit type does, which saves the sprite and navigates away — the
-  // confirmation below would then never be there to click.
+  const finalTitle = `${title} (rangée)`;
+  const finalCategory = t('sprite.category.symbols');
+  await editDialog.getByLabel(t('sprite.form.title')).fill(finalTitle);
+  await editDialog
+    .getByLabel(t('sprite.form.category'))
+    .selectOption({ label: finalCategory });
+  await editDialog
+    .getByRole('button', { name: t('editSprite.submit') })
+    .click();
+
+  // Saved, and the page under it says so — both fields, since the dialog wrote
+  // both. The address is untouched: the slug was derived once, on create, and a
+  // retitling does not move it.
+  await expect(editDialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: finalTitle })).toBeVisible();
+  await expect(page.getByText(finalCategory)).toBeVisible();
+  await expect(page).toHaveURL(spriteUrl);
+
+  // And deleted from the same page, which is the one place a published sprite's
+  // author acts on it.
   await page.getByRole('button', { name: t('common.delete') }).click();
   await page
     .getByRole('button', { name: t('sprite.form.deleteConfirm') })
     .click();
 
   await expect(page).toHaveURL(/\/u\//);
-  await expect(page.getByRole('heading', { name: editedTitle })).toBeHidden();
+  await expect(page.getByRole('heading', { name: finalTitle })).toBeHidden();
 });

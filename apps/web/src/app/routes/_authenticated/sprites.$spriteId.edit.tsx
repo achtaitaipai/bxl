@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, redirect } from '@tanstack/react-router';
 import { Button } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
@@ -21,9 +21,31 @@ import { useBackTo } from '#/hooks/use-back-to';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
 
+/**
+ * The artboard of a sprite that is still the author's own business.
+ *
+ * A draft's screen, and only a draft's: once a sprite is out there its drawing
+ * is final, and what is left to say about it — the title, the category — is two
+ * fields the fiche opens in a dialog. So a published id does not open a studio
+ * with a dead artboard in it, it goes to the page where the gesture actually
+ * lives. See `EditSpriteDialog`.
+ */
 export const Route = createFileRoute('/_authenticated/sprites/$spriteId/edit')({
-  loader: ({ context: { queryClient }, params: { spriteId } }) => {
-    void queryClient.prefetchQuery(spriteQueryOptions(spriteId));
+  // Awaited, where this used to hand the query off and render: whether this
+  // route may show at all is in the answer, and a redirect decided after the
+  // studio has painted is a screen that flashes.
+  loader: async ({ context: { queryClient }, params: { spriteId } }) => {
+    const sprite = await queryClient
+      .ensureQueryData(spriteQueryOptions(spriteId))
+      // An id that names nothing, or nothing of theirs. Swallowed rather than
+      // rethrown: the component has a screen for it, which says which of the two
+      // it was — see its `sprite.isError` branch — and the query holds the
+      // failure either way.
+      .catch(() => null);
+
+    if (sprite && sprite.status !== SPRITE_DRAFT) {
+      throw redirect({ to: '/$slug', params: { slug: sprite.slug } });
+    }
   },
   head: () => ({ meta: pageTitle(t('editSprite.title')) }),
   component: EditSprite,
@@ -47,33 +69,6 @@ function EditSprite() {
   const update = useUpdateSprite({ invalidate: false });
   const publish = usePublishSprite();
   const remove = useDeleteSprite({ onSuccess: backToMyProfile });
-
-  /**
-   * Saves, then — for the second button — publishes what was just saved.
-   *
-   * In this order, and awaited: publishing a draft from here has to carry the
-   * edits that are on screen, or « enregistrer et publier » would publish the
-   * version the author has just changed. And it is the publish that can be
-   * refused — the drawing may have been published by someone else meanwhile —
-   * so a failure there leaves the author on a saved sprite, still a draft, with
-   * the reason in the form's error slot.
-   *
-   * One invalidation at the end, whichever way it ended: the publish carries
-   * its own, and the save alone has none, so the lists are refreshed once for a
-   * gesture rather than once per mutation it took.
-   */
-  const save = (values: SpriteFormValues, thenPublish: boolean) => {
-    void (async () => {
-      try {
-        await update.mutateAsync({ id: spriteId, ...values });
-        if (thenPublish) await publish.mutateAsync({ id: spriteId });
-        else await invalidateSprites();
-        await backToMyProfile();
-      } catch {
-        // Reported through the mutations' own `error`, just below.
-      }
-    })();
-  };
 
   // Every mutation reports in the same place: the form has one error slot, and
   // only one set of controls can be in flight at a time.
@@ -114,6 +109,44 @@ function EditSprite() {
 
   const isDraft = sprite.data.status === SPRITE_DRAFT;
 
+  /**
+   * Saves, then — for the second button — publishes what was just saved.
+   *
+   * In this order, and awaited: publishing a draft from here has to carry the
+   * edits that are on screen, or « enregistrer et publier » would publish the
+   * version the author has just changed. And it is the publish that can be
+   * refused — the drawing may have been published by someone else meanwhile —
+   * so a failure there leaves the author on a saved sprite, still a draft, with
+   * the reason in the form's error slot.
+   *
+   * Below the two guards above, rather than at the top of the component, because
+   * it saves what the studio it is handed to holds. A plain function, so nothing
+   * about hook order rides on it.
+   *
+   * The drawing goes with it, unconditionally: the loader only lets a draft this
+   * far, and on a draft the artboard is live. If the sprite went out from
+   * another tab in the meantime the server refuses the field — the drawing being
+   * final past publication — and the refusal lands in the form's error slot,
+   * which is the honest end for a screen whose whole subject just stopped being
+   * editable.
+   *
+   * One invalidation at the end, whichever way it ended: the publish carries
+   * its own, and the save alone has none, so the lists are refreshed once for a
+   * gesture rather than once per mutation it took.
+   */
+  const save = (values: SpriteFormValues, thenPublish: boolean) => {
+    void (async () => {
+      try {
+        await update.mutateAsync({ id: spriteId, ...values });
+        if (thenPublish) await publish.mutateAsync({ id: spriteId });
+        else await invalidateSprites();
+        await backToMyProfile();
+      } catch {
+        // Reported through the mutations' own `error`, just above.
+      }
+    })();
+  };
+
   return (
     // Keyed on the id: `defaultValues` is only read when the form is created,
     // so navigating straight from one edit page to another needs a remount to
@@ -126,7 +159,10 @@ function EditSprite() {
       meta={
         <>
           {/* The author is editing something nobody else can reach yet, which
-              is what the second button below is about. */}
+              is what the second button below is about. Which is every sprite
+              this screen opens on — the loader sends the others to their own
+              page — but read off the row rather than assumed: a sprite
+              published from another tab must not go on saying otherwise. */}
           {isDraft && <>{t('sprite.status.draft')} · </>}
           {/* Read-only, and not a form field: the slug is derived once, on
               create, and stays put so the links already shared keep working. A

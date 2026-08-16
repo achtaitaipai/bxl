@@ -84,13 +84,13 @@ describe('sprite.update', () => {
     const author = await createUser();
     const published = await createSpriteRow({ authorId: author.id });
 
-    // Retitling and redrawing are the whole of what an edit may do. The licence
-    // is not among the fields `updateSpriteInput` carries, so the release
-    // survives an author who changes their mind about everything else.
+    // Retitling and reclassing are the whole of what an edit may do to a sprite
+    // that is out there — the drawing the licence was granted over is final. The
+    // licence itself is not among the fields `updateSpriteInput` carries, so the
+    // release survives an author who changes their mind about the rest.
     await caller(sessionFor(author)).sprite.update({
       id: published.id,
       title: 'Un titre modifié',
-      pixels: published.pixels,
       category: 'symbols',
     });
 

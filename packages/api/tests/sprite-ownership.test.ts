@@ -5,17 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import { createSpriteRow, createUser } from '#tests/helpers/db';
 
+// What an edit may say about a sprite that is out there, which is what
+// `createSpriteRow` makes: the drawing is final past publication, so the field
+// is left out here — these tests are about who may edit, not about what an edit
+// may carry. That one is `sprite-pixels.test.ts`.
 const EDIT = {
   title: 'Un titre modifié',
-  pixels:
-    '11111111' +
-    '1------1' +
-    '1-4--4-1' +
-    '1------1' +
-    '1-4444-1' +
-    '1------1' +
-    '1------1' +
-    '11111111',
   category: 'people',
 } as const;
 

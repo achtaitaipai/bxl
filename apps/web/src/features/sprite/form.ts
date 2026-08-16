@@ -2,8 +2,10 @@ import { createEmptySprite } from '@repo/ui';
 import {
   SPRITE_CATEGORIES,
   createSpriteInput,
+  updateSpriteInput,
   type CreateSpriteInput,
 } from '@repo/contract/sprite';
+import type { z } from 'zod';
 
 /*
  * What an author fills in, whichever screen they fill it in on — the boxed form
@@ -34,3 +36,21 @@ export const EMPTY_SPRITE: SpriteFormValues = {
   pixels: createEmptySprite(),
   category: SPRITE_CATEGORIES[0],
 };
+
+/**
+ * What is left to edit once the sprite is out there: the two things said *about*
+ * a drawing, the drawing itself being final past publication.
+ *
+ * Cut out of `updateSpriteInput` rather than restated, the way `countSpritesInput`
+ * is cut out of the list's own input: this is that procedure's payload with the
+ * two fields the dialog does not hold taken off — the id, which is the address it
+ * is opened from, and the drawing, which is the field it may not carry. A rule
+ * added to the title over there arrives here without anyone remembering to
+ * carry it.
+ */
+export const spriteDetailsInput = updateSpriteInput.omit({
+  id: true,
+  pixels: true,
+});
+
+export type SpriteDetailsValues = z.infer<typeof spriteDetailsInput>;

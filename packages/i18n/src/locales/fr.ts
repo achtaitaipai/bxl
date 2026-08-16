@@ -315,6 +315,11 @@ export const fr = {
     'Ce sprite est introuvable, ou il ne vous appartient pas.',
   'editSprite.back': 'Retour à mes sprites',
   'editSprite.publish': 'Enregistrer et publier',
+  // Why the dialog that opens on a published sprite holds two fields and no
+  // artboard — said as the state of the drawing rather than as a refusal, since
+  // nothing here was asked for and turned down.
+  'editSprite.finalDrawing':
+    'Le dessin ne change plus. Seuls le titre et la catégorie restent modifiables.',
 
   // Terms — the page the two consent notices link to.
   //
@@ -367,6 +372,8 @@ export const fr = {
   'error.sprite.malformedCursor': 'Curseur de pagination invalide.',
   'error.sprite.duplicatePixels':
     'Ce dessin existe déjà : chaque sprite est unique.',
+  'error.sprite.finalPixels':
+    "Le dessin d'un sprite publié est définitif : seuls son titre et sa catégorie restent modifiables.",
   'error.internal': 'Une erreur inattendue est survenue. Réessayez plus tard.',
   'error.rateLimited':
     'Trop de requêtes. Patientez un instant avant de réessayer.',

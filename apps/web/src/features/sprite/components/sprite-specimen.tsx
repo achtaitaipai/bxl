@@ -8,6 +8,7 @@ import { SPRITE_DRAFT } from '@repo/contract/sprite';
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
 import { DownloadSpriteMenu } from '#/features/sprite/components/download-sprite-menu';
+import { EditSpriteDialog } from '#/features/sprite/components/edit-sprite-dialog';
 import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
 import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeButton } from '#/features/sprite/components/like-button';
@@ -244,14 +245,27 @@ export function SpriteSpecimen({
                   this is where the drawing is shown at full size, which is the
                   moment somebody decides what to do with it. */}
               {ownerActions}
-              <Button variant="ghost" size="sm" asChild>
-                <Link
-                  to="/sprites/$spriteId/edit"
-                  params={{ spriteId: sprite.id }}
-                >
-                  {t('common.edit')}
-                </Link>
-              </Button>
+              {/* One word, two gestures, because there are two things left to
+                  edit and they are not the same size. A draft is still whole —
+                  the drawing included — and that is a screen. A published
+                  sprite is a title and a category, and that is a dialog: the
+                  drawing is final, and it is already on the page behind it. */}
+              {isDraft ? (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link
+                    to="/sprites/$spriteId/edit"
+                    params={{ spriteId: sprite.id }}
+                  >
+                    {t('common.edit')}
+                  </Link>
+                </Button>
+              ) : (
+                <EditSpriteDialog
+                  spriteId={sprite.id}
+                  title={sprite.title}
+                  category={sprite.category}
+                />
+              )}
             </>
           )}
           {/* The normalised pixels, like the link beside it: what is downloaded
