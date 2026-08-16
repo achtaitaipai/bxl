@@ -292,6 +292,8 @@ export const fr = {
   'home.size.medium': 'Vignettes moyennes',
   'home.size.large': 'Grandes vignettes',
   'home.size.full': 'Un sprite par ligne',
+  'home.searchTitle': 'Rechercher un sprite',
+  'home.searchSubmit': 'Rechercher',
 
   // New sprite
   // Only the tab wears it: the screen is the artboard, and the title an author

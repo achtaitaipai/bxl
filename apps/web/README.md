@@ -167,14 +167,16 @@ The home is a place to wander rather than to query, so what is permanently on
 screen says where the reader is, and the ways elsewhere are one click inside it.
 Three consequences, each load-bearing:
 
-- The search **takes the sentence's place** rather than sitting beside it. The
-  segments come out, the field goes in at the same height, and the state comes
-  back behind the caret as plain text; closing puts the query down into the
-  sentence as one more segment, quoted, with the way to drop it beside it.
-  `SpriteSearch` is frameless and as wide as what has been typed — an `<input>`
-  has an intrinsic width of about twenty characters that no `w-full` removes, so
-  the width comes from an invisible twin of the text and the field is laid over
-  it.
+- The search is asked for **over** the page rather than inside the line.
+  `SpriteSearchDialog` opens above the wall, so the sentence stays whole and
+  legible behind it instead of being swapped for a field; what comes back down
+  into the sentence is the settled query, as one more segment, quoted, with the
+  way to drop it beside it. The query reaches `?q=` **once, on validation** —
+  a field writing the URL on every pause would be narrowing a feed nobody can
+  see behind the backdrop, and would leave a reader who changed their mind with
+  a filter they never asked for. The debounce that remains serves the
+  suggestions alone. A suggestion is a completion, not a destination: picking
+  one fills the field and leaves the reader on the same gesture.
 - The categories open **over** the wall, not under the line, because
   `--app-toolbar` has to stay one number while the page is being read.
 - « Dessiner un sprite » lives in `app-header`, not here: it is the action of the

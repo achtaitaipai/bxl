@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useMemo } from 'react';
 import {
   Combobox as ArkCombobox,
@@ -42,6 +42,13 @@ export const comboboxVariants = tv({
     ],
     clearTrigger:
       'absolute right-1 flex cursor-pointer items-center justify-center rounded-field p-1 text-muted-foreground transition-colors hover:text-foreground',
+    // Whatever the caller ends the field with. Stretched on both axes of the
+    // flex it stands in: `self-stretch` takes the control's full height, and
+    // `items-stretch` passes it on to the button inside rather than centring it
+    // at its own. A control any shorter than the field floats inside the frame
+    // instead of closing it — and its own rule, if it draws one, stops short of
+    // the borders it is meant to meet.
+    trailing: 'flex shrink-0 items-stretch self-stretch',
     // `menu-content` is the utility `Menu` uses — same animation, same origin.
     // The width is the control's, so the popup reads as a continuation of it,
     // and the height is whatever the viewport has left.
@@ -90,6 +97,17 @@ export const comboboxVariants = tv({
       true: { input: 'pl-3' },
     },
     /**
+     * Set when the caller ends the field with a control of its own.
+     *
+     * The clear button leaves the corner it shares its coordinates with and
+     * joins the row instead — absolute at `right-1`, it would sit *under*
+     * whatever was added there. In flow the two line up, and the input stops
+     * reserving the width of a button that is no longer over it.
+     */
+    withTrailing: {
+      true: { clearTrigger: 'relative right-auto', input: 'pr-2' },
+    },
+    /**
      * For a field that stands inside a line of running text rather than in a
      * form: no border, no ground, no height of its own — what says « this is a
      * field » is the caret in it and the words that made way for it.
@@ -122,6 +140,48 @@ export const comboboxVariants = tv({
         content: 'w-auto min-w-64 max-w-[min(24rem,100vw-2rem)]',
       },
     },
+    /**
+     * For the field that *is* a panel — a search opened over the page, where
+     * the frame around the control belongs to the dialog and the suggestions
+     * are meant to continue it rather than hang under it.
+     *
+     * The control gives up its border and its ring: there is no box to draw,
+     * the box is already there, and a second rectangle a pixel inside the first
+     * is the very thing this variant exists to remove. It keeps its height, so
+     * the row still reads as a field and not as a line of text.
+     *
+     * The popup then has to land on the panel's own sides rather than a pixel
+     * inside them. Its width is the *control's*, and a control laid edge to
+     * edge inside a bordered box is two pixels narrower than that box — so it
+     * takes those two back and shifts a pixel left. Paired with `gutter: 0` its
+     * top edge falls on the panel's bottom border, which is why it draws none
+     * of its own: one rule between the field and the list, not two.
+     */
+    inset: {
+      true: {
+        control: [
+          'border-transparent',
+          'data-focus:ring-0 data-focus:ring-offset-0',
+        ],
+        // Taller than the popup a field in a form gets, because here it is not
+        // a popup: it is the bottom half of the panel, and a list clipped
+        // through the middle of a row is a box that looks torn rather than
+        // scrolled. The viewport still has the last word.
+        content: [
+          'w-[calc(var(--reference-width)+2px)] -mx-px border-t-0 p-0',
+          'max-h-[min(24rem,var(--available-height))]',
+        ],
+        // The padding moves off the list and onto the rows, so a highlighted
+        // one runs the full width of the panel instead of floating four pixels
+        // inside it. Level with where the leading icon sits, so the field above
+        // and the drawings below start on the same line.
+        item: 'px-4',
+        // A status rather than a row, and set like every other label on this
+        // panel: mono capitals, which is what tells it apart from the titles it
+        // stands in for.
+        empty: 'px-4 py-3 font-mono tracking-[0.16em] uppercase',
+      },
+    },
   },
   defaultVariants: {
     size: 'md',
@@ -143,7 +203,12 @@ export type ComboboxProps<T extends ComboboxItem> = Omit<
   | 'onInputValueChange'
   | 'inputBehavior'
 > &
-  Omit<VariantProps<typeof comboboxVariants>, 'withoutIcon'> & {
+  // The two variants read off the props above them rather than being set: a
+  // caller that passes `icon` or `trailing` has already said so.
+  Omit<
+    VariantProps<typeof comboboxVariants>,
+    'withoutIcon' | 'withTrailing'
+  > & {
     /**
      * The suggestions to show, already narrowed.
      *
@@ -169,8 +234,27 @@ export type ComboboxProps<T extends ComboboxItem> = Omit<
      */
     maxLength?: number;
     clearLabel?: string;
+    /**
+     * Where the popup is rendered, when the end of the document will not do.
+     *
+     * It goes to `document.body` by default, which is what keeps it clear of any
+     * `overflow` the field happens to stand in. Inside a modal that is the wrong
+     * end: the dialog traps the focus within its own content and treats a press
+     * anywhere else as a dismissal, so a popup left on the body is one the
+     * keyboard cannot reach and the pointer closes the dialog to click. Handed
+     * the dialog's own element, the list lands inside both.
+     */
+    portalContainer?: RefObject<HTMLElement | null>;
     /** Rendered before the text, inside the control. */
     icon?: ReactNode;
+    /**
+     * Rendered after the text, inside the control — a submit, a scope picker.
+     *
+     * Inside rather than beside, because the popup is as wide as the control:
+     * a button standing outside the frame makes the field narrower than the
+     * panel it fills, and the list under it narrower again.
+     */
+    trailing?: ReactNode;
     /** A row's contents. Without one, the item's own `label`. */
     children?: (item: T) => ReactNode;
   };
@@ -183,11 +267,14 @@ export function Combobox<T extends ComboboxItem>({
   emptyMessage,
   maxLength,
   clearLabel = 'Clear',
+  portalContainer,
   icon,
+  trailing,
   children,
   size,
   labelHidden,
   frameless,
+  inset,
   className,
   ...props
 }: ComboboxProps<T>) {
@@ -195,7 +282,9 @@ export function Combobox<T extends ComboboxItem>({
     size,
     labelHidden,
     frameless,
+    inset,
     withoutIcon: !icon,
+    withTrailing: Boolean(trailing),
   });
 
   // Rebuilt only when the suggestions change: Ark reads identity here, and a
@@ -284,8 +373,9 @@ export function Combobox<T extends ComboboxItem>({
             ) : null
           }
         </ArkCombobox.Context>
+        {trailing && <span className={slots.trailing()}>{trailing}</span>}
       </ArkCombobox.Control>
-      <Portal>
+      <Portal container={portalContainer}>
         <ArkCombobox.Positioner>
           <ArkCombobox.Content className={slots.content()}>
             {emptyMessage && (

@@ -39,7 +39,7 @@ const searchInput = z.object({
   category: spriteCategoryInput.optional().catch(undefined),
   // What the search field is narrowed by, in the URL for the same reasons the
   // filter is — a search worth doing is worth sharing, and worth surviving a
-  // reload. The field itself is a debounce behind it; see `SpriteSearch`.
+  // reload. Written only once the reader validates; see `SpriteSearchDialog`.
   q: spriteSearchInput.optional().catch(undefined),
   sort: spriteSortInput.optional().catch(undefined),
   // Which shuffle « au hasard » is showing. It is in the URL for the same
@@ -131,11 +131,12 @@ function Home() {
           }}
           onSearch={(next) => {
             void navigate({
-              // Merged like the others, and replacing rather than stacking: the
-              // field writes here every time it settles, and a search typed one
-              // letter at a time must not cost as many trips back.
+              // Merged like the others, and stacking like them too: this is
+              // written once per search now — the dialog holds what is being
+              // typed and only commits when the reader validates — so an entry
+              // per query is an entry per decision, and « back » leaves a search
+              // for the feed it was run against.
               search: (previous) => ({ ...previous, q: next }),
-              replace: true,
             });
           }}
           onSortChange={(next) => {

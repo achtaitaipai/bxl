@@ -8,14 +8,14 @@ import {
   type SpriteSort,
 } from '@repo/contract/sprite';
 
-import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
+import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import {
   SegmentDot,
   SegmentText,
   SegmentTrigger,
 } from '#/features/sprite/components/feed-segment';
 import { SpriteGridSize } from '#/features/sprite/components/sprite-grid-size';
-import { SpriteSearch } from '#/features/sprite/components/sprite-search';
+import { SpriteSearchDialog } from '#/features/sprite/components/sprite-search-dialog';
 import { SpriteSortMenu } from '#/features/sprite/components/sprite-sort-menu';
 import type { SpriteTileSize } from '#/features/sprite/tile-size';
 
@@ -49,12 +49,12 @@ type SpriteFeedBarProps = {
  *
  * Three things follow, and each is a rule this component keeps:
  *
- * The search does not sit beside the sentence, it **takes its place**. A field
- * added to the line would be a second thing to look at, and a line that grew a
- * row when opened would push the drawings down. So the segments come out, the
- * field goes in at the same height, and what is being searched under comes back
- * behind the caret as plain text. Closing puts the query down into the sentence
- * as one more segment, quoted, with the way to drop it beside it.
+ * The search is asked for **over** the page, not inside the line. Composing a
+ * query is a gesture of its own, and the sentence is what says where the reader
+ * already is — so the line stays whole and legible behind the dialog rather than
+ * being replaced by a field for the length of a word. What comes back down into
+ * the sentence is the query once it is settled: one more segment, quoted, with
+ * the way to drop it beside it. See `SpriteSearchDialog`.
  *
  * The categories open **over** the wall rather than under the line. A drawer that
  * pushed would move every drawing on screen for the length of a choice, and would
@@ -86,9 +86,6 @@ export function SpriteFeedBar({
   const [pickingCategory, setPickingCategory] = useState(false);
   const drawerId = useId();
   const bar = useRef<HTMLDivElement>(null);
-  // Where the focus goes when the field is put away: back onto the thing that
-  // opened it, rather than to the top of the document.
-  const searchButton = useRef<HTMLButtonElement>(null);
 
   // The drawer is the one part of this line that floats over the page, so it is
   // the one part that has to be dismissible from outside itself. Both ways out
@@ -115,11 +112,6 @@ export function SpriteFeedBar({
     };
   }, [pickingCategory]);
 
-  const closeSearch = () => {
-    setSearching(false);
-    searchButton.current?.focus();
-  };
-
   // Zero takes the singular in French as one does, and this wording is a flat map
   // with no plural rule behind it — so the two cases are two keys.
   const countLabel =
@@ -132,8 +124,6 @@ export function SpriteFeedBar({
   const categoryLabel = category
     ? t(CATEGORY_KEYS[category])
     : t('home.filterAllCategories');
-
-  const sortLabel = t(SORT_KEYS[sort]);
 
   /**
    * The sentence, as the parts it is made of.
@@ -189,7 +179,10 @@ export function SpriteFeedBar({
       <SegmentTrigger
         label={t('home.filterLabel')}
         aria-expanded={pickingCategory}
-        aria-controls={drawerId}
+        // Only while the drawer is there to point at: the element carrying that
+        // id is rendered by the open state, and a reference to nothing is worse
+        // than none at all for whoever follows it.
+        aria-controls={pickingCategory ? drawerId : undefined}
         // Written by hand here, where Ark is not the one opening anything: it is
         // what turns the caret over, like it does on the two real menus.
         data-state={pickingCategory ? 'open' : 'closed'}
@@ -223,47 +216,23 @@ export function SpriteFeedBar({
           `mandatory` is a page that opens already scrolled. */}
       <div className="flex h-[var(--app-toolbar)] items-center gap-1 border-b border-border px-4 sm:px-8">
         <div className="flex min-w-0 flex-1 items-center">
-          {searching ? (
-            <>
-              <SpriteSearch
-                value={q ?? ''}
-                onSearch={onSearch}
-                onClose={closeSearch}
-                className="text-label font-medium"
-              />
-              {/* What the query is being read under, once there is a query to
-                  read anything under. Reported rather than offered: while the
-                  field is open there is one thing to act on, and it is the
-                  field. */}
-              {q && (
-                <SegmentText>
-                  <SegmentDot />
-                  {[countLabel, categoryLabel, sortLabel]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </SegmentText>
-              )}
-            </>
-          ) : (
-            segments.map(({ key, node }, index) => (
-              <Fragment key={key}>
-                {index > 0 && <SegmentDot />}
-                {node}
-              </Fragment>
-            ))
-          )}
+          {segments.map(({ key, node }, index) => (
+            <Fragment key={key}>
+              {index > 0 && <SegmentDot />}
+              {node}
+            </Fragment>
+          ))}
         </div>
 
         <Button
-          ref={searchButton}
           variant="ghost"
           size="sm"
-          aria-label={searching ? t('home.searchClose') : t('home.searchOpen')}
-          title={searching ? t('home.searchClose') : t('home.searchOpen')}
+          aria-label={t('home.searchOpen')}
+          title={t('home.searchOpen')}
           className="shrink-0 px-2 text-muted-foreground"
-          onClick={() => (searching ? closeSearch() : setSearching(true))}
+          onClick={() => setSearching(true)}
         >
-          {searching ? <CloseIcon /> : <SearchIcon />}
+          <SearchIcon />
         </Button>
 
         <SpriteGridSize value={size} onChange={onSizeChange} />
@@ -305,6 +274,16 @@ export function SpriteFeedBar({
           </div>
         </div>
       )}
+
+      {/* Over the page rather than in the line — and put away without a word
+          here about focus: the dialog hands it back to whatever had it when it
+          opened, which is the button or the segment that opened it. */}
+      <SpriteSearchDialog
+        open={searching}
+        value={q ?? ''}
+        onSearch={onSearch}
+        onClose={() => setSearching(false)}
+      />
     </div>
   );
 }

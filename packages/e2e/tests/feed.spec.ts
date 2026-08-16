@@ -221,8 +221,8 @@ test.describe('the public feed', () => {
   test('searches by title through the URL, accents aside', async ({ page }) => {
     await page.goto('/');
 
-    // The field is not standing beside the line, it is what the line becomes:
-    // nothing to type into until it is asked for.
+    // The field is not standing beside the line: the search is asked for over
+    // the page, and there is nothing to type into until it is.
     await page
       .getByRole('button', { name: t('home.searchOpen'), exact: true })
       .click();
@@ -238,25 +238,34 @@ test.describe('the public feed', () => {
     // read from `@repo/i18n` like every selector around it.
     await search.fill('fantome');
 
-    // The field is a debounce behind the address on purpose, so this is also
-    // what says the debounce lands.
-    await expect(page).toHaveURL(/[?&]q=fantome/);
     // Typed without its circumflex and found anyway: the query and the column
-    // it is compared against are folded the same way.
+    // it is compared against are folded the same way. The suggestions are the
+    // one thing a pause still buys, so this is also what says that debounce
+    // lands — and that the popup opens inside the dialog, where the focus trap
+    // can reach it.
     await expect(
       page.getByRole('option').filter({ hasText: 'Fantôme' }),
     ).toBeVisible();
+
+    // And the feed behind is untouched meanwhile: what is being typed is the
+    // reader's until they validate it, so nothing has been written to the
+    // address yet.
+    await expect(page).not.toHaveURL(/[?&]q=/);
+
+    await page
+      .getByRole('button', { name: t('home.searchSubmit'), exact: true })
+      .click();
+
+    // Validating is what closes the dialog, writes the query and narrows the
+    // wall — one gesture, one history entry.
+    await expect(search).toBeHidden();
+    await expect(page).toHaveURL(/[?&]q=fantome/);
     await expect(
       page.getByRole('article').getByRole('heading', { name: 'Fantôme' }),
     ).toBeVisible();
 
-    // Closing the field does not drop the query: it puts it back down into the
-    // line as a segment of its own, quoted, which is what says the search is
-    // still on while nothing is being typed.
-    await page
-      .getByRole('button', { name: t('home.searchClose'), exact: true })
-      .click();
-
+    // The query comes back down into the line as a segment of its own, quoted,
+    // which is what says the search is still on while nothing is being typed.
     const term = page.getByRole('button', {
       name: new RegExp(`^${t('home.searchLabel')} `),
     });
@@ -265,8 +274,8 @@ test.describe('the public feed', () => {
     );
 
     // And dropping it is the button beside that segment — a different gesture
-    // from closing, so a different control. The filter leaves nothing behind,
-    // not even an empty `q=`.
+    // from searching again, so a different control. The filter leaves nothing
+    // behind, not even an empty `q=`.
     await page
       .getByRole('button', { name: t('home.searchClear'), exact: true })
       .click();
@@ -276,7 +285,7 @@ test.describe('the public feed', () => {
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
-  test('keeps a query that was closed on top of, and leaves on Escape', async ({
+  test('commits on Enter, and dismissing leaves the query alone', async ({
     page,
   }) => {
     await page.goto('/');
@@ -291,9 +300,9 @@ test.describe('the public feed', () => {
     });
 
     await open.click();
-    // Typed and left inside the same quarter second, which the test above never
-    // is: the field unmounts on Enter and takes the pending debounce with it, so
-    // the query only reaches the address if the way out carries it there.
+    // Enter in the field is the same commitment as the button beside it. Typed
+    // and validated inside the same quarter second, which the test above never
+    // is: nothing is waiting on a debounce to reach the address any more.
     await search.fill('fantome');
     await search.press('Enter');
     await expect(search).toBeHidden();
@@ -304,14 +313,30 @@ test.describe('the public feed', () => {
       }),
     ).toBeVisible();
 
-    // Escape on a field with no popup under it is the way out too — the
+    // Reopening starts from the query in force rather than from an empty field.
+    await open.click();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('fantome');
+
+    // Typed over and then dismissed: dismissing is not validating, so the
+    // address keeps the query that was actually run.
+    await search.fill('chateau');
+    await page
+      .getByRole('button', { name: t('home.searchClose'), exact: true })
+      .click();
+
+    await expect(search).toBeHidden();
+    await expect(page).toHaveURL(/[?&]q=fantome/);
+
+    // Escape is the other way out, on a field with no popup under it — the
     // combobox takes the ones that have a list to close, and only those.
     await open.click();
     await expect(search).toBeFocused();
     await search.press('Escape');
 
     await expect(search).toBeHidden();
-    // And back onto what opened it, rather than at the top of the document.
+    // And the focus goes back onto what opened the dialog, rather than to the
+    // top of the document.
     await expect(open).toBeFocused();
     await expect(page).toHaveURL(/[?&]q=fantome/);
   });
