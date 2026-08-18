@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button } from '@repo/ui';
+import { Button, CloseIcon, SearchIcon } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import {
   SPRITE_CATEGORIES,
@@ -166,7 +166,7 @@ export function SpriteFeedBar({
             className="h-6 shrink-0 px-1 text-muted-foreground"
             onClick={() => onSearch(undefined)}
           >
-            <CloseIcon />
+            <CloseIcon className="size-4" />
           </Button>
         </span>
       ),
@@ -232,7 +232,7 @@ export function SpriteFeedBar({
           className="shrink-0 px-2 text-muted-foreground"
           onClick={() => setSearching(true)}
         >
-          <SearchIcon />
+          <SearchIcon className="size-4" />
         </Button>
 
         <SpriteGridSize value={size} onChange={onSizeChange} />
@@ -320,32 +320,3 @@ function CategoryChip({
     </button>
   );
 }
-
-const SearchIcon = () => (
-  <svg
-    aria-hidden
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="square"
-    className="size-4"
-  >
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg
-    aria-hidden
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="square"
-    className="size-4"
-  >
-    <path d="M5 5l14 14M19 5L5 19" />
-  </svg>
-);

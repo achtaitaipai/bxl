@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react';
 import type { SpriteListItem } from '@repo/api';
-import { Button } from '@repo/ui';
+import { Button, ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useBackTo } from '#/hooks/use-back-to';
@@ -133,9 +133,9 @@ export function SpriteGrid({
           of the feed is worth arriving at. */}
       {errorMessage ? (
         <div className="flex snap-start flex-col items-center gap-2 py-8">
-          <p role="alert" className="text-sm text-destructive">
+          <ErrorText>
             {t('sprite.list.moreError', { message: errorMessage })}
-          </p>
+          </ErrorText>
           <Button
             variant="outline"
             size="sm"

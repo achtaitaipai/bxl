@@ -1,5 +1,6 @@
 import {
   Button,
+  GridIcon,
   Menu,
   MenuContent,
   MenuItemIndicator,
@@ -69,7 +70,7 @@ export function SpriteGridSize({ value, onChange }: SpriteGridSizeProps) {
           title={label}
           className="shrink-0 px-2 text-muted-foreground"
         >
-          <GridIcon tracks={ICON_TRACKS[value]} />
+          <GridIcon tracks={ICON_TRACKS[value]} className="size-4 shrink-0" />
         </Button>
       </MenuTrigger>
       <MenuPortal>
@@ -92,7 +93,10 @@ export function SpriteGridSize({ value, onChange }: SpriteGridSizeProps) {
                   value={size}
                   className={MENU_ITEM_CLASS}
                 >
-                  <GridIcon tracks={ICON_TRACKS[size]} />
+                  <GridIcon
+                    tracks={ICON_TRACKS[size]}
+                    className="size-4 shrink-0"
+                  />
                   <MenuItemText>{t(TILE_SIZE_KEYS[size])}</MenuItemText>
                   {/* A part rather than a mark drawn under a condition, so what
                       says « this one » is in the accessibility tree too. */}
@@ -106,46 +110,5 @@ export function SpriteGridSize({ value, onChange }: SpriteGridSizeProps) {
         </MenuPositioner>
       </MenuPortal>
     </Menu>
-  );
-}
-
-/**
- * The step's own picture: an n × n grid of squares, drawn to the same 16px box
- * whatever `n` is — so the four icons read as one thing at four densities
- * rather than as four drawings.
- *
- * The cell size is derived rather than tabulated: with a 2px gutter between
- * tracks, what is left of the box divided by `n` is the square. Inline rather
- * than an icon dependency, like the sort menu's own arrows.
- */
-function GridIcon({ tracks }: { tracks: number }) {
-  const gap = 2;
-  const cell = (16 - gap * (tracks - 1)) / tracks;
-  const squares = [];
-
-  for (let row = 0; row < tracks; row += 1) {
-    for (let column = 0; column < tracks; column += 1) {
-      squares.push(
-        <rect
-          key={`${row}-${column}`}
-          x={column * (cell + gap)}
-          y={row * (cell + gap)}
-          width={cell}
-          height={cell}
-        />,
-      );
-    }
-  }
-
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      shapeRendering="crispEdges"
-      className="size-4 shrink-0"
-    >
-      {squares}
-    </svg>
   );
 }

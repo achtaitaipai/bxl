@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@repo/ui';
+import { Button, ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import {
   SPRITE_DRAFT,
@@ -64,10 +64,7 @@ export function SpriteOwnerActions({
           the controls: the row it sits in wraps, and an error squeezed between
           two buttons is an error nobody reads. */}
       {(publish.error || remove.error) && (
-        <p
-          role="alert"
-          className="order-first w-full text-right text-xs text-destructive"
-        >
+        <ErrorText size="xs" className="order-first w-full text-right">
           {publish.error
             ? t('sprite.detail.publishError', {
                 message: apiErrorMessage(t, publish.error),
@@ -75,7 +72,7 @@ export function SpriteOwnerActions({
             : t('sprite.detail.deleteError', {
                 message: apiErrorMessage(t, remove.error),
               })}
-        </p>
+        </ErrorText>
       )}
 
       {/* Only ever on the way out: a published sprite has no control here,

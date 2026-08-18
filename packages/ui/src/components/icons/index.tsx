@@ -1,0 +1,182 @@
+import type { ComponentProps } from 'react';
+
+export type IconProps = ComponentProps<'svg'>;
+
+/**
+ * The app's own glyphs, drawn here rather than pulled from an icon pack.
+ *
+ * A sprite editor's chrome is part of its drawing: these are set with square
+ * caps where they read as chrome (the search lens, the crosses, the carets) so
+ * they sit in the same pixel voice as the art they stand beside — a rounded
+ * stock icon next to an 8×8 drawing looks borrowed. The glyphs that quote a
+ * shape the reader already knows from elsewhere (the heart, the share sheet,
+ * the fork) keep the rounded caps they are known by.
+ *
+ * No size of its own: an icon is always sized by the control it sits in, so the
+ * caller's `className` (`size-4`, `size-5`) is the one place a dimension lives.
+ * `aria-hidden` by default — every one of these stands beside or inside a named
+ * control, and a picture repeating the name is noise to a screen reader.
+ */
+function Icon({ children, ...props }: IconProps) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** A lens over what the reader is about to name. */
+export function SearchIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </Icon>
+  );
+}
+
+/** The cross that dismisses — a glyph, where the dialogs' way out is a `×` character. */
+export function CloseIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M5 5l14 14M19 5L5 19" />
+    </Icon>
+  );
+}
+
+/**
+ * The like. Rounded rather than squared: this glyph belongs to the reader's
+ * whole web, not to this app's chrome, and a pixelated heart reads as a
+ * different word. `filled` is the state the control wears once acted on.
+ */
+export function HeartIcon({
+  filled,
+  ...props
+}: IconProps & { filled?: boolean }) {
+  return (
+    <Icon
+      fill={filled ? 'currentColor' : 'none'}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z" />
+    </Icon>
+  );
+}
+
+/**
+ * The platform's own glyph — a box with an arrow leaving it. The control it
+ * sits on opens the machine's share sheet, so it wears the mark that sheet is
+ * known by, rounded caps included.
+ */
+export function ShareIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M12 15V3m0 0 3.5 3.5M12 3 8.5 6.5" />
+      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+    </Icon>
+  );
+}
+
+/**
+ * Two branches leaving a commit — the glyph everyone has already learnt on
+ * GitHub, which is what makes it readable without a word beside it.
+ */
+export function ForkIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
+      {/* The three nodes: two above, one below. */}
+      <circle cx="6" cy="5" r="2.25" />
+      <circle cx="18" cy="5" r="2.25" />
+      <circle cx="12" cy="19" r="2.25" />
+      {/* And the fork itself — one trunk rising to a split. */}
+      <path d="M12 16.75V14a2 2 0 0 0-2-2H8a2 2 0 0 1-2-2V7.25" />
+      <path d="M12 14a2 2 0 0 1 2-2h2a2 2 0 0 0 2-2V7.25" />
+    </Icon>
+  );
+}
+
+/** An arrow coming down into a tray. */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M12 3v11m0 0 4-4m-4 4-4-4" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </Icon>
+  );
+}
+
+/** The plus that starts a drawing — a 16-box glyph, like the caret beside it. */
+export function PlusIcon(props: IconProps) {
+  return (
+    <Icon viewBox="0 0 16 16" strokeLinecap="square" {...props}>
+      <path d="M8 3v10M3 8h10" />
+    </Icon>
+  );
+}
+
+/**
+ * The caret that says there is more behind a word. Drawn light — at the 12px it
+ * is shown at, a 2px stroke is a wedge rather than a chevron. The turn on an
+ * open trigger belongs to the caller (`data-state` lands there), so the
+ * `rotate-180` lives in its `className`, not here.
+ */
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <Icon viewBox="0 0 16 16" strokeWidth={1.5} strokeLinecap="square" {...props}>
+      <path d="m4 6 4 4 4-4" />
+    </Icon>
+  );
+}
+
+/**
+ * An n × n grid of squares, drawn to the same 16px box whatever `tracks` is —
+ * so a family of these reads as one thing at several densities rather than as
+ * several drawings. Filled rather than stroked, its own `<svg>` rather than the
+ * base: `crispEdges` and a fill are the whole point of it.
+ *
+ * The cell size is derived rather than tabulated: with a 2px gutter between
+ * tracks, what is left of the box divided by `tracks` is the square.
+ */
+export function GridIcon({
+  tracks,
+  ...props
+}: IconProps & { tracks: number }) {
+  const gap = 2;
+  const cell = (16 - gap * (tracks - 1)) / tracks;
+  const squares = [];
+
+  for (let row = 0; row < tracks; row += 1) {
+    for (let column = 0; column < tracks; column += 1) {
+      squares.push(
+        <rect
+          key={`${row}-${column}`}
+          x={column * (cell + gap)}
+          y={row * (cell + gap)}
+          width={cell}
+          height={cell}
+        />,
+      );
+    }
+  }
+
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      {...props}
+    >
+      {squares}
+    </svg>
+  );
+}

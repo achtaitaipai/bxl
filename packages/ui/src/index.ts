@@ -25,8 +25,24 @@ export {
   DialogTrigger,
 } from '#components/dialog';
 
+export { ErrorText, errorTextVariants } from '#components/error-text';
+export type { ErrorTextProps } from '#components/error-text';
+
 export { Field } from '#components/field';
 export type { FieldProps } from '#components/field';
+
+export {
+  ChevronDownIcon,
+  CloseIcon,
+  DownloadIcon,
+  ForkIcon,
+  GridIcon,
+  HeartIcon,
+  PlusIcon,
+  SearchIcon,
+  ShareIcon,
+} from '#components/icons';
+export type { IconProps } from '#components/icons';
 
 export { Input, inputVariants } from '#components/input';
 export type { InputProps } from '#components/input';

@@ -1,5 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { Button, cn, type ButtonProps } from '@repo/ui';
+import { Button, cn, ErrorText, HeartIcon, type ButtonProps } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
@@ -88,7 +88,7 @@ export function LikeButton({
     <>
       {/* Level with the other icons of whichever row it is in: a number beside
           it is a card's compact face, alone it is one of the fiche's controls. */}
-      <Heart
+      <HeartIcon
         filled={isSignedIn && likedByMe}
         className={showCount ? 'size-4' : 'size-5'}
       />
@@ -138,30 +138,12 @@ export function LikeButton({
       </Button>
 
       {toggle.error && (
-        <p role="alert" className="text-xs text-destructive">
+        <ErrorText size="xs">
           {t('sprite.like.error', {
             message: apiErrorMessage(t, toggle.error),
           })}
-        </p>
+        </ErrorText>
       )}
     </div>
-  );
-}
-
-/** Inline rather than an icon dependency, like the four others on the fiche. */
-function Heart({ filled, className }: { filled: boolean; className: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill={filled ? 'currentColor' : 'none'}
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z" />
-    </svg>
   );
 }

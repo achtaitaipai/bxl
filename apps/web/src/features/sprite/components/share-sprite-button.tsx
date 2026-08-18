@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@repo/ui';
+import { Button, ShareIcon } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 type ShareSpriteButtonProps = {
@@ -56,29 +56,7 @@ export function ShareSpriteButton({ title, slug }: ShareSpriteButtonProps) {
       title={t('sprite.detail.share')}
       onClick={() => void share()}
     >
-      <ShareIcon />
+      <ShareIcon className="size-5" />
     </Button>
-  );
-}
-
-/**
- * The platform's own glyph — a box with an arrow leaving it. The button opens
- * the machine's share sheet, so it wears the mark that sheet is known by.
- */
-function ShareIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M12 15V3m0 0 3.5 3.5M12 3 8.5 6.5" />
-      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
-    </svg>
   );
 }

@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import { Button } from '@repo/ui';
+import { Button, ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 type AuthCardProps = {
@@ -51,14 +51,7 @@ export function AuthCard({
         >
           {children}
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-field border border-destructive px-3 py-2 text-sm text-destructive"
-            >
-              {error}
-            </p>
-          )}
+          {error && <ErrorText boxed>{error}</ErrorText>}
 
           <Button type="submit" disabled={pending}>
             {pending ? t('common.pending') : submitLabel}

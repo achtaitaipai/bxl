@@ -1,4 +1,4 @@
-import { Button } from '@repo/ui';
+import { Button, ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_PUBLISHED, type SpriteStatus } from '@repo/contract/sprite';
 
@@ -44,9 +44,7 @@ export function SetAvatarButton({ spriteId, status }: SetAvatarButtonProps) {
   return (
     <>
       {setAvatar.error && (
-        <p role="alert" className="text-xs text-destructive">
-          {apiErrorMessage(t, setAvatar.error)}
-        </p>
+        <ErrorText size="xs">{apiErrorMessage(t, setAvatar.error)}</ErrorText>
       )}
       <Button
         variant="ghost"

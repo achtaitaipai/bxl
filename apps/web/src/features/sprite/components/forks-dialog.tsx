@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useBackTo } from '#/hooks/use-back-to';
@@ -80,11 +81,11 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
              `LikersDialog`. */
       items.length === 0 ? (
         forks.isError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <ErrorText>
             {t('sprite.detail.listError', {
               message: apiErrorMessage(t, forks.error),
             })}
-          </p>
+          </ErrorText>
         ) : (
           <p className="text-sm text-muted-foreground">
             {t('sprite.fork.empty')}

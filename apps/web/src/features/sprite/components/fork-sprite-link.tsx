@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Button, type Sprite } from '@repo/ui';
+import { Button, ForkIcon, type Sprite } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import type { SpriteCategory } from '@repo/contract/sprite';
 
@@ -48,38 +48,8 @@ export function ForkSpriteLink({
         aria-label={t('sprite.detail.duplicate')}
         title={t('sprite.detail.duplicate')}
       >
-        <ForkIcon />
+        <ForkIcon className="size-5" />
       </Link>
     </Button>
-  );
-}
-
-/**
- * Two branches leaving a commit — the glyph everyone has already learnt on
- * GitHub, which is what makes it readable without a word beside it.
- *
- * Inline like the heart next to it: the app draws its own icons rather than
- * carrying a set for five of them.
- */
-function ForkIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {/* The three nodes: two above, one below. */}
-      <circle cx="6" cy="5" r="2.25" />
-      <circle cx="18" cy="5" r="2.25" />
-      <circle cx="12" cy="19" r="2.25" />
-      {/* And the fork itself — one trunk rising to a split. */}
-      <path d="M12 16.75V14a2 2 0 0 0-2-2H8a2 2 0 0 1-2-2V7.25" />
-      <path d="M12 14a2 2 0 0 1 2-2h2a2 2 0 0 0 2-2V7.25" />
-    </svg>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Button,
+  ChevronDownIcon,
   Menu,
   MenuContent,
   MenuIndicator,
@@ -9,6 +10,7 @@ import {
   MenuPortal,
   MenuPositioner,
   MenuTrigger,
+  PlusIcon,
   PIXEL_COLOR_NAMES,
   PIXEL_PALETTE,
 } from '@repo/ui';
@@ -130,17 +132,7 @@ export function AppHeader() {
               spends its width on first. */}
           <Button size="sm" asChild className="shrink-0">
             <Link to="/sprites/new" aria-label={t('header.newSprite')}>
-              <svg
-                aria-hidden
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="square"
-                className="size-3.5 shrink-0"
-              >
-                <path d="M8 3v10M3 8h10" />
-              </svg>
+              <PlusIcon className="size-3.5 shrink-0" />
               <span className="hidden sm:inline">{t('header.newSprite')}</span>
             </Link>
           </Button>
@@ -159,16 +151,7 @@ export function AppHeader() {
                     {isGuest ? account.name : account.email}
                   </span>
                   <MenuIndicator asChild>
-                    <svg
-                      aria-hidden
-                      className="size-3 shrink-0 transition-transform data-[state=open]:rotate-180"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      <path d="m4 6 4 4 4-4" />
-                    </svg>
+                    <ChevronDownIcon className="size-3 shrink-0 transition-transform data-[state=open]:rotate-180" />
                   </MenuIndicator>
                 </MenuTrigger>
                 <MenuPortal>

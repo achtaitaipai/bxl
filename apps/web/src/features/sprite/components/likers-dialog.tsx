@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useSpriteLikersQuery } from '#/features/sprite/api/get-sprite-likers';
@@ -62,11 +63,11 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
              a failure the foot below is already reporting. */
       items.length === 0 ? (
         likers.isError ? (
-          <p role="alert" className="text-sm text-destructive">
+          <ErrorText>
             {t('sprite.detail.listError', {
               message: apiErrorMessage(t, likers.error),
             })}
-          </p>
+          </ErrorText>
         ) : (
           <p className="text-sm text-muted-foreground">
             {t('sprite.like.empty')}

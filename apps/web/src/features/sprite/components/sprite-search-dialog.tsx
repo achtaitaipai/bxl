@@ -9,6 +9,7 @@ import {
   DialogPortal,
   DialogPositioner,
   DialogTitle,
+  SearchIcon,
   SpriteView,
   type ComboboxItem,
 } from '@repo/ui';
@@ -203,7 +204,7 @@ function SpriteSearchForm({
         // the dialog's borders rather than a pixel inside them.
         inset
         size="lg"
-        icon={<SearchIcon />}
+        icon={<SearchIcon className="size-4" />}
         // Inside the frame rather than beside it — a button standing outside
         // would make the field narrower than the box, and the list narrower
         // again. Its own left rule is the only thing dividing them.
@@ -269,18 +270,3 @@ function SpriteSearchForm({
     </form>
   );
 }
-
-const SearchIcon = () => (
-  <svg
-    aria-hidden
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="square"
-    className="size-4"
-  >
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5" />
-  </svg>
-);

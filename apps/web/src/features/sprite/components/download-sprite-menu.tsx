@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   Button,
+  DownloadIcon,
+  ErrorText,
   Menu,
   MenuContent,
   MenuItem,
@@ -95,7 +97,7 @@ export function DownloadSpriteMenu({ pixels, slug }: DownloadSpriteMenuProps) {
             aria-label={t('sprite.detail.download')}
             title={t('sprite.detail.download')}
           >
-            <DownloadIcon />
+            <DownloadIcon className="size-5" />
           </Button>
         </MenuTrigger>
         <MenuPortal>
@@ -128,30 +130,7 @@ export function DownloadSpriteMenu({ pixels, slug }: DownloadSpriteMenuProps) {
         </MenuPortal>
       </Menu>
 
-      {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          {t('sprite.detail.downloadError')}
-        </p>
-      )}
+      {failed && <ErrorText>{t('sprite.detail.downloadError')}</ErrorText>}
     </>
-  );
-}
-
-/** An arrow coming down into a tray. Inline, like the four others. */
-function DownloadIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M12 3v11m0 0 4-4m-4 4-4-4" />
-      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-    </svg>
   );
 }

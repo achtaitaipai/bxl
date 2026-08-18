@@ -11,6 +11,7 @@ import {
   DialogPositioner,
   DialogTitle,
   DialogTrigger,
+  ErrorText,
   Field,
   Input,
   Select,
@@ -192,9 +193,7 @@ function SpriteDetailsForm({
         </form.Field>
 
         {update.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {apiErrorMessage(t, update.error)}
-          </p>
+          <ErrorText>{apiErrorMessage(t, update.error)}</ErrorText>
         )}
       </div>
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   Button,
   Dialog,
+  ErrorText,
   DialogBackdrop,
   DialogCloseTrigger,
   DialogContent,
@@ -106,11 +107,7 @@ export function SpriteDialogMore({
           {pending ? t('common.loading') : t('common.showMore')}
         </Button>
       )}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText size="xs">{error}</ErrorText>}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   DialogPositioner,
   DialogTitle,
   DialogTrigger,
+  ErrorText,
   Field,
   Input,
   Textarea,
@@ -233,9 +234,9 @@ function ProfileForm({
                         </Button>
                       </div>
                       {field.state.meta.errors[0] && (
-                        <p className="mt-1 text-xs text-destructive">
+                        <ErrorText size="xs" className="mt-1">
                           {field.state.meta.errors[0]}
-                        </p>
+                        </ErrorText>
                       )}
                     </div>
                   )}
@@ -259,9 +260,7 @@ function ProfileForm({
         </form.Field>
 
         {update.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {apiErrorMessage(t, update.error)}
-          </p>
+          <ErrorText>{apiErrorMessage(t, update.error)}</ErrorText>
         )}
       </div>
 
