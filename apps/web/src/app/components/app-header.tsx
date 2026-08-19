@@ -11,6 +11,8 @@ import {
   MenuPositioner,
   MenuTrigger,
   PlusIcon,
+  menuContentVariants,
+  menuItemVariants,
   PIXEL_COLOR_NAMES,
   PIXEL_PALETTE,
 } from '@repo/ui';
@@ -21,13 +23,6 @@ import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
 import { useMyProfileQuery } from '#/features/profile/api/get-profile';
 import { setFavicon } from '#/utils/favicon';
-
-// Shared by the three items of the account menu, so a highlight or a padding
-// tweak lands on all of them. `data-highlighted` is what Ark sets on the item
-// the keyboard or the pointer is on — the CSS `:hover` alone would light up a
-// second item while the keyboard is elsewhere.
-const MENU_ITEM_CLASS =
-  'flex cursor-pointer items-center px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground';
 
 /*
  * The mark beside the wordmark is a pixel, drawn in one of the colours a sprite
@@ -156,7 +151,7 @@ export function AppHeader() {
                 </MenuTrigger>
                 <MenuPortal>
                   <MenuPositioner>
-                    <MenuContent className="menu-content z-50 min-w-48 border border-foreground bg-surface p-1 outline-none">
+                    <MenuContent className={menuContentVariants()}>
                       {/* First, and only for a guest: signing up from their
                           session is what keeps their sprites — Better Auth
                           hands them to the new account and retires the
@@ -164,7 +159,7 @@ export function AppHeader() {
                           that item sits right below. */}
                       {isGuest && (
                         <MenuItem value="sign-up" asChild>
-                          <Link to="/sign-up" className={MENU_ITEM_CLASS}>
+                          <Link to="/sign-up" className={menuItemVariants()}>
                             {t('header.signUp')}
                           </Link>
                         </MenuItem>
@@ -184,7 +179,7 @@ export function AppHeader() {
                             to="/u/$handle"
                             params={{ handle: myProfile.data.handle }}
                             search={{}}
-                            className={MENU_ITEM_CLASS}
+                            className={menuItemVariants()}
                           >
                             {t('header.myProfile')}
                           </Link>
@@ -195,8 +190,10 @@ export function AppHeader() {
                         disabled={signOut.isPending}
                         onSelect={() => signOut.mutate()}
                         // The only item that can be busy: signing out is a
-                        // mutation, the other two are addresses.
-                        className={`${MENU_ITEM_CLASS} data-disabled:pointer-events-none data-disabled:opacity-50`}
+                        // mutation, the other two are addresses. The disabled
+                        // styling is in the variant's base, so nothing is
+                        // appended for it here.
+                        className={menuItemVariants()}
                       >
                         {t('header.signOut')}
                       </MenuItem>
