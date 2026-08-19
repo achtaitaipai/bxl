@@ -1,6 +1,13 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, CloseIcon, SearchIcon } from '@repo/ui';
+import {
+  Button,
+  CloseIcon,
+  SearchIcon,
+  SentenceDot,
+  SentenceText,
+  SentenceTrigger,
+} from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import {
   SPRITE_CATEGORIES,
@@ -9,11 +16,6 @@ import {
 } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
-import {
-  SegmentDot,
-  SegmentText,
-  SegmentTrigger,
-} from '#/features/sprite/components/feed-segment';
 import { SpriteGridSize } from '#/features/sprite/components/sprite-grid-size';
 import { SpriteSearchDialog } from '#/features/sprite/components/sprite-search-dialog';
 import { SpriteSortMenu } from '#/features/sprite/components/sprite-sort-menu';
@@ -138,7 +140,7 @@ export function SpriteFeedBar({
   if (countLabel) {
     segments.push({
       key: 'count',
-      node: <SegmentText>{countLabel}</SegmentText>,
+      node: <SentenceText>{countLabel}</SentenceText>,
     });
   }
 
@@ -150,14 +152,14 @@ export function SpriteFeedBar({
         // field where it left off; the button beside it is the only way to drop
         // the query, clearing not being the same gesture as closing.
         <span className="flex min-w-0 items-center">
-          <SegmentTrigger
+          <SentenceTrigger
             label={t('home.searchLabel')}
             caret={false}
             className="italic"
             onClick={() => setSearching(true)}
           >
             {t('home.searchTerm', { query: q })}
-          </SegmentTrigger>
+          </SentenceTrigger>
           <Button
             variant="ghost"
             size="sm"
@@ -176,7 +178,7 @@ export function SpriteFeedBar({
   segments.push({
     key: 'category',
     node: (
-      <SegmentTrigger
+      <SentenceTrigger
         label={t('home.filterLabel')}
         aria-expanded={pickingCategory}
         // Only while the drawer is there to point at: the element carrying that
@@ -189,7 +191,7 @@ export function SpriteFeedBar({
         onClick={() => setPickingCategory((open) => !open)}
       >
         {categoryLabel}
-      </SegmentTrigger>
+      </SentenceTrigger>
     ),
   });
 
@@ -218,7 +220,7 @@ export function SpriteFeedBar({
         <div className="flex min-w-0 flex-1 items-center">
           {segments.map(({ key, node }, index) => (
             <Fragment key={key}>
-              {index > 0 && <SegmentDot />}
+              {index > 0 && <SentenceDot />}
               {node}
             </Fragment>
           ))}

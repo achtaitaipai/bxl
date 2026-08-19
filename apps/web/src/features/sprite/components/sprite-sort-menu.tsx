@@ -10,13 +10,13 @@ import {
   MenuRadioItemGroup,
   MenuSeparator,
   MenuTrigger,
+  SentenceTrigger,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
 
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '#/features/sprite/menu';
 import { SORT_KEYS } from '#/features/sprite/constants';
-import { SegmentTrigger } from '#/features/sprite/components/feed-segment';
 
 type SpriteSortMenuProps = {
   /** What the address says the feed is ordered by. */
@@ -36,7 +36,7 @@ type SpriteSortMenuProps = {
  * categories · Recent » — and a sentence that named its own fields would be a
  * form. The word is carried off screen instead, ahead of the ordering rather
  * than in place of it, so what the segment is about is never only a matter of
- * reading the four values and inferring it — see `SegmentTrigger`.
+ * reading the four values and inferring it — see `SentenceTrigger`.
  *
  * « Shuffle again » lives at the foot of this menu and only while « at
  * random » is the sort. It used to be a button that appeared in the bar beside
@@ -59,9 +59,9 @@ export function SpriteSortMenu({
       }}
     >
       <MenuTrigger asChild>
-        <SegmentTrigger label={t('home.sortLabel')}>
+        <SentenceTrigger label={t('home.sortLabel')}>
           {t(SORT_KEYS[value])}
-        </SegmentTrigger>
+        </SentenceTrigger>
       </MenuTrigger>
       <MenuPortal>
         <MenuPositioner>
