@@ -3,6 +3,7 @@ import { useForm } from '@tanstack/react-form';
 import { Field, FormCard, Input } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { MIN_PASSWORD_LENGTH, signUpInput } from '@repo/contract/auth';
+import { NAME_MAX_LENGTH } from '@repo/contract/profile';
 
 import { useSignUp } from '#/features/auth/api/sign-up';
 import { zodValidator } from '#/utils/form-validation';
@@ -86,6 +87,10 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
               name={field.name}
               autoComplete="name"
               required
+              // The same bound the profile form has: the name is chosen here
+              // and edited there, and a field that took more in one of the two
+              // would only be handing the schema a refusal to phrase.
+              maxLength={NAME_MAX_LENGTH}
               placeholder={t('auth.field.namePlaceholder')}
               value={field.state.value}
               onBlur={field.handleBlur}

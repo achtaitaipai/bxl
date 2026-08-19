@@ -13,7 +13,9 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // collide with the first on the email.
   const stamp = Date.now();
   const email = `e2e-${stamp}@example.test`;
-  const title = `Sprite e2e ${stamp}`;
+  // A short stem, because the test renames this sprite by appending to its
+  // title twice over and the sum still has to fit `TITLE_MAX_LENGTH`.
+  const title = `E2E ${stamp}`;
 
   await page.goto('/sign-up');
   // Substring matching, which is `getByLabel`'s default: Ark appends a required

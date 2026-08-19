@@ -19,11 +19,22 @@ export const SPRITE_CATEGORIES = [
 export type SpriteCategory = (typeof SPRITE_CATEGORIES)[number];
 
 export const TITLE_MIN_LENGTH = 3;
-export const TITLE_MAX_LENGTH = 120;
 
-// Longer than a readable address; the title it is derived from caps at 120
-// anyway. Here rather than next to the derivation in `@repo/api`, because the
-// public sprite page validates a slug on its way back in.
+/**
+ * A product decision, like `NAME_MAX_LENGTH` in `#profile` is: the title is
+ * printed in the display face at the top of the fiche and again under every
+ * tile in the feed, and one long enough to wrap those into paragraphs would
+ * have arrived through a field that never said so. Thirty-two characters is a
+ * name for a drawing, which is what this is — not a caption for it.
+ */
+export const TITLE_MAX_LENGTH = 32;
+
+// Deliberately looser than the title it is derived from, and it stays there:
+// slugs minted before the cap came down were folded from titles of up to 120
+// characters, and the addresses handed out with them still have to open. New
+// ones simply never reach it. Here rather than next to the derivation in
+// `@repo/api`, because the public sprite page validates a slug on its way back
+// in.
 export const SLUG_MAX_LENGTH = 120;
 
 /**

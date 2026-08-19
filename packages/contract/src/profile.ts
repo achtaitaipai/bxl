@@ -110,7 +110,10 @@ export function handleFromName(name: string): string | null {
  * The bound is a product decision: the name is written once and shown
  * everywhere — the byline under every sprite, the profile header, the account
  * menu — and one long enough to break those layouts would have arrived through
- * a form that never said so.
+ * a form that never said so. It is `HANDLE_MAX_LENGTH` exactly, which is the
+ * same decision read from the other end: the address is the name folded, so a
+ * name allowed to run past what an address can hold would be one whose tail
+ * nothing ever shows.
  *
  * The refinement is the interesting half. A name has to survive `fold` into
  * something at least three characters long, or the account would have no
@@ -123,7 +126,7 @@ export function handleFromName(name: string): string | null {
  * the database, and it is asked in `@repo/auth` at sign-up and in `@repo/api` on
  * every rename.
  */
-export const NAME_MAX_LENGTH = 60;
+export const NAME_MAX_LENGTH = HANDLE_MAX_LENGTH;
 
 export const profileNameInput = z
   .string()

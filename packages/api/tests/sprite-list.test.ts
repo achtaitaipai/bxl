@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
+import {
+  SEARCH_MAX_LENGTH,
+  SPRITE_SORTS,
+  type SpriteSort,
+} from '@repo/contract/sprite';
 import type { SpriteListItem } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import {
@@ -318,7 +322,7 @@ describe('sprite.list search', () => {
 
   it('refuses a query longer than any title', async () => {
     await expect(
-      caller().sprite.list({ limit: 10, q: 'a'.repeat(121) }),
+      caller().sprite.list({ limit: 10, q: 'a'.repeat(SEARCH_MAX_LENGTH + 1) }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
