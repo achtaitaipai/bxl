@@ -1,11 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
-import { Field, Input } from '@repo/ui';
+import { Field, FormCard, Input } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { MIN_PASSWORD_LENGTH, signUpInput } from '@repo/contract/auth';
 
 import { useSignUp } from '#/features/auth/api/sign-up';
-import { AuthCard } from '#/features/auth/components/auth-card';
 import { zodValidator } from '#/utils/form-validation';
 
 type SignUpFormProps = {
@@ -31,10 +30,11 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
   });
 
   return (
-    <AuthCard
+    <FormCard
       title={t('auth.signUp.title')}
       description={t('auth.signUp.description')}
       submitLabel={t('auth.signUp.submit')}
+      pendingLabel={t('common.pending')}
       pending={signUp.isPending}
       // Better Auth does not always fill the message in; fall back to our own.
       error={signUp.error && (signUp.error.message || t('auth.signUp.failed'))}
@@ -136,6 +136,6 @@ export function SignUpForm({ onSuccess, redirect }: SignUpFormProps) {
           </Field>
         )}
       </form.Field>
-    </AuthCard>
+    </FormCard>
   );
 }

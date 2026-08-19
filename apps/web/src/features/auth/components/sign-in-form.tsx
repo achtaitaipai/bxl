@@ -1,13 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
-import { Button, Field, Input } from '@repo/ui';
+import { Button, Field, FormCard, Input } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { signInInput } from '@repo/contract/auth';
 
 import { useSession } from '#/features/auth/api/session';
 import { useSignIn } from '#/features/auth/api/sign-in';
 import { useSignInAnonymous } from '#/features/auth/api/sign-in-anonymous';
-import { AuthCard } from '#/features/auth/components/auth-card';
 import { zodValidator } from '#/utils/form-validation';
 
 type SignInFormProps = {
@@ -37,10 +36,11 @@ export function SignInForm({ onSuccess, redirect }: SignInFormProps) {
   });
 
   return (
-    <AuthCard
+    <FormCard
       title={t('auth.signIn.title')}
       description={t('auth.signIn.description')}
       submitLabel={t('auth.signIn.submit')}
+      pendingLabel={t('common.pending')}
       pending={signIn.isPending || signInAnonymous.isPending}
       // Better Auth does not always fill the message in; fall back to our own.
       error={
@@ -126,6 +126,6 @@ export function SignInForm({ onSuccess, redirect }: SignInFormProps) {
           </Field>
         )}
       </form.Field>
-    </AuthCard>
+    </FormCard>
   );
 }
