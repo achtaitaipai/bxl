@@ -1,9 +1,13 @@
 # `@repo/ui`
 
 Shared React components, built on [Ark UI](https://ark-ui.com) primitives and styled with
-[tailwind-variants](https://www.tailwind-variants.org). Icons come from
-[lucide-react](https://lucide.dev) — import the one you need rather than drawing an SVG by
-hand; the package is tree-shaken, so an unused icon costs nothing.
+[tailwind-variants](https://www.tailwind-variants.org).
+
+Icons are drawn here, in `src/components/icons` — square caps where they read as chrome, so
+they sit in the same pixel voice as the drawings they stand beside. The one place
+[lucide-react](https://lucide.dev) is still used is the pixel editor's toolbar, whose
+glyphs quote tools the reader knows from elsewhere. Reach for `icons` first; a rounded
+stock icon next to an 8×8 drawing looks borrowed.
 
 The package ships TypeScript source — there is no build step. Consumers import from
 `@repo/ui` and add the stylesheet once, after Tailwind:
@@ -61,6 +65,18 @@ The component it writes renders a plain HTML element. Swap the tag for
 `ark.<element>` when it needs `asChild` — the way `Button` and `Badge` do — or
 reach for the Ark part the component actually is, as `Field` and `Select` do.
 
+## Adding a scale to `styles.css`
+
+Tailwind 4 declares scales in CSS, so `tailwind-merge` cannot read them — and an
+unknown `text-*` is taken for a _colour_, not a size. A `text-label` in a base
+sitting beside a `text-foreground` in a variant is then read as two colours, and
+the size is silently dropped.
+
+So a new `--text-*`, `--font-*` or `--radius-*` in `styles.css` needs its name
+adding to `twMergeConfig` in `src/lib/tv.ts`, or it will not override — and
+nothing will say so. That file is the only place this has to be done; every
+component reaches the merger through the `tv` and `cn` it exports.
+
 ## Storybook
 
 Components are documented and developed in Storybook, which renders them against the very
@@ -78,9 +94,6 @@ It serves on <http://localhost:6006>. `pnpm build-storybook` writes a static sit
 `packages/ui/storybook-static`.
 
 - Stories live in their component's folder: `src/components/button/button.stories.tsx`.
-- The toolbar theme switch toggles the `.dark` class that `styles.css` keys the `dark:`
-  variant on, so both themes are one click apart. It repaints the story canvas and, on a
-  _Docs_ page, each preview block — the docs sheet around them stays light.
 - Every story is checked by [`@storybook/addon-a11y`](https://storybook.js.org/addons/@storybook/addon-a11y);
   violations show up in the _Accessibility_ panel.
 - `tags: ['autodocs']` on a story's `meta` generates its _Docs_ page from the component's

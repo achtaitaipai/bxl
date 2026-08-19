@@ -304,7 +304,7 @@ hand.
 | `/`                       | `index.tsx`                                 |
 | `/sign-in`                | `sign-in.tsx`                               |
 | `/sign-up`                | `sign-up.tsx`                               |
-| `/conditions`             | `conditions.tsx`                            |
+| `/terms`                  | `terms.tsx`                                 |
 | `/u/$handle`              | `u.$handle.tsx`                             |
 | `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
@@ -317,7 +317,7 @@ signed-out visitor.
 `$slug` is last on purpose, and the only route that has to be read with the
 others in mind: a single dynamic segment at the root matches every one-segment
 URL. TanStack ranks static segments above dynamic ones, so `/sign-in` and
-`/conditions` are still themselves — but everything that used to fall off the
+`/terms` are still themselves — but everything that used to fall off the
 tree now lands here, which is why its loader turns a `NOT_FOUND` from the server
 back into `notFound()`. Adding a one-segment static route needs no ceremony;
 adding a _second_ one-segment dynamic route would be ambiguous.
