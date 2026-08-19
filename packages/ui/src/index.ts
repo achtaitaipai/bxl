@@ -73,6 +73,9 @@ export {
   menuItemVariants,
 } from '#components/menu';
 
+export { MessageScreen } from '#components/message-screen';
+export type { MessageScreenProps } from '#components/message-screen';
+
 export { PixelEditor, pixelEditorVariants } from '#components/pixel-editor';
 export type { PixelEditorProps } from '#components/pixel-editor';
 // The sprite format, for the consumers that only ever *render* one.
