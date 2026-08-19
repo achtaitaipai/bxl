@@ -10,12 +10,13 @@ import {
   MenuRadioItemGroup,
   MenuSeparator,
   MenuTrigger,
+  menuContentVariants,
+  menuItemVariants,
   SentenceTrigger,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
 
-import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '#/features/sprite/menu';
 import { SORT_KEYS } from '#/features/sprite/constants';
 
 type SpriteSortMenuProps = {
@@ -66,7 +67,7 @@ export function SpriteSortMenu({
       <MenuPortal>
         <MenuPositioner>
           <MenuContent
-            className={MENU_CONTENT_CLASS}
+            className={menuContentVariants()}
             aria-label={t('home.sortLabel')}
           >
             <MenuRadioItemGroup
@@ -84,7 +85,7 @@ export function SpriteSortMenu({
                 <MenuRadioItem
                   key={sort}
                   value={sort}
-                  className={MENU_ITEM_CLASS}
+                  className={menuItemVariants()}
                 >
                   <MenuItemText>{t(SORT_KEYS[sort])}</MenuItemText>
                   <MenuItemIndicator className="ml-auto pl-3">
@@ -100,7 +101,7 @@ export function SpriteSortMenu({
             {value === 'random' && (
               <>
                 <MenuSeparator className="my-1 border-t border-border" />
-                <MenuItem value="reshuffle" className={MENU_ITEM_CLASS}>
+                <MenuItem value="reshuffle" className={menuItemVariants()}>
                   {t('home.reshuffle')}
                 </MenuItem>
               </>

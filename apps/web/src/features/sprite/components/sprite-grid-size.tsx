@@ -10,10 +10,11 @@ import {
   MenuRadioItem,
   MenuRadioItemGroup,
   MenuTrigger,
+  menuContentVariants,
+  menuItemVariants,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
-import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '#/features/sprite/menu';
 import {
   SPRITE_TILE_SIZES,
   TILE_SIZE_KEYS,
@@ -75,7 +76,7 @@ export function SpriteGridSize({ value, onChange }: SpriteGridSizeProps) {
       </MenuTrigger>
       <MenuPortal>
         <MenuPositioner>
-          <MenuContent className={MENU_CONTENT_CLASS} aria-label={label}>
+          <MenuContent className={menuContentVariants()} aria-label={label}>
             <MenuRadioItemGroup
               value={value}
               onValueChange={({ value: picked }) => {
@@ -91,7 +92,7 @@ export function SpriteGridSize({ value, onChange }: SpriteGridSizeProps) {
                 <MenuRadioItem
                   key={size}
                   value={size}
-                  className={MENU_ITEM_CLASS}
+                  className={menuItemVariants()}
                 >
                   <GridIcon
                     tracks={ICON_TRACKS[size]}
