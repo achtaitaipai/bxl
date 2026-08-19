@@ -7,6 +7,7 @@ import {
   SentenceDot,
   SentenceText,
   SentenceTrigger,
+  UnderlineTab,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import {
@@ -295,8 +296,7 @@ export function SpriteFeedBar({
  *
  * `aria-pressed` rather than a radio group: the chips are how the one filter is
  * set, and that is the word every other toggle in this app already uses for the
- * idea. The one in force is underlined rather than filled — a row of black
- * lozenges over a wall of drawings is a second palette competing with the first.
+ * idea.
  */
 function CategoryChip({
   current,
@@ -308,17 +308,8 @@ function CategoryChip({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={current}
-      onClick={onSelect}
-      className={`cursor-pointer border-b-2 px-2 py-1 text-label tracking-[0.02em] whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
-        current
-          ? 'border-foreground font-medium text-foreground'
-          : 'border-transparent text-muted-foreground hover:text-foreground'
-      }`}
-    >
+    <UnderlineTab aria-pressed={current} current={current} onClick={onSelect}>
       {children}
-    </button>
+    </UnderlineTab>
   );
 }
