@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { ChevronDownIcon } from '@repo/ui';
 
 /**
  * One clickable word of the feed's line.
@@ -49,17 +50,7 @@ export function SegmentTrigger({
       {label && <span className="sr-only">{`${label} `}</span>}
       <span className="truncate">{children}</span>
       {caret && (
-        <svg
-          aria-hidden
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="square"
-          className="size-3 shrink-0 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-180"
-        >
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground transition-transform [[data-state=open]_&]:rotate-180" />
       )}
     </button>
   );
