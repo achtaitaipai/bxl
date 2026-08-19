@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { DEFAULT_PROFILE_TAB, PROFILE_TABS } from '@repo/contract/profile';
-import { cn } from '@repo/ui';
+import { UnderlineTab } from '@repo/ui';
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
@@ -166,23 +166,20 @@ function TabLink({
 
   return (
     <li>
-      <Route.Link
-        // The default tab is what an address that says nothing means, so it is
-        // written by leaving it out — as the home feed does with its ordering.
-        search={(previous) => ({
-          ...previous,
-          tab: tab === 'sprites' ? undefined : tab,
-        })}
-        aria-current={selected ? 'page' : undefined}
-        className={cn(
-          'block border-b-2 px-3 py-2 font-mono text-label tracking-[0.16em] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          selected
-            ? 'border-foreground text-foreground'
-            : 'border-transparent text-muted-foreground hover:text-foreground',
-        )}
-      >
-        {label}
-      </Route.Link>
+      <UnderlineTab voice="mono" current={selected} asChild>
+        <Route.Link
+          // The default tab is what an address that says nothing means, so it
+          // is written by leaving it out — as the home feed does with its
+          // ordering.
+          search={(previous) => ({
+            ...previous,
+            tab: tab === 'sprites' ? undefined : tab,
+          })}
+          aria-current={selected ? 'page' : undefined}
+        >
+          {label}
+        </Route.Link>
+      </UnderlineTab>
     </li>
   );
 }
