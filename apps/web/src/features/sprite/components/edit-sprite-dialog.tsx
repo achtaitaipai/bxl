@@ -2,15 +2,8 @@ import { useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import {
   Button,
-  Dialog,
-  DialogBackdrop,
-  DialogCloseTrigger,
-  DialogContent,
   DialogDescription,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-  DialogTrigger,
+  DialogShell,
   ErrorText,
   Field,
   Input,
@@ -62,42 +55,28 @@ export function EditSpriteDialog({
   const [open, setOpen] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={(details) => setOpen(details.open)}>
-      <DialogTrigger asChild>
-        {/* Named and sized like the link it replaces, and like the controls it
-            sits between: what changed is where the gesture leads, not what the
-            author is being offered. */}
+    <DialogShell
+      open={open}
+      onOpenChange={(details) => setOpen(details.open)}
+      title={t('editSprite.title')}
+      closeLabel={t('common.close')}
+      trigger={
+        /* Named and sized like the link it replaces, and like the controls it
+           sits between: what changed is where the gesture leads, not what the
+           author is being offered. */
         <Button variant="ghost" size="sm">
           {t('common.edit')}
         </Button>
-      </DialogTrigger>
-      <DialogPortal>
-        <DialogBackdrop className="fixed inset-0 z-50 bg-foreground/50" />
-        <DialogPositioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <DialogContent className="flex max-h-[85dvh] w-full max-w-lg flex-col border border-foreground bg-surface outline-none">
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-foreground px-4 py-3">
-              <DialogTitle className="font-mono text-label tracking-[0.16em] uppercase">
-                {t('editSprite.title')}
-              </DialogTitle>
-              <DialogCloseTrigger
-                aria-label={t('common.close')}
-                className="cursor-pointer px-1 text-lg leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span aria-hidden>×</span>
-              </DialogCloseTrigger>
-            </div>
-
-            {open && (
-              <SpriteDetailsForm
-                spriteId={spriteId}
-                defaultValues={{ title, category }}
-                onDone={() => setOpen(false)}
-              />
-            )}
-          </DialogContent>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+      }
+    >
+      {open && (
+        <SpriteDetailsForm
+          spriteId={spriteId}
+          defaultValues={{ title, category }}
+          onDone={() => setOpen(false)}
+        />
+      )}
+    </DialogShell>
   );
 }
 

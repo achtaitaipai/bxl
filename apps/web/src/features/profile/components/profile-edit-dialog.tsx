@@ -4,14 +4,7 @@ import { useForm } from '@tanstack/react-form';
 import type { ProfileDetail } from '@repo/api';
 import {
   Button,
-  Dialog,
-  DialogBackdrop,
-  DialogCloseTrigger,
-  DialogContent,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-  DialogTrigger,
+  DialogShell,
   ErrorText,
   Field,
   Input,
@@ -51,35 +44,19 @@ export function ProfileEditDialog({ profile }: ProfileEditDialogProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={(details) => setOpen(details.open)}>
-      <DialogTrigger asChild>
+    <DialogShell
+      open={open}
+      onOpenChange={(details) => setOpen(details.open)}
+      title={t('profile.editTitle')}
+      closeLabel={t('common.close')}
+      trigger={
         <Button variant="outline" size="sm">
           {t('profile.edit')}
         </Button>
-      </DialogTrigger>
-      <DialogPortal>
-        <DialogBackdrop className="fixed inset-0 z-50 bg-foreground/50" />
-        <DialogPositioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <DialogContent className="flex max-h-[85dvh] w-full max-w-lg flex-col border border-foreground bg-surface outline-none">
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-foreground px-4 py-3">
-              <DialogTitle className="font-mono text-label tracking-[0.16em] uppercase">
-                {t('profile.editTitle')}
-              </DialogTitle>
-              <DialogCloseTrigger
-                aria-label={t('common.close')}
-                className="cursor-pointer px-1 text-lg leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span aria-hidden>×</span>
-              </DialogCloseTrigger>
-            </div>
-
-            {open && (
-              <ProfileForm profile={profile} onDone={() => setOpen(false)} />
-            )}
-          </DialogContent>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+      }
+    >
+      {open && <ProfileForm profile={profile} onDone={() => setOpen(false)} />}
+    </DialogShell>
   );
 }
 
