@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ErrorText, Tooltip } from '@repo/ui';
+import { Link } from '@tanstack/react-router';
+import { AvatarView, ErrorText, Tooltip } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useSpriteLikersQuery } from '#/features/sprite/api/get-sprite-likers';
@@ -9,6 +10,9 @@ import {
   SpriteDialogMore,
 } from '#/features/sprite/components/sprite-dialog';
 import { apiErrorMessage } from '#/utils/api-error';
+
+/** The avatar and the name, laid out the same whether or not they are a link. */
+const FACE_CLASS = 'flex min-w-0 flex-1 items-center gap-3';
 
 type LikersDialogProps = {
   spriteId: string;
@@ -76,25 +80,57 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
         )
       ) : (
         <ul className="flex flex-col">
-          {items.map((liker) => (
-            <li key={liker.id} className="flex items-center gap-3 py-2">
-              {/* A square of the reader's initial rather than a portrait: the
-                  app holds no picture of anyone, and an empty circle would be a
-                  promise of one. Square like everything else here. */}
-              <span
-                aria-hidden
-                className="grid size-8 shrink-0 place-items-center bg-muted font-mono text-label uppercase"
-              >
-                {liker.name.slice(0, 1)}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm">
-                {liker.name}
-              </span>
-              <span className="shrink-0 font-mono text-label tracking-[0.12em] text-muted-foreground uppercase">
-                {formatSpriteDate(liker.likedAt)}
-              </span>
-            </li>
-          ))}
+          {items.map((liker) => {
+            // The drawing they wear and their name, built once and then either
+            // wrapped in a link or not: they are one fact, and a link around
+            // only one of the two leaves the other looking inert.
+            const face = (
+              <>
+                <AvatarView
+                  pixels={liker.avatar.pixels}
+                  seed={liker.avatar.seed}
+                  // Decoration: the name beside it is the row's own label, and
+                  // a screen reader naming the avatar as well reads every line
+                  // twice.
+                  label=""
+                  className="size-8 shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {liker.name}
+                </span>
+              </>
+            );
+
+            return (
+              <li key={liker.id} className="flex items-center gap-3 py-2">
+                {/* The date stays outside the link, the way a fiche's byline
+                    keeps its own: what the link leads to is the reader, and a
+                    date under the underline reads as though the profile were
+                    dated too.
+
+                    An account with no profile row has no address to point at,
+                    so it renders as the same row without the link — the server
+                    answers `handle: null` for it, and still answers an avatar,
+                    drawn from the seed everyone who has picked no sprite
+                    wears. */}
+                {liker.handle ? (
+                  <Link
+                    to="/u/$handle"
+                    params={{ handle: liker.handle }}
+                    search={{}}
+                    className={`${FACE_CLASS} hover:underline`}
+                  >
+                    {face}
+                  </Link>
+                ) : (
+                  <span className={FACE_CLASS}>{face}</span>
+                )}
+                <span className="shrink-0 font-mono text-label tracking-[0.12em] text-muted-foreground uppercase">
+                  {formatSpriteDate(liker.likedAt)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
 

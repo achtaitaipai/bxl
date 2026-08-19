@@ -790,8 +790,10 @@ type LikerRow = { id: string; name: string; likedAt: Date };
  * Who liked one sprite, most recent first.
  *
  * Public, like the address it opens from: the gallery is readable signed out and
- * so is what it has been given. The name and nothing else — an email is not the
- * sort of thing a count should let anyone enumerate.
+ * so is what it has been given. What travels is what a byline already shows
+ * anywhere else — the display name, the handle its page lives at, and the
+ * drawing they wear. Never the email: a count is not a way to enumerate
+ * addresses.
  */
 export async function listSpriteLikers({
   id,
@@ -811,10 +813,20 @@ export async function listSpriteLikers({
     .select({
       id: user.id,
       name: user.name,
+      // The same three columns every byline in this file reads, joined the same
+      // way: `userProfile` for the address, `avatarSprite` for the drawing they
+      // picked. Both left, because an account may have no profile row — the
+      // list then renders a name that is not a link, exactly as `toSpriteItem`
+      // says a byline does.
+      handle: userProfile.handle,
+      avatarSeed: userProfile.avatarSeed,
+      avatarPixels: avatarSprite.pixels,
       likedAt: spriteLike.createdAt,
     })
     .from(spriteLike)
     .innerJoin(user, eq(spriteLike.userId, user.id))
+    .leftJoin(userProfile, eq(spriteLike.userId, userProfile.userId))
+    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
     .where(and(eq(spriteLike.spriteId, id), after))
     .orderBy(desc(spriteLike.createdAt), desc(spriteLike.userId))
     // One row past the page, as everywhere here: its presence is the answer to
@@ -829,6 +841,11 @@ export async function listSpriteLikers({
     items: page.map((row) => ({
       id: row.id,
       name: row.name,
+      handle: row.handle,
+      avatar: toProfileAvatar({
+        avatarPixels: row.avatarPixels,
+        avatarSeed: row.avatarSeed,
+      }),
       // Serialised here for the reason `toSpriteItem` gives: without a
       // transformer the client receives a string either way.
       likedAt: row.likedAt.toISOString(),

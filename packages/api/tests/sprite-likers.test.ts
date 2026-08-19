@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { spriteLike } from '@repo/db/schema';
+import { spriteLike, userProfile } from '@repo/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
@@ -56,6 +56,57 @@ describe('sprite.likers', () => {
 
     expect(items[0]).toMatchObject({ id: reader.id, name: 'Marie' });
     expect(items[0]).not.toHaveProperty('email');
+  });
+
+  /*
+   * The same three columns a byline carries anywhere else, so the list can be a
+   * way to the people in it rather than a wall of names.
+   */
+  it('carries the address and the face the reader wears', async () => {
+    const author = await createUser();
+    const reader = await createUser();
+    const worn = await createSpriteRow({ authorId: reader.id });
+    await db
+      .update(userProfile)
+      .set({ avatarSpriteId: worn.id })
+      .where(eq(userProfile.userId, reader.id));
+
+    const target = await createSpriteRow({ authorId: author.id });
+    await caller(sessionFor(reader)).sprite.like({ id: target.id });
+
+    const { items } = await caller().sprite.likers({
+      id: target.id,
+      limit: 10,
+    });
+
+    expect(items[0]).toMatchObject({
+      handle: reader.handle,
+      avatar: { pixels: worn.pixels, seed: reader.avatarSeed },
+    });
+  });
+
+  /*
+   * The left joins leave one hole: an account whose profile row was never
+   * written. It has no page to point at, and the browser reads that as « not a
+   * link » rather than as an error — so the avatar still has to be answerable.
+   */
+  it('answers a face but no address for an account with no profile', async () => {
+    const author = await createUser();
+    const reader = await createUser();
+    const target = await createSpriteRow({ authorId: author.id });
+    await caller(sessionFor(reader)).sprite.like({ id: target.id });
+    await db.delete(userProfile).where(eq(userProfile.userId, reader.id));
+
+    const { items } = await caller().sprite.likers({
+      id: target.id,
+      limit: 10,
+    });
+
+    expect(items[0]).toMatchObject({
+      handle: null,
+      avatar: { pixels: null },
+    });
+    expect(items[0]?.avatar.seed).toEqual(expect.any(Number));
   });
 
   it('answers an empty list rather than nothing when nobody has', async () => {
