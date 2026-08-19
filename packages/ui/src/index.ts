@@ -85,6 +85,16 @@ export { spriteFromSeed } from '#components/pixel-editor/random-sprite';
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';
 
+export {
+  SentenceDot,
+  SentenceText,
+  SentenceTrigger,
+} from '#components/sentence';
+export type {
+  SentenceTextProps,
+  SentenceTriggerProps,
+} from '#components/sentence';
+
 export { SpriteView } from '#components/sprite-view';
 export type { SpriteViewProps } from '#components/sprite-view';
 // The same drawing as a file, for the one screen that offers it.
