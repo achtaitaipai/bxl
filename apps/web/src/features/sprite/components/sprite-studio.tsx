@@ -9,6 +9,7 @@ import { PublishConfirmDialog } from '#/features/sprite/components/publish-confi
 import {
   EMPTY_SPRITE,
   spriteFormInput,
+  type SpriteFormState,
   type SpriteFormValues,
 } from '#/features/sprite/form';
 import { zodValidator } from '#/utils/form-validation';
@@ -30,7 +31,7 @@ type SpriteStudioSubmit = {
 
 type SpriteStudioProps = {
   /** Absent when starting from nothing; a drawing to carry on from otherwise. */
-  defaultValues?: SpriteFormValues;
+  defaultValues?: SpriteFormState;
   /** Names the screen for whoever hears it — see the heading below. */
   heading: string;
   /**
@@ -155,8 +156,9 @@ export function SpriteStudio({
 
           // A refused title puts the caret back in it, which is the whole answer
           // to « what now » — and the one thing a message cannot do. Only for the
-          // title: the drawing is refused on itself, in red around the artboard,
-          // and there is no caret to put anywhere in a grid.
+          // title: the other two controls are refused on themselves, the category
+          // in red where it stands and the drawing in red around the artboard,
+          // and neither has a caret to put anywhere.
           void form.handleSubmit().then(() => {
             if (form.getFieldMeta('title')?.errors[0])
               titleRef.current?.focus();
@@ -223,28 +225,68 @@ export function SpriteStudio({
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <form.Field name="category">
                 {(field) => (
-                  <Select
-                    name={field.name}
-                    aria-label={t('sprite.form.category')}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    // The options come from `SPRITE_CATEGORIES`, so the value is one.
-                    onChange={(event) =>
-                      field.handleChange(
-                        event.target.value as SpriteFormValues['category'],
-                      )
-                    }
-                    // The cartel's own line, in the small capitals the fiche
-                    // sets a category in — a select that reads as a caption
-                    // until it is clicked.
-                    className="h-6 w-auto border-transparent bg-transparent pl-0 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase hover:text-foreground"
-                  >
-                    {SPRITE_CATEGORIES.map((value) => (
-                      <option key={value} value={value}>
-                        {t(CATEGORY_KEYS[value])}
+                  /*
+                   * The select laid over a copy of the word it shows, and given
+                   * that copy's width.
+                   *
+                   * A native select sizes itself to its widest option, and WebKit
+                   * measures that option without the letter-spacing and the
+                   * capitals this one is set in — so the box comes out narrower
+                   * than the line it paints, and the chevron lands on the last
+                   * letter of « Travel & places ». The span beneath is ordinary
+                   * text, which every engine measures the way it draws it; its
+                   * right padding is the room the chevron needs.
+                   *
+                   * Out of flow, so the select's own idea of its width is not in
+                   * the running at all — and the box is the word it is showing
+                   * rather than the longest word in the list, in every browser
+                   * alike.
+                   */
+                  <span className="relative flex h-6 items-center">
+                    <span
+                      aria-hidden
+                      className="invisible pr-8 font-mono text-label tracking-[0.16em] whitespace-nowrap uppercase"
+                    >
+                      {field.state.value
+                        ? t(CATEGORY_KEYS[field.state.value])
+                        : t('sprite.form.category')}
+                    </span>
+                    <Select
+                      name={field.name}
+                      aria-label={t('sprite.form.category')}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      // The options come from `SPRITE_CATEGORIES`, so the value is one.
+                      onChange={(event) =>
+                        field.handleChange(
+                          event.target.value as SpriteFormState['category'],
+                        )
+                      }
+                      invalid={field.state.meta.errors[0] ? true : undefined}
+                      aria-errormessage={
+                        field.state.meta.errors[0] ? messagesId : undefined
+                      }
+                      // The cartel's own line, in the small capitals the fiche
+                      // sets a category in — a select that reads as a caption
+                      // until it is clicked. Refused, it says so in its own
+                      // colour: the border it would normally redden is not
+                      // drawn here.
+                      className="absolute inset-0 h-6 w-full border-transparent bg-transparent pl-0 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase hover:text-foreground data-invalid:border-transparent data-invalid:text-destructive"
+                    >
+                      {/* Nothing chosen, which is where the form opens and what
+                        the schema refuses — see `SpriteFormState`. Disabled
+                        rather than hidden: the list may not offer a way back to
+                        an answer that is not one. */}
+                      <option value="" disabled>
+                        {t('sprite.form.category')}
                       </option>
-                    ))}
-                  </Select>
+                      {SPRITE_CATEGORIES.map((value) => (
+                        <option key={value} value={value}>
+                          {t(CATEGORY_KEYS[value])}
+                        </option>
+                      ))}
+                    </Select>
+                  </span>
                 )}
               </form.Field>
 
@@ -264,22 +306,23 @@ export function SpriteStudio({
              *
              * Always, and one: the artboard is measured against the height this
              * cartel leaves it, so a message appearing under the title would
-             * resize the drawing under it — and two messages appearing at once,
-             * which is exactly what an empty screen submits, would resize it
-             * twice. The line is reserved instead, and the messages share it.
+             * resize the drawing under it — and the two an empty screen
+             * submits at once would resize it twice. The line is reserved
+             * instead, and the messages share it.
              *
              * Under the artboard is not an option either: a line of red across
              * the stage would be over the very thing it is asking for.
              *
              * `role="alert"` on a node that is already in the document, so its
-             * content is announced when it changes. Both controls point at it
-             * through `aria-errormessage` — one line, so whichever is asked
-             * reads the whole of it.
+             * content is announced when it changes. Every control that can be
+             * refused points at it through `aria-errormessage` — one line, so
+             * whichever is asked reads the whole of it.
              */}
             <form.Subscribe
               selector={(state) =>
                 [
                   state.fieldMeta.title?.errors[0],
+                  state.fieldMeta.category?.errors[0],
                   state.fieldMeta.pixels?.errors[0],
                 ]
                   .filter(Boolean)

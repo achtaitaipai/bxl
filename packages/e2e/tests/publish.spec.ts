@@ -64,17 +64,19 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   await expect(titleField).toHaveValue(/^[a-z]+-[a-z]+$/);
 
   await titleField.fill(title);
-  // Off the default, so everything downstream that reads this back — the
+  // The studio opens on an empty select, so this is the answer the whole run
+  // hangs on: everything downstream that reads the category back — the
   // confirmation before publishing, and the artboard a fork of this drawing
-  // opens on — is asserting a value somebody chose rather than the one every
-  // empty form starts on.
+  // opens on — is asserting the value chosen here.
   const category = t('sprite.category.objects');
   await page
     .getByLabel(t('sprite.form.category'))
     .selectOption({ label: category });
 
-  // The drawing. `spritePixels` refuses an untouched canvas, so these two
-  // clicks are load-bearing: remove them and the submit below fails validation.
+  // The drawing. Nothing refuses an untouched canvas any more, but publishing
+  // one claims it: `sprite_pixels_unique` would let the first run of this spec
+  // through and refuse every run after it, so these two clicks are what keep the
+  // suite repeatable.
   //
   // Addressed by coordinates rather than by name — a cell's accessible name
   // carries the colour it currently holds, so it changes under the click. And

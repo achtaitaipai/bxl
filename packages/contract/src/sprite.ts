@@ -47,25 +47,21 @@ export const SPRITE_PAGE_SIZE = 20;
 
 export const spriteCategoryInput = z.enum(SPRITE_CATEGORIES);
 
+/**
+ * The drawing, and the whole of what is asked of one.
+ *
+ * An untouched canvas is not refused: it is a drawing like any other, and
+ * `sprite_pixels_unique` already settles how many of them the site can hold —
+ * one, to whoever publishes it first. So the editor is not a required field,
+ * and no form has to tell an author that an empty square is worth nothing.
+ */
 export const spritePixels = z
   // Length first, so a truncated drawing reads as the length problem it is
   // rather than as a stray character.
   .string()
   .length(PIXEL_LENGTH)
   // The transparent character, plus one digit per palette colour.
-  .regex(/^[-0-9]+$/)
-  // An untouched canvas is syntactically fine and worth nothing. Refusing it
-  // here is what makes the editor a required field, since a drawing has no
-  // "empty" the way a text input does.
-  //
-  // Named through `params` rather than given a message: a schema here carries
-  // constraints only, and zod has no issue code of its own for this one — so
-  // without a marker it arrives as a bare `custom` and the form has nothing to
-  // say but « invalid value ». `zodErrorMap` in apps/web maps the name to the
-  // wording, which is where every other message it shows comes from too.
-  .refine((pixels) => pixels !== TRANSPARENT_PIXEL.repeat(PIXEL_LENGTH), {
-    params: { rule: 'spriteDrawn' },
-  });
+  .regex(/^[-0-9]+$/);
 
 /**
  * The palette, in the order « by colour » walks it — the third restatement of

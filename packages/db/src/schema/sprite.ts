@@ -82,9 +82,9 @@ const COLOR_RANK_RADIX = 16;
  * A drawing with no painted pixel at all ranks as the *first* colour of the
  * spectrum: every count being zero, the largest packed value is the largest
  * weight alone, and it lands among the reds at the head of the feed rather than
- * at its tail. `spritePixels` in `@repo/contract` refuses such a drawing, so
- * that is a fixture written straight through drizzle, never a row an author
- * made — which is why the tie is left where the arithmetic puts it.
+ * at its tail. Nothing refuses such a drawing — `sprite_pixels_unique` allows
+ * exactly one of it published — so the head of « by colour » can hold a single
+ * blank square, which is a small enough price for an arithmetic this short.
  */
 const colorKeyExpression = sql.raw(
   `((max(${SPRITE_COLOR_SPECTRUM.map(

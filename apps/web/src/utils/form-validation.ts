@@ -10,7 +10,6 @@ import type { z } from 'zod';
  * to the generic sentence rather than showing a key.
  */
 const RULE_KEYS = {
-  spriteDrawn: 'sprite.form.pixelsRequired',
   nameAddressable: 'common.nameAddressable',
 } as const satisfies Record<string, TranslationKey>;
 
@@ -49,6 +48,11 @@ export function zodErrorMap(t: TranslateFn): z.core.$ZodErrorMap {
       }
       case 'too_big':
         return t('common.maxLength', { count: Number(issue.maximum) });
+      case 'invalid_value':
+        // A select sitting on its empty placeholder, which is how a form spells
+        // "not answered yet" for a field whose values are a closed list. Any
+        // other value fails this way too, but only a tampered form can send one.
+        return issue.input === '' ? t('common.required') : t('common.invalid');
       case 'invalid_format':
         return issue.format === 'email'
           ? t('common.invalidEmail')

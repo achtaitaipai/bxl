@@ -108,10 +108,6 @@ export const en = {
   // Sprite form
   'sprite.form.title': 'Title',
   'sprite.form.titlePlaceholder': 'Castle',
-  // An untouched artboard, which the schema refuses. Zod has no vocabulary for
-  // that rule, so the wording is reached through the `rule` marker on it — see
-  // `zodErrorMap` in apps/web.
-  'sprite.form.pixelsRequired': 'Draw at least one pixel.',
   'sprite.form.canvas': 'Drawing grid',
   'sprite.form.palette': 'Colour',
   'sprite.form.clear': 'Clear the drawing',

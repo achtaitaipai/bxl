@@ -27,10 +27,14 @@ test('a guest keeps their sprites when they open an account', async ({
     .getByRole('link', { name: t('header.newSprite') })
     .click();
   await page.getByLabel(t('sprite.form.title')).fill(title);
+  // The category is asked rather than defaulted — the studio opens on an empty
+  // select — so it is answered here or nothing publishes.
+  await page
+    .getByLabel(t('sprite.form.category'))
+    .selectOption({ label: t('sprite.category.people') });
 
-  // The same two clicks publish.spec.ts explains: `spritePixels` refuses an
-  // untouched canvas, and a cell's accessible name changes under the click, so
-  // the cells are addressed by coordinates.
+  // The same two clicks publish.spec.ts explains, addressed by coordinates for
+  // the same reason: a cell's accessible name changes under the click.
   //
   // A row below the one that spec paints, because `sprite_pixels_unique` makes
   // a drawing a claim: the sprite published here outlives the test, and an

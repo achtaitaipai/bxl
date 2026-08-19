@@ -1,9 +1,9 @@
 import { createEmptySprite } from '@repo/ui';
 import {
-  SPRITE_CATEGORIES,
   createSpriteInput,
   updateSpriteInput,
   type CreateSpriteInput,
+  type SpriteCategory,
 } from '@repo/contract/sprite';
 import type { z } from 'zod';
 
@@ -25,16 +25,29 @@ export const spriteFormInput = createSpriteInput.omit({ status: true });
 export type SpriteFormValues = Omit<CreateSpriteInput, 'status'>;
 
 /**
+ * The same three values while they are still being filled in.
+ *
+ * One field differs from the values above, and only until it is answered: a
+ * category is chosen, never defaulted — a form that opens on the first shelf of
+ * the list publishes half the site under it — so the select starts on nothing,
+ * which the schema refuses and no submitted sprite can carry.
+ */
+export type SpriteFormState = Omit<SpriteFormValues, 'category'> & {
+  category: SpriteCategory | '';
+};
+
+/**
  * What a form starts on when nothing is handed to it. Exported because the
  * new-sprite route builds on it: a drawing copied from another sprite is this,
  * with its `pixels` replaced.
  */
-export const EMPTY_SPRITE: SpriteFormValues = {
+export const EMPTY_SPRITE: SpriteFormState = {
   title: '',
-  // An untouched canvas, which `spritePixels` refuses — so the drawing is a
-  // required field without the form having to say so twice.
+  // An untouched canvas, which is a publishable drawing like any other — see
+  // `spritePixels` in `@repo/contract`.
   pixels: createEmptySprite(),
-  category: SPRITE_CATEGORIES[0],
+  // Nothing chosen, for the reason `SpriteFormState` gives.
+  category: '',
 };
 
 /**
