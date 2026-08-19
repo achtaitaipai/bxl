@@ -25,6 +25,9 @@ export {
   DialogTrigger,
 } from '#components/dialog';
 
+export { DialogShell, dialogShellVariants } from '#components/dialog-shell';
+export type { DialogShellProps } from '#components/dialog-shell';
+
 export { ErrorText, errorTextVariants } from '#components/error-text';
 export type { ErrorTextProps } from '#components/error-text';
 
