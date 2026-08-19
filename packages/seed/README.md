@@ -22,6 +22,19 @@ It refuses to run when `NODE_ENV` is `production`, before it touches the
 database. `DEMO_PASSWORD` is written down here, so seeding a production database
 would not add fixtures — it would publish logins to it.
 
+## The notifications it writes
+
+The likes and the lineage go in through drizzle rather than through the services
+that normally record them, so nothing here has passed the code that would have
+announced any of it. `notify()` in `src/index.ts` reproduces that code's rules —
+nobody is told about their own drawing, a fork announces the drawing it became —
+and only those.
+
+All three states are represented on purpose: the oldest third is read, the next
+third opened but not read, and the newest is neither. So a demo account signs in
+to a bell that already carries a number, and the panel behind it shows what each
+state looks like rather than one uniform wall.
+
 ## Adding seed data
 
 The data lives under `src/data/`, one file per table, and `src/index.ts` holds

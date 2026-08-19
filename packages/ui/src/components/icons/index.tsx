@@ -87,6 +87,33 @@ export function ShareIcon(props: IconProps) {
 }
 
 /**
+ * The bell of the notification panel.
+ *
+ * Rounded, with the heart and the fork rather than with the chrome: it stands
+ * for a thing readers know from every other site they use, and a squared bell
+ * would read as a different word. `filled` is what it wears while something is
+ * waiting, so the badge beside it is a count and not the news itself.
+ */
+export function BellIcon({
+  filled,
+  ...props
+}: IconProps & { filled?: boolean }) {
+  return (
+    <Icon
+      fill={filled ? 'currentColor' : 'none'}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      {/* The hood, sitting on its rim. */}
+      <path d="M18 8.5a6 6 0 1 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5Z" />
+      {/* And the clapper, drawn open so it reads at 16px. */}
+      <path d="M13.7 19a2 2 0 0 1-3.4 0" />
+    </Icon>
+  );
+}
+
+/**
  * Two branches leaving a commit — the glyph everyone has already learnt on
  * GitHub, which is what makes it readable without a word beside it.
  */

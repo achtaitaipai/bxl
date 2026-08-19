@@ -17,6 +17,12 @@ import {
 } from '@repo/contract/sprite';
 import { fold } from '@repo/contract/slug';
 import { toProfileAvatar } from '#features/profile/avatar';
+// A like and a fork are things done to somebody's sprite, and this is where
+// the app learns of them — so this is where the person they were done to is
+// told. The direction is the data's own; `packages/api` has no rule against a
+// feature reaching for another, unlike `apps/web`.
+import { notificationBus } from '#features/notification/events';
+import { notifyFork, notifyLike } from '#features/notification/service';
 import {
   COLOR_CURSOR_PREFIX,
   SHUFFLE_MODULUS,
@@ -1074,13 +1080,16 @@ async function assertPixelsFree(
  * statement the author has no way to understand.
  */
 async function resolveForkParent(tx: Transaction, id: string) {
+  // The author comes back with the id because the fork notification is addressed
+  // to them, and this read already holds the row it would otherwise be looked up
+  // from a second time.
   const [parent] = await tx
-    .select({ id: sprite.id })
+    .select({ id: sprite.id, authorId: sprite.authorId })
     .from(sprite)
     .where(and(eq(sprite.id, id), eq(sprite.status, SPRITE_PUBLISHED)))
     .limit(1);
 
-  return parent?.id ?? null;
+  return parent ?? null;
 }
 
 export async function createSprite({
@@ -1096,7 +1105,7 @@ export async function createSprite({
   // has checked, and the rest of `input` is columns of this table.
   const { forkedFrom, ...values } = input;
 
-  return db.transaction(async (tx) => {
+  const { row, pending } = await db.transaction(async (tx) => {
     // A draft claims no drawing, so it is not held to one being free — the
     // check comes back when the sprite is published, in `publishSprite`, the
     // one other place that runs this scan.
@@ -1117,6 +1126,8 @@ export async function createSprite({
     // driver owns the statement.
     const slug = await claimSlug(tx, input.title);
 
+    const parent = forkedFrom ? await resolveForkParent(tx, forkedFrom) : null;
+
     const [row] = await tx
       .insert(sprite)
       .values({
@@ -1131,9 +1142,7 @@ export async function createSprite({
         // line under someone else's fiche, losing the drawing would cost them
         // their work. Which is also what `on delete set null` does to a fork
         // whose original goes away later.
-        forkedFromId: forkedFrom
-          ? await resolveForkParent(tx, forkedFrom)
-          : null,
+        forkedFromId: parent?.id ?? null,
         // The licence is stamped by whichever write puts the sprite in the
         // world — this one when the author publishes outright, `publishSprite`
         // when they saved a draft first. Never taken from `input`: what a
@@ -1151,8 +1160,27 @@ export async function createSprite({
       });
     }
 
-    return row;
+    // A draft fork tells nobody. `forkCount()` counts published forks alone, so
+    // the line it would put under the parent's fiche leads to a page only its
+    // own author can open — and the moment it stops being a draft is
+    // `publishSprite`, which raises this same notification then.
+    const pending =
+      parent && input.status === SPRITE_PUBLISHED
+        ? await notifyFork(tx, {
+            recipientId: parent.authorId,
+            actorId: authorId,
+            spriteId: parent.id,
+            forkId: row.id,
+          })
+        : null;
+
+    return { row, pending };
   });
+
+  // After the commit, never inside it — see `setSpriteLike`.
+  if (pending) notificationBus.emit(pending.recipientId, pending.event);
+
+  return row;
 }
 
 export async function updateSprite({
@@ -1253,12 +1281,19 @@ export async function publishSprite({
 }) {
   // A transaction for the reason `updateSprite` is one: publishing looks the
   // drawing up and then takes it, and no second writer may slip between.
-  return db.transaction(async (tx) => {
+  const { row, pending } = await db.transaction(async (tx) => {
     // Ownership first, as everywhere: an id that is not the caller's is a 404
     // whatever they meant to do with it. It brings the drawing back, which is
     // what the check below needs and what the input does not carry.
     const [owned] = await tx
-      .select({ pixels: sprite.pixels, status: sprite.status })
+      .select({
+        pixels: sprite.pixels,
+        status: sprite.status,
+        // What this sprite was drawn out of, if anything. A fork saved as a
+        // draft told nobody at the time; this write is the moment it becomes a
+        // drawing its parent's author can actually open.
+        forkedFromId: sprite.forkedFromId,
+      })
       .from(sprite)
       .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
       .limit(1);
@@ -1275,7 +1310,7 @@ export async function publishSprite({
     // and — since that UPDATE moves a date — from carrying a sprite back to the
     // top of the feed every time a client sends the mutation again.
     if (owned.status === SPRITE_PUBLISHED) {
-      return { id, status: SPRITE_PUBLISHED };
+      return { row: { id, status: SPRITE_PUBLISHED }, pending: null };
     }
 
     // The moment the drawing stops being the author's own business. No
@@ -1318,10 +1353,35 @@ export async function publishSprite({
       });
     }
 
+    // The other half of the rule `createSprite` states: a fork announces itself
+    // when it enters the world, which is here for one that was set aside first.
+    // The early return above is the guard against a retried publish, and the
+    // unique index on `fork_id` is its backstop.
+    //
+    // Re-resolved rather than trusted: the parent may have been deleted or
+    // pulled back while the draft sat, in which case there is nobody to tell.
+    const parent = owned.forkedFromId
+      ? await resolveForkParent(tx, owned.forkedFromId)
+      : null;
+
+    const pending = parent
+      ? await notifyFork(tx, {
+          recipientId: parent.authorId,
+          actorId: userId,
+          spriteId: parent.id,
+          forkId: id,
+        })
+      : null;
+
     // `updatedAt` is left to its `$onUpdate`, unlike in `setSpriteLike`: this is
     // the author acting on their own sprite, which is what that column records.
-    return row;
+    return { row, pending };
   });
+
+  // After the commit, never inside it — see `setSpriteLike`.
+  if (pending) notificationBus.emit(pending.recipientId, pending.event);
+
+  return row;
 }
 
 /**
@@ -1342,10 +1402,16 @@ async function setSpriteLike({
   liked: boolean;
   t: TranslateFn;
 }) {
-  return db.transaction(async (tx) => {
+  const { result, pending } = await db.transaction(async (tx) => {
     // Also what turns a stale id into a 404 rather than a foreign-key error.
+    // The author comes back with it because the notification below is addressed
+    // to them, and this is the read that already has the row.
     const [target] = await tx
-      .select({ likeCount: sprite.likeCount, status: sprite.status })
+      .select({
+        likeCount: sprite.likeCount,
+        status: sprite.status,
+        authorId: sprite.authorId,
+      })
       .from(sprite)
       .where(eq(sprite.id, spriteId))
       .limit(1);
@@ -1381,7 +1447,10 @@ async function setSpriteLike({
     // A double click, or a request the client retried, changes nothing here —
     // and must not drift the counter away from the rows it counts.
     if (touched.length === 0) {
-      return { id: spriteId, likeCount: target.likeCount, likedByMe: liked };
+      return {
+        result: { id: spriteId, likeCount: target.likeCount, likedByMe: liked },
+        pending: null,
+      };
     }
 
     const [counted] = await tx
@@ -1406,8 +1475,30 @@ async function setSpriteLike({
       });
     }
 
-    return { id: spriteId, likeCount: counted.likeCount, likedByMe: liked };
+    // Only on the way up, and only ever once per reader and sprite — the partial
+    // unique index in `@repo/db` is what says so, which is also why unliking
+    // erases nothing and re-liking is silent. Written here rather than emitted:
+    // a rollback further up would otherwise have announced a row that does not
+    // exist, and an SSE frame cannot be taken back.
+    const pending = liked
+      ? await notifyLike(tx, {
+          recipientId: target.authorId,
+          actorId: userId,
+          spriteId,
+        })
+      : null;
+
+    return {
+      result: { id: spriteId, likeCount: counted.likeCount, likedByMe: liked },
+      pending,
+    };
   });
+
+  // Outside the transaction, and only once it has resolved — which, given the
+  // queue `@repo/db` puts around `transaction`, is also once it has committed.
+  if (pending) notificationBus.emit(pending.recipientId, pending.event);
+
+  return result;
 }
 
 export function likeSprite({

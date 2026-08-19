@@ -68,11 +68,11 @@ unreachable for good.
 When that guest signs up or signs in for real, the plugin retires the anonymous
 user: the request still carries its cookie, so Better Auth pairs the old session
 with the new one, calls `onLinkAccount`, and then deletes the row. Everything
-still pointing at it goes with it — `sprite.author_id` and `sprite_like.user_id`
-both cascade.
+still pointing at it goes with it — `sprite.author_id`, `sprite_like.user_id`
+and both of `notification`'s two user columns all cascade.
 
 `src/link-account.ts` is what runs in that window. It re-points the guest's
-sprites and likes at the new account, inside one transaction, and it is the one
+sprites, likes and notifications at the new account, inside one transaction, and it is the one
 piece of business logic that cannot live in `@repo/api`: that package sits above
 this one in the dependency graph, so it talks to `@repo/db` directly.
 
@@ -85,6 +85,19 @@ owns those tables:
   moving at all, which is the drift this closes.
 - **Neither the slug nor `updated_at` moves.** A slug is an address already
   shared, and changing hands is not an edit.
+
+The notifications move for the same reason the likes do, and in both directions:
+what was announced _about_ the guest's sprites belongs to whoever owns those
+sprites now, and what the guest _did_ to somebody else's is still a thing that
+happened — the like itself has just been re-pointed, so letting the cascade take
+the line that announced it would leave an author a vote they were never told
+about. Two passes run before the move, each removing a row the move could not
+produce: one that would end up addressed to its own actor (the guest liked a
+sprite belonging to the very account they are becoming), and one that would
+collide with `notification_like_unique` (both sides had liked the same sprite).
+The second is read off the notification table rather than reused from the
+duplicate-like pass above it, because a notification outlives the like it
+announced.
 
 It throws rather than swallows. A sign-up that fails loudly leaves the anonymous
 user alive and its content reachable; one that half-transferred would not.

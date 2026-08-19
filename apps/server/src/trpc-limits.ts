@@ -10,6 +10,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { subscriptionPaths } from '@repo/api';
 import { getClientBucket } from '#/client-ip';
 
 /**
@@ -24,6 +25,25 @@ const MAX_BODY_BYTES = 1024 * 1024;
 
 /** Requests per window, per caller. */
 const MAX_REQUESTS = 300;
+
+/**
+ * Subscription *opens* per window, per caller. A stable stream costs one for its
+ * whole life, so this is a ceiling on reconnecting rather than on streaming.
+ *
+ * Counted apart from `MAX_REQUESTS` rather than exempted from it, because
+ * neither of the simpler answers is right. Exempting leaves a reconnect storm
+ * free — an EventSource retries every few seconds on its own, so a server
+ * restart or a laptop waking up gives twenty opens a minute per tab. Sharing the
+ * budget lets that storm spend the allowance the reader's *queries* need, and
+ * the page then fails at everything at once.
+ *
+ * The refusal is also harsher here than elsewhere, which is why the number is
+ * generous: a response that is not a 200 `text/event-stream` fails an
+ * EventSource for good — the browser reconnects from a dropped socket, never
+ * from an answer. A 429 on this path costs the reader their live updates until
+ * something asks again.
+ */
+const MAX_STREAM_OPENS = 60;
 
 /**
  * How long a window lasts. Also the worst-case burst: a caller who spends its
@@ -48,6 +68,30 @@ const WINDOW_MS = 60_000;
  */
 let windowEndsAt = 0;
 const hits = new Map<string, number>();
+const streamOpens = new Map<string, number>();
+
+/** Where the tRPC adapter is mounted, and what a procedure path is measured from. */
+const TRPC_PREFIX = '/trpc/';
+
+/**
+ * Whether this request is asking to open a live stream.
+ *
+ * Keyed on the procedure, read from `subscriptionPaths` — which `@repo/api`
+ * derives from the router itself, so a second subscription is covered without
+ * anyone remembering this file. Deliberately *not* keyed on
+ * `Accept: text/event-stream`: an EventSource sends it, but so may anyone with a
+ * `fetch`, and a caller could then pick which allowance to be counted against.
+ *
+ * A batched GET is a query batch — tRPC refuses to batch subscriptions — and
+ * excluding it here is what stops `?batch=1` being that same way around.
+ */
+function isSubscriptionRequest(c: Context): boolean {
+  if (c.req.method !== 'GET') return false;
+  if (c.req.query('batch') !== undefined) return false;
+  if (!c.req.path.startsWith(TRPC_PREFIX)) return false;
+
+  return subscriptionPaths.has(c.req.path.slice(TRPC_PREFIX.length));
+}
 
 /**
  * A fixed-window limit on /trpc/*, keyed by caller.
@@ -66,14 +110,22 @@ export const trpcRateLimit: MiddlewareHandler = createMiddleware(
     const now = Date.now();
     if (now >= windowEndsAt) {
       hits.clear();
+      streamOpens.clear();
       windowEndsAt = now + WINDOW_MS;
     }
 
     const key = getClientBucket(c);
-    const count = (hits.get(key) ?? 0) + 1;
-    hits.set(key, count);
+    // Two counters, one window: a stream opening and a query being asked are
+    // different costs and different failures, so they are not allowed to spend
+    // each other's allowance.
+    const streaming = isSubscriptionRequest(c);
+    const counter = streaming ? streamOpens : hits;
+    const ceiling = streaming ? MAX_STREAM_OPENS : MAX_REQUESTS;
 
-    if (count > MAX_REQUESTS) {
+    const count = (counter.get(key) ?? 0) + 1;
+    counter.set(key, count);
+
+    if (count > ceiling) {
       // Seconds, rounded up, so a client that honours it comes back inside the
       // next window rather than at its very edge.
       c.header('Retry-After', String(Math.ceil((windowEndsAt - now) / 1000)));

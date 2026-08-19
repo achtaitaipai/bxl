@@ -10,6 +10,7 @@
 import { auth } from '@repo/auth';
 import { closeDb, db } from '@repo/db';
 import {
+  notification,
   sprite,
   spriteLike,
   user,
@@ -17,6 +18,10 @@ import {
   userProfile,
 } from '@repo/db/schema';
 import { env } from '@repo/env/server';
+import {
+  NOTIFICATION_FORK,
+  NOTIFICATION_LIKE,
+} from '@repo/contract/notification';
 import { SPRITE_LICENSE } from '@repo/contract/sprite';
 import { SPRITES } from '#data/sprites';
 import { DEMO_PASSWORD, DEMO_USERS } from '#data/users';
@@ -114,6 +119,73 @@ async function dressProfiles(
   console.log(`Dressed ${authorIds.length} profiles.`);
 }
 
+/**
+ * The lines a demo account opens its panel on.
+ *
+ * Built from the rows above rather than raised by the services that normally
+ * raise them: the seed writes its likes and its lineage straight through
+ * drizzle, so nothing here has passed the code that would have announced it.
+ * What this reproduces is that code's rules, and only those — nobody is told
+ * about their own drawing, a fork announces the drawing it became.
+ *
+ * The three states are all represented on purpose. The oldest third is read,
+ * the next third opened but not read, and the newest is neither — so the bell
+ * carries a number the moment a demo account signs in, and the panel behind it
+ * shows what each state looks like rather than one uniform wall.
+ */
+function notify(
+  rows: { id: string; authorId: string; forkedFromId: string | null }[],
+  likersFor: (index: number) => string[],
+) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const events: (typeof notification.$inferInsert)[] = [];
+
+  for (const [index, row] of rows.entries()) {
+    for (const userId of likersFor(index)) {
+      // Nobody is told about their own drawing, which is the one rule
+      // `notifyLike` enforces that this loop has to enforce again.
+      if (userId === row.authorId) continue;
+
+      events.push({
+        recipientId: row.authorId,
+        actorId: userId,
+        type: NOTIFICATION_LIKE,
+        spriteId: row.id,
+      });
+    }
+
+    const parent = row.forkedFromId ? byId.get(row.forkedFromId) : undefined;
+    if (!parent || parent.authorId === row.authorId) continue;
+
+    events.push({
+      recipientId: parent.authorId,
+      actorId: row.authorId,
+      type: NOTIFICATION_FORK,
+      // The drawing that was forked, and the one it became — the second is
+      // where the line leads.
+      spriteId: parent.id,
+      forkId: row.id,
+    });
+  }
+
+  const third = Math.floor(events.length / 3);
+  const now = Date.now();
+  const ONE_HOUR = 60 * 60 * 1000;
+
+  return events.map((event, index) => {
+    // Oldest first, so the newest lines are the unopened ones — which is what a
+    // panel looks like after a while away.
+    const createdAt = new Date(now - (events.length - index) * ONE_HOUR);
+
+    return {
+      ...event,
+      createdAt,
+      openedAt: index < third * 2 ? createdAt : null,
+      readAt: index < third ? createdAt : null,
+    };
+  });
+}
+
 async function seed() {
   console.log('Seeding demo accounts…');
   const authorIds: string[] = [];
@@ -199,9 +271,17 @@ async function seed() {
 
   await db.insert(spriteLike).values(likes);
 
+  const notifications = notify(rows, likersFor);
+  if (notifications.length > 0) {
+    await db.insert(notification).values(notifications);
+  }
+
   await dressProfiles(authorIds, rows);
 
-  console.log(`Inserted ${SPRITES.length} sprites and ${likes.length} likes.`);
+  console.log(
+    `Inserted ${SPRITES.length} sprites, ${likes.length} likes and ` +
+      `${notifications.length} notifications.`,
+  );
   console.log(`Sign in with demo@example.com / ${DEMO_PASSWORD}`);
 }
 

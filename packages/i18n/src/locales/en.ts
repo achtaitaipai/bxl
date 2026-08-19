@@ -377,6 +377,7 @@ export const en = {
     'This name cannot serve as an address. Add letters or digits.',
   'error.profile.avatarNotPublished':
     'This drawing has to be published before it can become an avatar.',
+  'error.notification.notFound': 'That notification is not there.',
   'profile.title': '{{name}}’s profile',
   'profile.tabSprites': 'Sprites',
   'profile.tabLikes': 'Likes',
@@ -400,4 +401,15 @@ export const en = {
   'profile.linkAdd': 'Add a link',
   'profile.linkRemove': 'Remove this link',
   'profile.fieldNameHint': 'Your public address: /u/{{handle}}',
+  'notification.title': 'Notifications',
+  'notification.bell': 'Notifications',
+  'notification.empty':
+    'Nothing yet. Likes and forks of your sprites land here.',
+  'notification.error': 'Could not load your notifications: {{message}}',
+  'notification.seeAll': 'See all notifications',
+  'notification.unread': 'Unread',
+  'notification.like': '{{actor}} liked {{sprite}}',
+  'notification.fork': '{{actor}} drew {{fork}} from your {{sprite}}',
+  'notification.badge': '{{count}} unread notifications',
+  'notification.badgeOne': '{{count}} unread notification',
 } as const;

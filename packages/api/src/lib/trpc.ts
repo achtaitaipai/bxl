@@ -50,6 +50,26 @@ const t = initTRPC.context<Context>().create({
     error.code === 'INTERNAL_SERVER_ERROR'
       ? { ...shape, message: (ctx?.t ?? translate)('error.internal') }
       : shape,
+
+  // What keeps a live stream alive through everything between a browser and
+  // this process that reaps a connection which has sent nothing: a load
+  // balancer's idle timeout, nginx's `proxy_read_timeout`, a NAT forgetting its
+  // mapping. The ping is a comment frame, so it costs a few bytes and carries no
+  // event.
+  sse: {
+    ping: { enabled: true, intervalMs: 15_000 },
+    client: {
+      // The other half, and the one pings cannot cover: a connection that is
+      // gone in a way neither end's socket has noticed — a laptop that slept, a
+      // network that changed under a live TCP session. Three missed pings and
+      // the client tears the stream down and opens a new one with the id of the
+      // last event it saw, so nothing is lost by giving up early.
+      //
+      // Must stay above `ping.intervalMs`: tRPC throws when the stream is built
+      // rather than reconnecting in a loop, which is the good failure.
+      reconnectAfterInactivityMs: 45_000,
+    },
+  },
 });
 
 export const router = t.router;
@@ -67,6 +87,18 @@ const observed = t.middleware(({ next, path, type }) => {
     // itself is logged by the server's `onError`; only its code is worth
     // repeating.
     const result = await next();
+
+    // A subscription's resolver hands back a generator whose body has not run,
+    // so the await above measured how long it took to *create* one — a number
+    // in the region of zero that would read as a procedure answering fast. What
+    // is worth saying here is that a stream opened; nothing else about it is
+    // knowable yet, and its failures arrive later, through the adapter's own
+    // `onError`.
+    if (type === 'subscription') {
+      logger.debug({ path, type, ok: result.ok }, 'subscription opened');
+      return result;
+    }
+
     logger.debug(
       {
         path,

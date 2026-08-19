@@ -22,6 +22,14 @@ const PROFILE = {
 };
 
 const PROTECTED = [
+  // A notification belongs to exactly one person, so none of these has a
+  // signed-out reading — the stream included, which is the one that has to be
+  // turned away *before* it becomes a connection nobody closes.
+  ['notification.list', () => caller().notification.list({ limit: 10 })],
+  ['notification.unopened', () => caller().notification.unopened()],
+  ['notification.markOpened', () => caller().notification.markOpened()],
+  ['notification.markRead', () => caller().notification.markRead({ id: 1 })],
+  ['notification.onNew', () => caller().notification.onNew({})],
   ['profile.update', () => caller().profile.update(PROFILE)],
   [
     'profile.setAvatar',

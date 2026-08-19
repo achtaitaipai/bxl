@@ -1,17 +1,40 @@
-import { createTRPCClient, httpBatchLink } from '@trpc/client';
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpSubscriptionLink,
+  splitLink,
+} from '@trpc/client';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { AppRouter } from '@repo/api';
 import { env } from '@repo/env/web';
 
 import { queryClient } from '#/lib/query-client';
 
+const url = `${env.PUBLIC_SERVER_URL}/trpc`;
+
 export const trpcClient = createTRPCClient<AppRouter>({
   links: [
-    httpBatchLink({
-      url: `${env.PUBLIC_SERVER_URL}/trpc`,
-      // Carry cross-origin credentials so a future session cookie just works.
-      fetch: (url, options) =>
-        fetch(url, { ...options, credentials: 'include' }),
+    splitLink({
+      // Queries and mutations batch over POST; a subscription can do neither —
+      // the server answers it over GET as an event stream that stays open.
+      condition: (op) => op.type === 'subscription',
+      true: httpSubscriptionLink({
+        url,
+        // This link is built on the browser's own EventSource rather than on
+        // fetch, so there is no `fetch` option to pass here and no header can
+        // be set on the request at all. The session cookie is therefore the only
+        // credential that can travel, and this flag is the only thing that lets
+        // it — `apps/server` already answers with a concrete origin and
+        // `Access-Control-Allow-Credentials`, which is what the browser wants
+        // in return.
+        eventSourceOptions: { withCredentials: true },
+      }),
+      false: httpBatchLink({
+        url,
+        // Carry cross-origin credentials so a future session cookie just works.
+        fetch: (input, options) =>
+          fetch(input, { ...options, credentials: 'include' }),
+      }),
     }),
   ],
 });

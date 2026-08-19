@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import {
+  BellIcon,
   ChevronDownIcon,
   CloseIcon,
   DownloadIcon,
@@ -35,6 +36,7 @@ const SET: { name: string; icon: React.ReactNode }[] = [
   { name: 'HeartIcon', icon: <HeartIcon className="size-5" /> },
   { name: 'ShareIcon', icon: <ShareIcon className="size-5" /> },
   { name: 'ForkIcon', icon: <ForkIcon className="size-5" /> },
+  { name: 'BellIcon', icon: <BellIcon className="size-5" /> },
   { name: 'DownloadIcon', icon: <DownloadIcon className="size-5" /> },
   { name: 'PlusIcon', icon: <PlusIcon className="size-5" /> },
   { name: 'ChevronDownIcon', icon: <ChevronDownIcon className="size-5" /> },
@@ -71,12 +73,17 @@ export const Sizes: Story = {
   ),
 };
 
-/** The one stateful glyph: the heart, before and after the reader acts. */
-export const Heart: Story = {
+/**
+ * The two stateful glyphs, each before and after: the heart once the reader has
+ * voted, the bell while something is waiting behind it.
+ */
+export const Stateful: Story = {
   render: () => (
     <div className="flex items-center gap-4 text-accent">
       <HeartIcon className="size-5" />
       <HeartIcon filled className="size-5" />
+      <BellIcon className="size-5" />
+      <BellIcon filled className="size-5" />
     </div>
   ),
 };

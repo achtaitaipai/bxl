@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./auth": "./src/auth.ts",
+    "./notification": "./src/notification.ts",
     "./profile": "./src/profile.ts",
     "./slug": "./src/slug.ts",
     "./sprite": "./src/sprite.ts"

@@ -15,6 +15,7 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as AuthenticatedSpritesNewRouteImport } from './routes/_authenticated/sprites.new'
 import { Route as AuthenticatedSpritesSpriteIdEditRouteImport } from './routes/_authenticated/sprites.$spriteId.edit'
@@ -48,6 +49,12 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedNotificationsRoute =
+  AuthenticatedNotificationsRouteImport.update({
+    id: '/notifications',
+    path: '/notifications',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const UHandleRoute = UHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -71,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
@@ -81,6 +89,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
+  '/notifications': typeof AuthenticatedNotificationsRoute
   '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
@@ -93,6 +102,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
+  '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/u/$handle': typeof UHandleRoute
   '/_authenticated/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/_authenticated/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/terms'
+    | '/notifications'
     | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/terms'
+    | '/notifications'
     | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/terms'
+    | '/_authenticated/notifications'
     | '/u/$handle'
     | '/_authenticated/sprites/new'
     | '/_authenticated/sprites/$spriteId/edit'
@@ -185,6 +198,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/notifications': {
+      id: '/_authenticated/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/u/$handle': {
       id: '/u/$handle'
       path: '/u/$handle'
@@ -210,11 +230,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedSpritesNewRoute: typeof AuthenticatedSpritesNewRoute
   AuthenticatedSpritesSpriteIdEditRoute: typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedSpritesNewRoute: AuthenticatedSpritesNewRoute,
   AuthenticatedSpritesSpriteIdEditRoute: AuthenticatedSpritesSpriteIdEditRoute,
 }

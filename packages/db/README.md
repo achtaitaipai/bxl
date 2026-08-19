@@ -200,6 +200,25 @@ built from the same tuple. Build that constraint with `sql.raw`: an interpolatio
 becomes a bound parameter, and a `?` compiled into a table definition is a
 constraint that can never be true.
 
+### Ids that have to be asked « what came after this one »
+
+`notification.id` is an `integer().primaryKey({ autoIncrement: true })`, and the
+only id in this schema that is not a uuid. It is the cursor of the live stream:
+a reconnecting browser hands back the last id it received and the server answers
+with what came after it — a question a v4 uuid cannot be asked, and one
+`created_at` cannot answer either, since two rows written in the same
+millisecond would have the comparison skip one or repeat it.
+
+`autoIncrement` is not cosmetic there. Without the keyword SQLite reuses the
+rowid of the highest row once it is deleted, and these rows _are_ deleted, in
+cascade with the sprite they are about — a new notification born under an id
+already served would never reach the one reader holding a cursor past it, and
+nothing would say so.
+
+The same column then does the list's keyset pagination on its own, which is why
+`features/notification` needs none of the composed-cursor machinery the sprite
+feed carries.
+
 ### Generated ids
 
 No `gen_random_uuid()` to call, so whoever inserts the row mints the id:

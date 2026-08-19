@@ -101,6 +101,27 @@ of that has happened yet there. Two properties to know before trusting it:
   window and again at the start of the next and 600 requests go through back to
   back. That is what a fixed window costs, and it is still a ceiling.
 
+**Streams have an allowance of their own** — 60 opens a minute, counted in a
+second map that rolls over with the first. A subscription is recognised from its
+procedure path, read out of `subscriptionPaths` in `@repo/api`, which derives it
+from the router rather than from a list anyone has to remember to extend. Not
+from `Accept: text/event-stream`, which any caller can assert and would then be
+a way to pick which allowance to be counted against; and a batched GET is
+excluded, since tRPC never batches a subscription.
+
+Two allowances rather than one, or an exemption, because neither simpler answer
+is right. A stable stream costs one request for its whole life, so the thing to
+bound is _reconnecting_: an EventSource retries every few seconds on its own, and
+a server restart or a laptop waking up is twenty opens a minute per tab.
+Exempting leaves that free; sharing the budget lets it spend what the reader's
+queries need, and the page then fails at everything at once.
+
+The refusal is also harsher on this path than elsewhere, which is why the number
+is generous. A response that is not a `200 text/event-stream` fails an
+EventSource for good — a browser reconnects from a dropped socket, never from an
+answer — so a `429` here costs a reader their live updates until something asks
+again. `apps/web` handles that by resetting the subscription after a delay.
+
 Better Auth runs its own limiter over `/api/auth/*` — see
 `packages/auth/README.md` — which is why neither limit is mounted globally.
 `auth.api.getSession()` is a direct call and never passes through either.
@@ -173,7 +194,9 @@ resolved, which is why every line logged during a procedure carries it.
 Better Auth logs through the same instance — see `packages/auth/README.md` — so
 `/api/auth/*` is covered too, despite owning its own handler.
 
-After the port opens, `SIGTERM` or `SIGINT` closes the server first so in-flight
+After the port opens, `SIGTERM` or `SIGINT` first aborts the live subscriptions —
+an SSE stream has no end of its own, so this is what lets one finish on purpose
+rather than by having its socket pulled — then closes the server so in-flight
 requests finish, then `closeDb()` releases the database connection — without
 that last call the process hangs, because that connection is what keeps the
 event loop alive. During a boot migration there is no server to drain and the
@@ -182,6 +205,17 @@ request, lets the migration finish, then closes the application's and exits
 without ever listening. A migration
 failure remains fatal even when shutdown was requested. `uncaughtException` and
 `unhandledRejection` log at `fatal` and exit non-zero.
+
+Two measured notes on that first step. `close()` here returns within a second
+whether or not the streams are aborted first — `@hono/node-server` takes those
+sockets down with it, so an SSE connection does not in fact hold the process
+open. That is the adapter's behaviour rather than a promise of the API, which is
+reason enough to say what should happen. And the streams are _aborted_ rather
+than returned from, which readers can see: a bare socket close is what a browser
+reconnects from, while a tRPC `return` event is what it reads as the
+subscription being over for good. A deploy should not sign everyone out of their
+notifications. The five-second timer beside it is for the connection `close()`
+does wait on — a keep-alive socket with no request on it — and has never fired.
 
 ## Adding an endpoint
 

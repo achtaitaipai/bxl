@@ -1,6 +1,6 @@
 import { transferGuestContent } from '@repo/auth';
 import { db } from '@repo/db';
-import { sprite, spriteLike } from '@repo/db/schema';
+import { notification, sprite, spriteLike } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { caller, sessionFor } from '#tests/helpers/caller';
@@ -35,6 +35,14 @@ async function likersOf(spriteId: string) {
     .where(eq(spriteLike.spriteId, spriteId));
 
   return rows.map((row) => row.userId).sort();
+}
+
+async function notificationsFor(userId: string) {
+  return db
+    .select()
+    .from(notification)
+    .where(eq(notification.recipientId, userId))
+    .orderBy(notification.id);
 }
 
 describe('transferGuestContent', () => {
@@ -119,5 +127,75 @@ describe('transferGuestContent', () => {
 
     expect(await likersOf(target.id)).toEqual([guest.id]);
     expect((await readSprite(target.id)).likeCount).toBe(1);
+  });
+
+  /*
+   * The likes move, so what announced them has to move with them — a cascade
+   * that took the notice while keeping the vote would leave the author a like
+   * they were never told about.
+   */
+  it('carries what the guest did onto the new account', async () => {
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const author = await createUser();
+    const target = await createSpriteRow({ authorId: author.id });
+
+    await caller(sessionFor(guest)).sprite.like({ id: target.id });
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    const [row] = await notificationsFor(author.id);
+    expect(row?.actorId).toBe(account.id);
+  });
+
+  it('carries what was done to the guest onto the new account', async () => {
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const reader = await createUser();
+    const drawn = await createSpriteRow({ authorId: guest.id });
+
+    await caller(sessionFor(reader)).sprite.like({ id: drawn.id });
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    expect(await notificationsFor(guest.id)).toHaveLength(0);
+    const [row] = await notificationsFor(account.id);
+    expect(row?.actorId).toBe(reader.id);
+  });
+
+  /*
+   * Both sides having liked the same sprite is one line once they are one
+   * reader — the same collision the duplicate likes above are about, against
+   * the partial unique index this time.
+   */
+  it('merges a sprite both sides had liked into one line', async () => {
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const author = await createUser();
+    const target = await createSpriteRow({ authorId: author.id });
+
+    await caller(sessionFor(guest)).sprite.like({ id: target.id });
+    await caller(sessionFor(account)).sprite.like({ id: target.id });
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    const rows = await notificationsFor(author.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.actorId).toBe(account.id);
+  });
+
+  /*
+   * A guest who liked a sprite belonging to the very account they are about to
+   * become. « You liked your own sprite » is not a line this app writes, so the
+   * merge must not produce one either.
+   */
+  it('drops a line that would end up addressed to its own actor', async () => {
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const owned = await createSpriteRow({ authorId: account.id });
+
+    await caller(sessionFor(guest)).sprite.like({ id: owned.id });
+    expect(await notificationsFor(account.id)).toHaveLength(1);
+
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    expect(await notificationsFor(account.id)).toHaveLength(0);
   });
 });

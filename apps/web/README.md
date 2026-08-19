@@ -52,6 +52,10 @@ src/
 │   ├── auth/
 │   │   ├── api/            # session, sign-in, sign-up, sign-out
 │   │   └── components/
+│   ├── notification/
+│   │   ├── api/            # the list, the badge, the two marks, and the live stream
+│   │   ├── components/     # the bell and its panel, shared with /notifications
+│   │   └── format.ts       # « 5 minutes ago », which is how a stream reads
 │   ├── profile/
 │   │   ├── api/            # the profile itself, its avatar, and the way back to one's own
 │   │   └── components/
@@ -273,6 +277,44 @@ wraps the whole `useMutation` call, owns its cache invalidation, and takes an
 const create = useCreateSprite({ onSuccess: goToMyProfile });
 ```
 
+**One link is not an `httpBatchLink`.** `#/lib/trpc` splits on `op.type`:
+subscriptions take `httpSubscriptionLink`, everything else still batches over
+POST. That link is built on the browser's own `EventSource`, not on `fetch`, so
+there is no `fetch` option on it and no header can be set on the request at all
+— the session cookie is the only credential that can travel, and
+`eventSourceOptions: { withCredentials: true }` is the one thing that lets it.
+
+**The notification stream is mounted once, in the shell.** `useNotificationStream`
+is called from `app-header`, which the root route renders on every page. Every
+extra call would be one more `EventSource`, against a browser that allows six
+connections per origin over HTTP/1.1 — the seventh tab would have the reader's
+own _queries_ queueing behind their notifications, with nothing on screen to say
+so. Two rules go with it:
+
+- **Pass a stable input.** `useSubscription` memoises its `reset` on the hash of
+  the query key, which is built from the input, so a fresh object each render
+  reopens the stream each render. The server's schema defaults the input, so
+  there is nothing to send and `undefined` is what is passed.
+- **A failed stream does not retry itself.** Everything a browser reconnects
+  from — a dropped socket, a slept laptop — it has already retried by the time
+  the hook sees `status: 'error'`; what reaches there is an _answer_ it will not
+  retry, in practice a `429` or an ended session. The hook calls `reset()` after
+  thirty seconds rather than leaving the reader to reload the page.
+- **Reset on a change of reader.** The corollary of the stable input: who is
+  asking is not in the query key either, so the subscription cannot notice the
+  one flow that swaps readers without ever passing through « signed out » — a
+  guest signing up. The connection would stay open, addressed server-side to a
+  user id `transferGuestContent` has just deleted, and `UserEventBus` is silent
+  about a key nobody emits to. Hence the id rather than a boolean:
+  `useNotificationStream` takes `account?.id` and resets when it changes.
+
+What arrives on the stream is not written into the cache. It could be, and it
+would save a round trip — but the badge is a `count(*)` the server owns, and
+hand-maintaining two derived numbers against a stream that also replays on
+reconnect is how they come to disagree. `useInvalidateNotifications` says
+« something changed, ask again », which is the only claim the stream can make
+without duplicating the server's arithmetic.
+
 **Forms validate with the server's own schema.** TanStack Form holds the state;
 the rule comes from `@repo/contract`, which is the object the tRPC procedure
 validates with. The client never restates a limit — it only spares the
@@ -308,6 +350,7 @@ hand.
 | `/u/$handle`              | `u.$handle.tsx`                             |
 | `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
+| `/notifications`          | `_authenticated/notifications.tsx`          |
 | `/$slug`                  | `$slug.tsx`                                 |
 
 `_authenticated.tsx` is a pathless layout route: everything under

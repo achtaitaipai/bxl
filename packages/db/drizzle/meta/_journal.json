@@ -71,6 +71,13 @@
       "when": 1786712471634,
       "tag": "0009_dazzling_ken_ellis",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1787145293795,
+      "tag": "0010_dry_diamondback",
+      "breakpoints": true
     }
   ]
 }

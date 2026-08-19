@@ -21,6 +21,8 @@ import { useTranslations } from '@repo/i18n/react';
 import { CHROME_BAR_CLASS } from '#/app/chrome';
 import { useSession } from '#/features/auth/api/session';
 import { useSignOut } from '#/features/auth/api/sign-out';
+import { NotificationBell } from '#/features/notification/components/notification-bell';
+import { useNotificationStream } from '#/features/notification/api/use-notification-stream';
 import { useMyProfileQuery } from '#/features/profile/api/get-profile';
 import { setFavicon } from '#/utils/favicon';
 
@@ -78,6 +80,13 @@ export function AppHeader() {
   // `temp@<uuid>.com` — so the menu is named after them rather than after it,
   // and offers the one thing that turns their sprites into someone's.
   const isGuest = Boolean(account?.isAnonymous);
+
+  // Mounted here and nowhere else. The header is rendered by the root route, so
+  // one call covers every page — and every *extra* call would be one more
+  // EventSource against a browser that allows six connections per origin. The
+  // id rather than « is there a session »: a guest becoming an account is a
+  // change of reader the stream cannot see any other way — see the hook.
+  useNotificationStream(account?.id);
 
   return (
     // Pinned: the feed is unbounded, and a header that scrolls away with the
@@ -162,6 +171,12 @@ export function AppHeader() {
               <span className="hidden sm:inline">{t('header.newSprite')}</span>
             </Link>
           </Button>
+
+          {/* Only for someone there is something to notify. The shell decides,
+              because the shell is the one layer allowed to read the session —
+              the feature below is handed the fact rather than looking it up,
+              the same way `LikeButton` is handed `isSignedIn`. */}
+          {account ? <NotificationBell /> : null}
 
           {session.isPending ? null : account ? (
             <>

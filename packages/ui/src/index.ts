@@ -41,6 +41,7 @@ export { FormCard } from '#components/form-card';
 export type { FormCardProps } from '#components/form-card';
 
 export {
+  BellIcon,
   ChevronDownIcon,
   CloseIcon,
   DownloadIcon,

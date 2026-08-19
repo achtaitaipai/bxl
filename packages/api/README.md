@@ -12,9 +12,9 @@ with one already in it. It does not define the input contract — that is
 
 A single entry, and it is type-only from the browser's side.
 
-| Import      | Contains                                                                   |
-| ----------- | -------------------------------------------------------------------------- |
-| `@repo/api` | `appRouter`, `AppRouter`, `createTRPCContext`, `Context`, `SpriteListItem` |
+| Import      | Contains                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/api` | `appRouter`, `AppRouter`, `subscriptionPaths`, `abortSubscriptions`, `createTRPCContext`, `Context`, `SpriteListItem`, `NotificationListItem` |
 
 `apps/server` imports the values; `apps/web` must only ever write
 `import type { AppRouter } from '@repo/api'`. Pulling a _value_ out would drag
@@ -139,6 +139,71 @@ an author. Two things follow, and both are load-bearing:
 The visible consequence is « start from this drawing » in `apps/web`: it copies a
 drawing into the editor, and submitting it untouched is refused. The wording
 says so, and the artboard is already open to change it.
+
+## Notifications, and the one stream
+
+`features/notification` is the app's only subscription, and the only feature
+another one writes into: `features/sprite` calls `notifyLike` and `notifyFork`
+from inside the transactions that record a like and a fork. That direction is
+the data's own — a like _produces_ a notification — and nothing here forbids it;
+the « one feature never imports another » rule belongs to `apps/web`.
+
+Three rules live in `features/notification/service.ts` and are worth knowing
+before changing either side:
+
+- **Nobody is told about their own drawing.** Liking or forking your own sprite
+  writes no row, so no read downstream has to filter one out.
+- **A like tells its author once, ever.** `notification_like_unique` in
+  `@repo/db` is what says so, which is also why unliking erases nothing: the
+  event happened, and a badge that counted back down would be lying about what
+  is left to look at.
+- **A draft fork tells nobody.** `forkCount()` counts published forks alone, so
+  a line raised at `create` time would open a page its recipient cannot see.
+  `publishSprite` raises it instead, guarded by its own early return and backed
+  by `notification_fork_unique`.
+
+Two states rather than one flag, and they answer different questions.
+`opened_at` is set for the whole set when the panel is opened, and is what the
+count on the bell reads; `read_at` is set on one line when it is followed. So a
+panel opened and closed leaves the bell quiet and every line it listed still
+marked unread.
+
+### The stream
+
+`notification.onNew` is a `protectedProcedure.subscription(async function*)`
+answered over SSE. Four things about it are load-bearing:
+
+- **The listener is attached before the replay query, not after.**
+  `UserEventBus.subscribe` is deliberately not an async generator: one would
+  attach nothing until first pulled, and everything emitted while the replay was
+  in flight would be lost with no sign of it. Its cost is the `finally` beside
+  it: attached that early, the listener has to be released on the way out that
+  does not reach the loop — a replay query that throws — or `events.on` goes on
+  buffering for a stream that has already ended.
+- **The event id is the row's own `id`**, an auto-incremented integer where
+  every other id in this app is a uuid. A reconnecting browser hands back the
+  last id it saw and the server answers « here is what came after it », which a
+  v4 uuid cannot be asked and two rows in one millisecond cannot answer either.
+- **Emitting happens after the commit**, never inside the transaction: the
+  services return the pending notification and the caller emits once
+  `db.transaction` has resolved. An SSE frame cannot be taken back.
+- **Reading the row back uses the caller's `tx`.** SQLite shows an uncommitted
+  write to nothing but the connection holding it, so the same read through the
+  `@repo/db` singleton comes back empty — no error, no row, and a notification
+  that is in the database but was never announced.
+
+`src/lib/events.ts` holds the bus, and the limitation to state plainly:
+**it is process-local**. With a second replica, an event raised by one process
+never reaches a reader whose stream the other is holding — no error, no log,
+nothing to retry. The deployment is one replica, the same assumption the rate
+limiter in `apps/server` already makes and says out loud. Because every event is
+`tracked()` and the procedure replays from the database on reconnect, the way
+out when there is one to want is a shared broker behind `emit`, and the
+procedure itself does not change.
+
+`subscriptionPaths` is derived from `appRouter` and exported for `apps/server`,
+which has to recognise a stream before the tRPC adapter sees the request — see
+its README on why that is a separate rate-limit allowance.
 
 ## Errors and wording
 

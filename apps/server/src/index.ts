@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { trpcServer } from '@hono/trpc-server';
-import { appRouter, createTRPCContext } from '@repo/api';
+import { abortSubscriptions, appRouter, createTRPCContext } from '@repo/api';
 import { auth, CLIENT_IP_HEADER } from '@repo/auth';
 import { closeDb, runMigrations } from '@repo/db';
 import { env } from '@repo/env/server';
@@ -160,12 +160,38 @@ app.onError((error, c) => {
 let server: ReturnType<typeof serve> | undefined;
 let shutdownRequested = false;
 
+/**
+ * How long a stream that does not take its abort gets before its socket is
+ * taken from it.
+ *
+ * Below Docker's own grace period, so this process decides how it leaves rather
+ * than being killed while deciding.
+ */
+const SHUTDOWN_GRACE_MS = 5_000;
+
 // Docker sends SIGTERM and then waits: closing the server lets in-flight
 // requests finish, and closeDb() releases the database connection that is
 // otherwise still holding the event loop open.
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'shutting down');
+
+    // Before `server.close()`, so the live streams end on purpose rather than
+    // by having their sockets pulled: the generators reach their own cleanup
+    // and the bus drops the listeners it was holding for each reader.
+    //
+    // Measured, because the obvious worry turns out not to be the real one:
+    // `close()` here returns within a second whether or not this line runs, so
+    // an SSE stream does not in fact hold the process open — `@hono/node-server`
+    // takes those sockets down with it. That is the adapter's behaviour, not a
+    // guarantee of the API, which is reason enough to say what should happen
+    // rather than to depend on it happening anyway.
+    //
+    // Aborted rather than returned from, and this part is visible to readers: a
+    // bare socket close is what a browser reconnects from, while a tRPC `return`
+    // event is what it reads as the subscription being over for good. A deploy
+    // should not sign everyone out of their notifications.
+    abortSubscriptions();
 
     if (!server) {
       // runMigrations() owns a separate connection. Let it finish; main()
@@ -175,7 +201,25 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       return;
     }
 
+    // For the connection `close()` *does* wait on: a keep-alive socket with no
+    // request on it, which is the classic reason a Node server outlives its
+    // last response. It has never fired in this app; it is here so that the day
+    // one does, the process still leaves on its own terms rather than on a
+    // SIGKILL. `unref` so the timer is not itself a reason to stay up.
+    const force = setTimeout(() => {
+      logger.warn('shutdown grace expired, closing remaining connections');
+      // Feature-checked rather than cast: `serve()` is typed as an HTTP/1 or an
+      // HTTP/2 server, and only the first has this method. This process is the
+      // first — nothing here negotiates h2 — and asking is both honest about
+      // that and free.
+      if (server && 'closeAllConnections' in server) {
+        server.closeAllConnections();
+      }
+    }, SHUTDOWN_GRACE_MS);
+    force.unref();
+
     server.close((error) => {
+      clearTimeout(force);
       if (error) logger.error({ err: error }, 'server did not close cleanly');
       // `close` takes a plain callback, so the database has to be released on
       // its own chain: an async callback here would surface a failed closeDb()

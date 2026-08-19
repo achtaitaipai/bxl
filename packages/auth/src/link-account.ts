@@ -1,7 +1,8 @@
+import { NOTIFICATION_LIKE } from '@repo/contract/notification';
 import { db } from '@repo/db';
-import { sprite, spriteLike } from '@repo/db/schema';
+import { notification, sprite, spriteLike } from '@repo/db/schema';
 import { logger } from '@repo/logger';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 
 /**
  * Moves everything a guest made onto the account they just opened.
@@ -104,12 +105,80 @@ export async function transferGuestContent({
       .where(eq(sprite.authorId, guestId))
       .returning({ id: sprite.id });
 
+    // The notifications go with them, both ways round, and for the reason the
+    // likes do: the cascade above is about to take everything still pointing at
+    // the guest. What was announced *about* the guest's sprites belongs to
+    // whoever owns those sprites now, and what the guest did to somebody else's
+    // is still a thing that happened — the like itself has just been moved, so
+    // dropping the line that announced it would leave the author a vote with no
+    // notice of it.
+    //
+    // Two passes before the move, each removing a row the move could not
+    // produce. First, anything that would end up addressed to its own actor:
+    // the guest liked a sprite belonging to the account they are becoming, and
+    // « you liked your own sprite » is not something this app writes.
+    await tx
+      .delete(notification)
+      .where(
+        or(
+          and(
+            eq(notification.actorId, guestId),
+            eq(notification.recipientId, accountId),
+          ),
+          and(
+            eq(notification.recipientId, guestId),
+            eq(notification.actorId, accountId),
+          ),
+        ),
+      );
+
+    // Second, the collisions — the same shape as the duplicate likes above, and
+    // against the same index. Read off this table rather than reused from
+    // `duplicated`, because a notification outlives the like it announced: the
+    // guest may hold a line for a sprite they have since unliked, and the
+    // account may hold one for a sprite it no longer likes either.
+    const ownNotified = await tx
+      .select({ spriteId: notification.spriteId })
+      .from(notification)
+      .where(
+        and(
+          eq(notification.actorId, accountId),
+          eq(notification.type, NOTIFICATION_LIKE),
+        ),
+      );
+
+    if (ownNotified.length > 0) {
+      await tx.delete(notification).where(
+        and(
+          eq(notification.actorId, guestId),
+          eq(notification.type, NOTIFICATION_LIKE),
+          inArray(
+            notification.spriteId,
+            ownNotified.map((row) => row.spriteId),
+          ),
+        ),
+      );
+    }
+
+    const notified = await tx
+      .update(notification)
+      .set({ actorId: accountId })
+      .where(eq(notification.actorId, guestId))
+      .returning({ id: notification.id });
+
+    const addressed = await tx
+      .update(notification)
+      .set({ recipientId: accountId })
+      .where(eq(notification.recipientId, guestId))
+      .returning({ id: notification.id });
+
     return {
       sprites: sprites.length,
       likes: guestLikes.length - duplicated.length,
       // Counted rather than silent: it is the only number here that means the
       // guest's row was dropped instead of moved.
       mergedLikes: duplicated.length,
+      notifications: notified.length + addressed.length,
     };
   });
 
