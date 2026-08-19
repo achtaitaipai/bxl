@@ -6,6 +6,13 @@ import { t } from '@repo/i18n';
 const DEMO_EMAIL = 'demo@example.com';
 const DEMO_PASSWORD = 'demo1234';
 
+// The like and fork counts are the seed's, so their controls are found by the
+// shape of their accessible name rather than by its value — the same regex
+// idiom the feed's own count uses. Both the plural and the singular wording,
+// since a sprite with one like is named by the other key.
+const countName = (plural: string, one: string) =>
+  new RegExp(`^(${plural}|${one})$`);
+
 test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
@@ -35,7 +42,12 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   // of who liked is fetched once and cached, and a vote that only patches the
   // sprite leaves it holding the answer from before. Opening it for the first
   // time afterwards would fetch it fresh and see nothing wrong.
-  const count = page.getByTitle(t('sprite.like.see'));
+  const count = page.getByRole('button', {
+    name: countName(
+      t('sprite.like.count', { count: '\\d+' }),
+      t('sprite.like.countOne', { count: '\\d+' }),
+    ),
+  });
   const dialog = page.getByRole('dialog');
   await count.click();
   await expect(dialog).toBeVisible();
@@ -44,8 +56,10 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
 
   await like.click();
   await expect(like).toHaveAttribute('aria-pressed', String(!wasPressed));
+  // The name rather than the tooltip: on the fiche the control shows no
+  // number, so what it is called *is* what pressing it would do.
   await expect(like).toHaveAttribute(
-    'title',
+    'aria-label',
     wasPressed ? t('sprite.like.add') : t('sprite.like.remove'),
   );
 
@@ -86,7 +100,7 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await like.click();
   await expect(like).toHaveAttribute('aria-pressed', String(wasPressed));
   await expect(like).toHaveAttribute(
-    'title',
+    'aria-label',
     wasPressed ? t('sprite.like.remove') : t('sprite.like.add'),
   );
 });

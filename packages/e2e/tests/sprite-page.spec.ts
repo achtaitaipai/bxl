@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 
+// The like and fork counts are the seed's, so their controls are found by the
+// shape of their accessible name rather than by its value — the same regex
+// idiom the feed's own count uses. Both the plural and the singular wording,
+// since a sprite with one of either is named by the other key.
+const countName = (plural: string, one: string) =>
+  new RegExp(`^(${plural}|${one})$`);
+
 // Signed out throughout, so this spec costs nothing against the rate limiter —
 // which is the point of the page as much as it is a convenience: a slug is what
 // an author hands around, and whoever follows it has no session.
@@ -45,7 +52,9 @@ test.describe('a sprite at its own address', () => {
     await page.goto(address);
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByTitle(t('sprite.like.signIn'))).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: t('sprite.like.add') }),
+    ).toBeVisible();
   });
 
   test('comes back to the feed it was opened from, where it was left', async ({
@@ -104,7 +113,7 @@ test.describe('a sprite at its own address', () => {
     // Signed out the like control is a link rather than a disabled button, and
     // it carries the way back in `?redirect=` — the fiche is the only page that
     // offers it, the grid showing a drawing and its title and nothing else.
-    await page.getByTitle(t('sprite.like.signIn')).click();
+    await page.getByRole('link', { name: t('sprite.like.add') }).click();
 
     await expect(page).toHaveURL(/\/sign-in\?.*redirect=/);
     await expect(
@@ -153,7 +162,12 @@ test.describe('a sprite at its own address', () => {
     // number and carries « n likes » as its name, which is also what titles
     // the dialog; the number is the seed's, so both are read off the button
     // rather than spelled out here.
-    const count = page.getByTitle(t('sprite.like.see'));
+    const count = page.getByRole('button', {
+      name: countName(
+        t('sprite.like.count', { count: '\\d+' }),
+        t('sprite.like.countOne', { count: '\\d+' }),
+      ),
+    });
     const name = (await count.getAttribute('aria-label')) ?? '';
     await count.click();
 
@@ -169,7 +183,14 @@ test.describe('a sprite at its own address', () => {
     // arrangement `like.spec.ts` has with the demo account.
     await page.goto('/checkerboard');
 
-    await page.getByTitle(t('sprite.fork.see')).click();
+    await page
+      .getByRole('button', {
+        name: countName(
+          t('sprite.fork.count', { count: '\\d+' }),
+          t('sprite.fork.countOne', { count: '\\d+' }),
+        ),
+      })
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 

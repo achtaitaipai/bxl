@@ -34,9 +34,9 @@ test('a like clicked while signed out is pushed after signing in', async ({
 }) => {
   const address = await openFirstSprite(page);
 
-  // Signed out the like control is a link to /sign-in, recognisable by its
-  // tooltip; clicking it is the intent the round trip must not lose.
-  await page.getByTitle(t('sprite.like.signIn')).click();
+  // Signed out the like control is a link to /sign-in rather than a button;
+  // clicking it is the intent the round trip must not lose.
+  await page.getByRole('link', { name: t('sprite.like.add') }).click();
   await expect(page).toHaveURL(/\/sign-in/);
 
   await page.getByRole('button', { name: t('auth.signIn.guest') }).click();
@@ -55,7 +55,7 @@ test('the like survives switching from sign-in to sign-up', async ({
   const stamp = Date.now();
 
   const address = await openFirstSprite(page);
-  await page.getByTitle(t('sprite.like.signIn')).click();
+  await page.getByRole('link', { name: t('sprite.like.add') }).click();
 
   // Choosing to sign up instead must carry the return address along — the
   // footer link forwards `?redirect=`, and the like marker inside it.
