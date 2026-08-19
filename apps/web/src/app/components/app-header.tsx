@@ -54,6 +54,10 @@ export function AppHeader() {
   // under a menu opening would read as a glitch. It holds until the tab is
   // reloaded, or until someone clicks it.
   const [markColor, setMarkColor] = useState(() => pickMarkColor());
+  // Counts clicks rather than holding a boolean: it is what re-keys the letters
+  // below, and remounting them is the only way to replay a CSS animation on an
+  // element that never left the page. A flag would run once and then sit true.
+  const [hops, setHops] = useState(0);
   // The tab wears the same colour as the mark, and follows it when it changes:
   // one draw per tab, and the icon in the strip is the one on the page. An
   // effect rather than a call beside `setMarkColor`, so the two cannot drift —
@@ -94,18 +98,45 @@ export function AppHeader() {
           <button
             type="button"
             aria-label={t('header.markColor')}
-            onClick={() => setMarkColor(pickMarkColor)}
-            className="size-4 shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:size-5"
+            onClick={() => {
+              setMarkColor(pickMarkColor);
+              setHops((count) => count + 1);
+            }}
+            // The colour eases in rather than cutting: the palette is the point
+            // of the button, and a swap read as a flicker at this size. Under
+            // `motion-safe` because the transition is the whole of the effect —
+            // a reader who asked for less motion still gets the new colour, at
+            // once.
+            className="size-4 shrink-0 cursor-pointer outline-none motion-safe:transition-colors motion-safe:duration-300 motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:size-5"
             style={{ backgroundColor: markColor }}
           />
           <Link
             to="/"
             search={{}}
+            // Named here, because the letters below are split one span apiece
+            // and hidden: read as characters, the word is spelled out.
+            aria-label={t('app.name')}
             // `font-display` has one weight and is set in capitals — see the
             // note on the token. Its own tracking is tight enough.
             className="flex h-full items-center font-display text-xl tracking-[0.02em] uppercase sm:text-2xl"
           >
-            {t('app.name')}
+            <span aria-hidden="true">
+              {[...t('app.name')].map((letter, index) => (
+                // The key carries the click count, so every click remounts the
+                // letters and the animation runs again. Untouched, `hops` is 0
+                // and the class is absent — the wordmark does not hop itself
+                // into view on load.
+                <span
+                  key={`${hops}-${index}`}
+                  className={hops > 0 ? 'wordmark-hop' : 'inline-block'}
+                  // The stagger, and the only part of the hop that varies per
+                  // letter — see the keyframes in `styles.css`.
+                  style={{ animationDelay: `${index * 45}ms` }}
+                >
+                  {letter}
+                </span>
+              ))}
+            </span>
           </Link>
         </div>
 

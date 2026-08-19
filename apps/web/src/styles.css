@@ -114,3 +114,50 @@ html[data-snap] {
 html[data-chrome-still] [data-app-chrome] {
   transition: none;
 }
+
+/*
+ * The wordmark's letters hop when the pixel beside them is clicked.
+ *
+ * Per letter rather than on the word, so the five of them land one after the
+ * other — that stagger is the whole effect, and it is the reason the animation
+ * is a class the header stamps on each letter with its own `animation-delay`
+ * rather than a single transform on the link.
+ *
+ * Offsets are in `em`: the wordmark is one size on a narrow screen and a step
+ * larger from `sm` up, and a hop measured in pixels would read as twice the
+ * jump at the smaller of the two. The second, smaller rise is the letter
+ * settling — a single arc back to the baseline reads as a slide.
+ *
+ * Nothing here runs for a reader who asked for less motion; the mark still
+ * changes colour, which is what the button is for.
+ */
+@keyframes wordmark-hop {
+  0% {
+    transform: translateY(0);
+  }
+
+  30% {
+    transform: translateY(-0.22em);
+  }
+
+  55% {
+    transform: translateY(0);
+  }
+
+  72% {
+    transform: translateY(-0.07em);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@utility wordmark-hop {
+  display: inline-block;
+  animation: wordmark-hop 420ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
