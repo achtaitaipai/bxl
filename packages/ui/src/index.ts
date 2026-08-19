@@ -108,4 +108,7 @@ export { spritePngBlob } from '#components/sprite-view/png';
 export { Textarea, textareaVariants } from '#components/textarea';
 export type { TextareaProps } from '#components/textarea';
 
+export { UnderlineTab, underlineTabVariants } from '#components/underline-tab';
+export type { UnderlineTabProps } from '#components/underline-tab';
+
 export { cn, cx, tv, type VariantProps } from '#lib/tv';
