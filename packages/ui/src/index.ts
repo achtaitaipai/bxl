@@ -87,6 +87,18 @@ export type { ColorUsage, Sprite } from '#components/pixel-editor/palette';
 // sprite. The editor's own « draw at random » button reaches for the unseeded half.
 export { spriteFromSeed } from '#components/pixel-editor/random-sprite';
 
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverCloseTrigger,
+  PopoverContent,
+  PopoverDescription,
+  PopoverIndicator,
+  PopoverPositioner,
+  PopoverTitle,
+  PopoverTrigger,
+} from '#components/popover';
+
 export { Select, selectVariants } from '#components/select';
 export type { SelectProps } from '#components/select';
 
