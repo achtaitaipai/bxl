@@ -1,13 +1,4 @@
-import {
-  Button,
-  Dialog,
-  DialogBackdrop,
-  DialogContent,
-  DialogDescription,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-} from '@repo/ui';
+import { Button, DialogDescription, DialogShell, DialogTitle } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import type { SpriteCategory } from '@repo/contract/sprite';
 
@@ -50,46 +41,46 @@ export function PublishConfirmDialog({
   const { t } = useTranslations();
 
   return (
-    <Dialog
+    <DialogShell
       open={sprite !== null}
       onOpenChange={({ open }) => !open && onCancel()}
+      // No header: the question titles itself in the poster face rather than
+      // in the mono capitals a list is labelled with, and it is answered by
+      // its own two buttons rather than dismissed from a corner. The title
+      // below is what names the dialog — it has to stay inside the guard.
+      header={false}
+      height="auto"
+      inset
     >
-      <DialogPortal>
-        <DialogBackdrop className="fixed inset-0 z-50 bg-foreground/50" />
-        <DialogPositioner className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <DialogContent className="flex w-full max-w-lg flex-col gap-4 border border-foreground bg-surface p-6 outline-none">
-            {sprite && (
-              <>
-                <DialogTitle className="font-display text-3xl tracking-[0.005em] text-balance uppercase">
-                  {t('sprite.publish.confirmTitle', { title: sprite.title })}
-                </DialogTitle>
+      {sprite && (
+        <>
+          <DialogTitle className="font-display text-3xl tracking-[0.005em] text-balance uppercase">
+            {t('sprite.publish.confirmTitle', { title: sprite.title })}
+          </DialogTitle>
 
-                {/* Under the title, in the small capitals a category is set in
-                    everywhere else on the site — the cartel of the studio and
-                    the line under the drawing on the fiche. */}
-                <p className="-mt-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
-                  {t('sprite.publish.confirmCategory', {
-                    category: t(CATEGORY_KEYS[sprite.category]),
-                  })}
-                </p>
+          {/* Under the title, in the small capitals a category is set in
+              everywhere else on the site — the cartel of the studio and the
+              line under the drawing on the fiche. */}
+          <p className="-mt-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+            {t('sprite.publish.confirmCategory', {
+              category: t(CATEGORY_KEYS[sprite.category]),
+            })}
+          </p>
 
-                <DialogDescription asChild>
-                  <LicenseNotice />
-                </DialogDescription>
+          <DialogDescription asChild>
+            <LicenseNotice />
+          </DialogDescription>
 
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Button disabled={pending} onClick={onConfirm}>
-                    {t('sprite.publish.confirmSubmit')}
-                  </Button>
-                  <Button variant="ghost" onClick={onCancel}>
-                    {t('sprite.publish.confirmCancel')}
-                  </Button>
-                </div>
-              </>
-            )}
-          </DialogContent>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button disabled={pending} onClick={onConfirm}>
+              {t('sprite.publish.confirmSubmit')}
+            </Button>
+            <Button variant="ghost" onClick={onCancel}>
+              {t('sprite.publish.confirmCancel')}
+            </Button>
+          </div>
+        </>
+      )}
+    </DialogShell>
   );
 }
