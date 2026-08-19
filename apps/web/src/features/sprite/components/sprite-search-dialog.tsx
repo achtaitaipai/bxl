@@ -2,13 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
   Combobox,
-  Dialog,
-  DialogBackdrop,
-  DialogCloseTrigger,
-  DialogContent,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
+  DialogShell,
   SearchIcon,
   SpriteView,
   type ComboboxItem,
@@ -77,7 +71,7 @@ export function SpriteSearchDialog({
   const content = useRef<HTMLDivElement>(null);
 
   return (
-    <Dialog
+    <DialogShell
       open={open}
       onOpenChange={({ open }) => !open && onClose()}
       // Named rather than left to « the first thing that can take focus », which
@@ -85,55 +79,33 @@ export function SpriteSearchDialog({
       // would cost a Tab before a word could be typed, and this dialog exists to
       // be typed into.
       initialFocusEl={() => content.current?.querySelector('input') ?? null}
+      // Held above the middle rather than centred: the list of suggestions grows
+      // downward out of the field, and a box centred on an empty field would
+      // walk up the screen as the answers came in.
+      align="top"
+      size="xl"
+      height="auto"
+      // The plate is what the suggestions portal into, so a click on one is not
+      // read as a click outside the dialog.
+      contentRef={content}
+      title={t('home.searchTitle')}
+      closeLabel={t('home.searchClose')}
     >
-      <DialogPortal>
-        <DialogBackdrop className="fixed inset-0 z-50 bg-foreground/50" />
-        {/* Held above the middle rather than centred: the list of suggestions
-            grows downward out of the field, and a box centred on an empty field
-            would walk up the screen as the answers came in. */}
-        <DialogPositioner className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
-          <DialogContent
-            ref={content}
-            className="flex w-full max-w-xl flex-col border border-foreground bg-surface outline-none"
-          >
-            {/* A label over a list, in the mono capitals the fiche names
-                everything in — not the poster face. `--font-display` is the one
-                display line a screen is allowed, and on this screen that line is
-                the wall behind the backdrop, not the chrome in front of it.
-
-                The way out lives up here, beside it, and not under the field:
-                the suggestions drop out of the field and would cover anything
-                standing below it. */}
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-foreground px-4 py-3">
-              <DialogTitle className="font-mono text-label tracking-[0.16em] uppercase">
-                {t('home.searchTitle')}
-              </DialogTitle>
-              <DialogCloseTrigger
-                aria-label={t('home.searchClose')}
-                title={t('home.searchClose')}
-                className="cursor-pointer px-1 text-lg leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span aria-hidden>×</span>
-              </DialogCloseTrigger>
-            </div>
-
-            {/* Mounted with the dialog rather than kept behind it, so the field
-                opens on the query in force every time — the state below needs no
-                effect to resynchronise, it simply has never existed before now.
-                It is also what keeps the suggestions of a search from being
-                refetched while nobody is asking. */}
-            {open && (
-              <SpriteSearchForm
-                value={value}
-                onSearch={onSearch}
-                onClose={onClose}
-                portalContainer={content}
-              />
-            )}
-          </DialogContent>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+      {/* Mounted with the dialog rather than kept behind it, so the field opens
+          on the query in force every time — the state below needs no effect to
+          resynchronise, it simply has never existed before now. It is also what
+          keeps the suggestions of a search from being refetched while nobody is
+          asking, and what guarantees the ref above is populated by the time the
+          form reads it. */}
+      {open && (
+        <SpriteSearchForm
+          value={value}
+          onSearch={onSearch}
+          onClose={onClose}
+          portalContainer={content}
+        />
+      )}
+    </DialogShell>
   );
 }
 
