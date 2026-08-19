@@ -34,6 +34,9 @@ export type { ErrorTextProps } from '#components/error-text';
 export { Field } from '#components/field';
 export type { FieldProps } from '#components/field';
 
+export { FormCard } from '#components/form-card';
+export type { FormCardProps } from '#components/form-card';
+
 export {
   ChevronDownIcon,
   CloseIcon,
