@@ -60,6 +60,8 @@ export {
   MenuRadioItemGroup,
   MenuSeparator,
   MenuTrigger,
+  menuContentVariants,
+  menuItemVariants,
 } from '#components/menu';
 
 export { PixelEditor, pixelEditorVariants } from '#components/pixel-editor';
