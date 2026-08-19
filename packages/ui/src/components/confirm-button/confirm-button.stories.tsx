@@ -30,8 +30,27 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Click once to arm it, once more to carry the act out. */
+/** At rest: one quiet control. Click it to arm the act. */
 export const Default: Story = {};
 
-/** While the act is in flight, both controls stop taking presses. */
-export const Pending: Story = { args: { pending: true } };
+/**
+ * Armed — the state the component exists for, reached by clicking, since it is
+ * held internally and there is no prop that opens it.
+ */
+export const Armed: Story = {
+  play: ({ canvasElement }) => {
+    canvasElement.querySelector('button')?.click();
+  },
+};
+
+/**
+ * In flight. Both controls stop taking presses, and the destructive one says
+ * what is happening — visible only once armed, which is why this story arms it
+ * too.
+ */
+export const Pending: Story = {
+  args: { pending: true },
+  play: ({ canvasElement }) => {
+    canvasElement.querySelector('button')?.click();
+  },
+};

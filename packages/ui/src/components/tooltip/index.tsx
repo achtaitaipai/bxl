@@ -18,7 +18,16 @@ export const tooltipVariants = tv({
 
 type RootOptions = Pick<
   ArkTooltip.RootProps,
-  'openDelay' | 'closeDelay' | 'disabled' | 'interactive' | 'positioning'
+  | 'openDelay'
+  | 'closeDelay'
+  | 'disabled'
+  | 'interactive'
+  | 'positioning'
+  // Controlled, for the rare tip a screen wants to raise itself rather than
+  // wait to be hovered.
+  | 'open'
+  | 'defaultOpen'
+  | 'onOpenChange'
 >;
 
 export type TooltipProps = RootOptions &
@@ -61,6 +70,9 @@ export function Tooltip({
   disabled,
   interactive,
   positioning,
+  open,
+  defaultOpen,
+  onOpenChange,
   children,
   ...trigger
 }: TooltipProps) {
@@ -71,6 +83,9 @@ export function Tooltip({
       disabled={disabled}
       interactive={interactive}
       positioning={positioning}
+      open={open}
+      defaultOpen={defaultOpen}
+      onOpenChange={onOpenChange}
     >
       <ArkTooltip.Trigger asChild {...trigger}>
         {children}
