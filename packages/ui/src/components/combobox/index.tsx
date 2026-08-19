@@ -5,8 +5,8 @@ import {
   createListCollection,
 } from '@ark-ui/react/combobox';
 import { Portal } from '@ark-ui/react/portal';
-import { XIcon } from 'lucide-react';
 
+import { CloseIcon } from '#components/icons';
 import { tv, type VariantProps } from '#lib/tv';
 
 /**
@@ -368,7 +368,7 @@ export function Combobox<T extends ComboboxItem>({
                   combobox.focus();
                 }}
               >
-                <XIcon aria-hidden="true" />
+                <CloseIcon />
               </button>
             ) : null
           }
