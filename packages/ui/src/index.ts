@@ -13,6 +13,9 @@ export type { CardProps } from '#components/card';
 export { Combobox, comboboxVariants } from '#components/combobox';
 export type { ComboboxItem, ComboboxProps } from '#components/combobox';
 
+export { ConfirmButton } from '#components/confirm-button';
+export type { ConfirmButtonProps } from '#components/confirm-button';
+
 export {
   Dialog,
   DialogBackdrop,
