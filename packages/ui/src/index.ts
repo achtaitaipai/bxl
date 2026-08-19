@@ -129,6 +129,9 @@ export { spritePngBlob } from '#components/sprite-view/png';
 export { Textarea, textareaVariants } from '#components/textarea';
 export type { TextareaProps } from '#components/textarea';
 
+export { Tooltip, tooltipVariants } from '#components/tooltip';
+export type { TooltipProps } from '#components/tooltip';
+
 export { UnderlineTab, underlineTabVariants } from '#components/underline-tab';
 export type { UnderlineTabProps } from '#components/underline-tab';
 
