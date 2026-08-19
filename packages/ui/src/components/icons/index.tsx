@@ -131,7 +131,12 @@ export function PlusIcon(props: IconProps) {
  */
 export function ChevronDownIcon(props: IconProps) {
   return (
-    <Icon viewBox="0 0 16 16" strokeWidth={1.5} strokeLinecap="square" {...props}>
+    <Icon
+      viewBox="0 0 16 16"
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      {...props}
+    >
       <path d="m4 6 4 4 4-4" />
     </Icon>
   );
@@ -146,10 +151,7 @@ export function ChevronDownIcon(props: IconProps) {
  * The cell size is derived rather than tabulated: with a 2px gutter between
  * tracks, what is left of the box divided by `tracks` is the square.
  */
-export function GridIcon({
-  tracks,
-  ...props
-}: IconProps & { tracks: number }) {
+export function GridIcon({ tracks, ...props }: IconProps & { tracks: number }) {
   const gap = 2;
   const cell = (16 - gap * (tracks - 1)) / tracks;
   const squares = [];
