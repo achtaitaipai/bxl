@@ -5,7 +5,7 @@ import {
   notFound,
   useLocation,
 } from '@tanstack/react-router';
-import { Button } from '@repo/ui';
+import { Button, MessageScreen } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { spriteId } from '@repo/contract/sprite';
@@ -21,7 +21,6 @@ import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
 import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { SetAvatarButton } from '#/features/profile/components/set-avatar-button';
-import { MessageScreen } from '#/app/components/message-screen';
 import { BACK_TO_HOME } from '#/hooks/use-back-to';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';

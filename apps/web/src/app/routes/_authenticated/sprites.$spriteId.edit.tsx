@@ -1,5 +1,5 @@
 import { Link, createFileRoute, redirect } from '@tanstack/react-router';
-import { Button } from '@repo/ui';
+import { Button, MessageScreen } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
@@ -16,7 +16,6 @@ import { useUpdateSprite } from '#/features/sprite/api/update-sprite';
 import { DeleteSpriteButton } from '#/features/sprite/components/delete-sprite-button';
 import { SpriteStudio } from '#/features/sprite/components/sprite-studio';
 import type { SpriteFormValues } from '#/features/sprite/form';
-import { MessageScreen } from '#/app/components/message-screen';
 import { useBackTo } from '#/hooks/use-back-to';
 import { apiErrorCode, apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
