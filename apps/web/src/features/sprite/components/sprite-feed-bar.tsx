@@ -1,8 +1,13 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Button,
   CloseIcon,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverPositioner,
+  PopoverTrigger,
   SearchIcon,
   SentenceDot,
   SentenceText,
@@ -87,34 +92,6 @@ export function SpriteFeedBar({
   const { t } = useTranslations();
   const [searching, setSearching] = useState(false);
   const [pickingCategory, setPickingCategory] = useState(false);
-  const drawerId = useId();
-  const bar = useRef<HTMLDivElement>(null);
-
-  // The drawer is the one part of this line that floats over the page, so it is
-  // the one part that has to be dismissible from outside itself. Both ways out
-  // live here rather than on the panel: a pointer landing anywhere else is a
-  // dismissal, and Escape is one wherever the focus happens to be.
-  useEffect(() => {
-    if (!pickingCategory) return;
-
-    const dismiss = (event: PointerEvent) => {
-      if (!bar.current?.contains(event.target as Node)) {
-        setPickingCategory(false);
-      }
-    };
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPickingCategory(false);
-    };
-
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', close);
-
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', close);
-    };
-  }, [pickingCategory]);
-
   // One is the only count that takes the singular, and this wording is a flat
   // map with no plural rule behind it — so the two cases are two keys.
   const countLabel =
@@ -179,20 +156,11 @@ export function SpriteFeedBar({
   segments.push({
     key: 'category',
     node: (
-      <SentenceTrigger
-        label={t('home.filterLabel')}
-        aria-expanded={pickingCategory}
-        // Only while the drawer is there to point at: the element carrying that
-        // id is rendered by the open state, and a reference to nothing is worse
-        // than none at all for whoever follows it.
-        aria-controls={pickingCategory ? drawerId : undefined}
-        // Written by hand here, where Ark is not the one opening anything: it is
-        // what turns the caret over, like it does on the two real menus.
-        data-state={pickingCategory ? 'open' : 'closed'}
-        onClick={() => setPickingCategory((open) => !open)}
-      >
-        {categoryLabel}
-      </SentenceTrigger>
+      <PopoverTrigger asChild>
+        <SentenceTrigger label={t('home.filterLabel')}>
+          {categoryLabel}
+        </SentenceTrigger>
+      </PopoverTrigger>
     ),
   });
 
@@ -210,73 +178,104 @@ export function SpriteFeedBar({
   return (
     // `relative` for the drawer alone, which hangs off the bottom edge of the bar
     // and is positioned against it.
-    <div ref={bar} className="relative">
-      {/* The rule under the line belongs to the same box as its height, and that
-          is not a detail: `box-sizing` is `border-box` everywhere here, so a
-          border drawn on a wrapper *adds* a pixel to a strip whose height the
-          whole page is measured against — and `scroll-padding-top` then leaves a
-          snapped row one pixel below where it thinks it does, which under
-          `mandatory` is a page that opens already scrolled. */}
-      <div className="flex h-[var(--app-toolbar)] items-center gap-1 border-b border-border px-4 sm:px-8">
-        <div className="flex min-w-0 flex-1 items-center">
-          {segments.map(({ key, node }, index) => (
-            <Fragment key={key}>
-              {index > 0 && <SentenceDot />}
-              {node}
-            </Fragment>
-          ))}
-        </div>
+    <div className="relative">
+      <Popover
+        open={pickingCategory}
+        onOpenChange={(details) => setPickingCategory(details.open)}
+        // Rendered inside the bar rather than portalled to `<body>`. Two things
+        // depend on it: the bar slides out of the way with the chrome, and
+        // floating-ui does not watch a reference's `transform`, so a portalled
+        // panel would come unstuck from it for the length of that 200ms; and
+        // `useAutoHideChrome` reveals the chrome again by asking whether the
+        // newly focused element is inside `[data-app-chrome]`, which a panel
+        // parked on `<body>` is not.
+        portalled={false}
+        // The drawer is opened from a word in a sentence, and the reader's eye
+        // is already on that word. Ark would move focus into the panel on open;
+        // the hand-rolled version never did, and the arrow keys have nothing to
+        // walk here anyway — these are chips, not menu items.
+        autoFocus={false}
+        positioning={{
+          // Anchored to the whole row, so it spans the bar rather than hanging
+          // under the one word that opened it.
+          placement: 'bottom-start',
+          sameWidth: true,
+          // Flush under the rule, and staying there: flipping above the bar or
+          // sliding along it would both be answers to a problem a full-width
+          // drawer under a pinned strip does not have.
+          gutter: 0,
+          flip: false,
+          slide: false,
+          overflowPadding: 0,
+        }}
+      >
+        {/* The rule under the line belongs to the same box as its height, and
+            that is not a detail: `box-sizing` is `border-box` everywhere here,
+            so a border drawn on a wrapper *adds* a pixel to a strip whose
+            height the whole page is measured against — and `scroll-padding-top`
+            then leaves a snapped row one pixel below where it thinks it does,
+            which under `mandatory` is a page that opens already scrolled. */}
+        <PopoverAnchor asChild>
+          <div className="flex h-[var(--app-toolbar)] items-center gap-1 border-b border-border px-4 sm:px-8">
+            <div className="flex min-w-0 flex-1 items-center">
+              {segments.map(({ key, node }, index) => (
+                <Fragment key={key}>
+                  {index > 0 && <SentenceDot />}
+                  {node}
+                </Fragment>
+              ))}
+            </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={t('home.searchOpen')}
-          title={t('home.searchOpen')}
-          className="shrink-0 px-2 text-muted-foreground"
-          onClick={() => setSearching(true)}
-        >
-          <SearchIcon className="size-4" />
-        </Button>
-
-        <SpriteGridSize value={size} onChange={onSizeChange} />
-      </div>
-
-      {/* Over the wall, not above it: the bar keeps its height whether this is
-          open or not, so nothing on the page moves for the length of a choice. */}
-      {pickingCategory && (
-        <div
-          id={drawerId}
-          className="absolute inset-x-0 top-full z-20 border-b border-border bg-background px-4 pb-3 shadow-[0_8px_24px_rgb(11_13_16/0.08)] sm:px-8"
-        >
-          <div
-            role="group"
-            aria-label={t('home.filterLabel')}
-            className="flex flex-wrap gap-x-1 gap-y-2"
-          >
-            <CategoryChip
-              current={category === undefined}
-              onSelect={() => {
-                onCategoryChange(undefined);
-                setPickingCategory(false);
-              }}
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('home.searchOpen')}
+              title={t('home.searchOpen')}
+              className="shrink-0 px-2 text-muted-foreground"
+              onClick={() => setSearching(true)}
             >
-              {t('home.filterAll')}
-            </CategoryChip>
-            {SPRITE_CATEGORIES.map((value) => (
+              <SearchIcon className="size-4" />
+            </Button>
+
+            <SpriteGridSize value={size} onChange={onSizeChange} />
+          </div>
+        </PopoverAnchor>
+
+        {/* Over the wall, not above it: the bar keeps its height whether this
+            is open or not, so nothing on the page moves for the length of a
+            choice. */}
+        <PopoverPositioner className="z-20">
+          <PopoverContent className="border-b border-border bg-background px-4 pb-3 shadow-[0_8px_24px_rgb(11_13_16/0.08)] outline-none sm:px-8">
+            <div
+              role="group"
+              aria-label={t('home.filterLabel')}
+              className="flex flex-wrap gap-x-1 gap-y-2"
+            >
               <CategoryChip
-                key={value}
-                current={value === category}
+                current={category === undefined}
                 onSelect={() => {
-                  onCategoryChange(value);
+                  onCategoryChange(undefined);
                   setPickingCategory(false);
                 }}
               >
-                {t(CATEGORY_KEYS[value])}
+                {t('home.filterAll')}
               </CategoryChip>
-            ))}
-          </div>
-        </div>
-      )}
+              {SPRITE_CATEGORIES.map((value) => (
+                <CategoryChip
+                  key={value}
+                  current={value === category}
+                  onSelect={() => {
+                    onCategoryChange(value);
+                    setPickingCategory(false);
+                  }}
+                >
+                  {t(CATEGORY_KEYS[value])}
+                </CategoryChip>
+              ))}
+            </div>
+          </PopoverContent>
+        </PopoverPositioner>
+      </Popover>
 
       {/* Over the page rather than in the line — and put away without a word
           here about focus: the dialog hands it back to whatever had it when it
