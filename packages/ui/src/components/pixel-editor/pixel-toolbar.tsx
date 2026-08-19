@@ -1,6 +1,3 @@
-import type { KeyboardEvent } from 'react';
-import { useRef } from 'react';
-
 import {
   DicesIcon,
   FlipHorizontalIcon,
@@ -14,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '#components/button';
+import { useRovingRadio } from '#components/pixel-editor/use-roving-radio';
 
 /**
  * What a press on the artboard does. The eraser is deliberately not one of
@@ -30,13 +28,6 @@ const TOOL_ICONS = {
   fill: PaintBucketIcon,
   move: MoveIcon,
 } satisfies Record<PixelTool, typeof PencilIcon>;
-
-const STEPS: Record<string, number | undefined> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
 
 export type PixelToolbarProps = {
   tool: PixelTool;
@@ -104,30 +95,11 @@ export function PixelToolbar({
   toolClassName,
   dividerClassName,
 }: PixelToolbarProps) {
-  const toolsRef = useRef<HTMLDivElement>(null);
-
-  const select = (next: PixelTool) => {
-    onToolChange(next);
-    toolsRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-tool="${next}"]`)
-      ?.focus();
-  };
-
-  // The same roving arrows as the palette, for the same reason: one tab stop
-  // for a group that is one choice.
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEPS[event.key];
-
-    if (!step) return;
-
-    event.preventDefault();
-
-    const current = PIXEL_TOOLS.indexOf(tool);
-    const next =
-      PIXEL_TOOLS[(current + step + PIXEL_TOOLS.length) % PIXEL_TOOLS.length];
-
-    select(next ?? tool);
-  };
+  const { groupRef, select, onKeyDown } = useRovingRadio(
+    PIXEL_TOOLS,
+    tool,
+    onToolChange,
+  );
 
   return (
     <div className={className}>
@@ -135,12 +107,12 @@ export function PixelToolbar({
        * and three independent pressed buttons would let a screen reader believe
        * otherwise. The same shape as the palette one row down. */}
       <div
-        ref={toolsRef}
+        ref={groupRef}
         role="radiogroup"
         aria-label={toolsLabel}
         aria-disabled={disabled || undefined}
         className={groupClassName}
-        onKeyDown={handleKeyDown}
+        onKeyDown={onKeyDown}
       >
         {PIXEL_TOOLS.map((name) => {
           const Icon = TOOL_ICONS[name];
@@ -152,7 +124,7 @@ export function PixelToolbar({
               variant="ghost"
               size="md"
               role="radio"
-              data-tool={name}
+              data-value={name}
               aria-checked={checked}
               aria-label={toolLabels[name]}
               title={toolLabels[name]}

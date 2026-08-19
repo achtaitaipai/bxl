@@ -1,21 +1,12 @@
-import type { KeyboardEvent } from 'react';
-import { useRef } from 'react';
-
 import {
   PIXEL_PALETTE,
   TRANSPARENT_INDEX,
 } from '#components/pixel-editor/palette';
+import { useRovingRadio } from '#components/pixel-editor/use-roving-radio';
 import { cn } from '#lib/tv';
 
 /** The transparent swatch first, then the ten colours — the eleven of the mock. */
 const SWATCHES = [TRANSPARENT_INDEX, ...PIXEL_PALETTE.keys()];
-
-const STEPS: Record<string, number | undefined> = {
-  ArrowRight: 1,
-  ArrowDown: 1,
-  ArrowLeft: -1,
-  ArrowUp: -1,
-};
 
 export type PixelPaletteProps = {
   value: number;
@@ -39,27 +30,11 @@ export function PixelPalette({
   className,
   swatchClassName,
 }: PixelPaletteProps) {
-  const groupRef = useRef<HTMLDivElement>(null);
-
-  const select = (index: number) => {
-    onChange(index);
-    groupRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)
-      ?.focus();
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEPS[event.key];
-
-    if (!step) return;
-
-    event.preventDefault();
-
-    const current = SWATCHES.indexOf(value);
-    const next = SWATCHES[(current + step + SWATCHES.length) % SWATCHES.length];
-
-    select(next ?? value);
-  };
+  const { groupRef, select, onKeyDown } = useRovingRadio(
+    SWATCHES,
+    value,
+    onChange,
+  );
 
   return (
     <div
@@ -70,7 +45,7 @@ export function PixelPalette({
       aria-label={label}
       aria-disabled={disabled || undefined}
       className={className}
-      onKeyDown={handleKeyDown}
+      onKeyDown={onKeyDown}
     >
       {SWATCHES.map((index) => {
         const color = PIXEL_PALETTE[index];
@@ -81,13 +56,13 @@ export function PixelPalette({
             key={index}
             type="button"
             role="radio"
-            data-index={index}
+            data-value={index}
             disabled={disabled}
             aria-checked={checked}
             aria-label={colorLabels[index] ?? transparentLabel}
             title={colorLabels[index] ?? transparentLabel}
             // Roving tabindex, as the radio pattern asks: one tab stop for the
-            // whole group, the arrows move within it.
+            // whole group, and `useRovingRadio` moves within it.
             tabIndex={checked ? 0 : -1}
             style={color ? { backgroundColor: color } : undefined}
             // Selection is styled from `aria-checked` in the slot rather than
