@@ -9,6 +9,8 @@ import {
   MenuPortal,
   MenuPositioner,
   MenuTrigger,
+  menuContentVariants,
+  menuItemVariants,
   PIXEL_GRID_SIZE,
   spritePngBlob,
   type Sprite,
@@ -102,13 +104,13 @@ export function DownloadSpriteMenu({ pixels, slug }: DownloadSpriteMenuProps) {
         </MenuTrigger>
         <MenuPortal>
           <MenuPositioner>
-            <MenuContent className="menu-content z-50 min-w-52 border border-foreground bg-surface p-1 outline-none">
+            <MenuContent className={menuContentVariants({ width: 'lg' })}>
               {DOWNLOAD_SCALES.map((scale) => (
                 <MenuItem
                   key={scale}
                   value={String(scale)}
                   onSelect={() => void download(scale)}
-                  className="flex cursor-pointer items-baseline justify-between gap-6 px-3 py-2 text-label font-medium tracking-[0.02em] outline-none data-highlighted:bg-foreground data-highlighted:text-primary-foreground"
+                  className={menuItemVariants({ align: 'split' })}
                 >
                   <span>
                     {t('sprite.detail.downloadSize', {
