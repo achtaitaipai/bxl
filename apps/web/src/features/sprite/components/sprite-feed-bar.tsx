@@ -12,6 +12,7 @@ import {
   SentenceDot,
   SentenceText,
   SentenceTrigger,
+  Tooltip,
   UnderlineTab,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
@@ -138,16 +139,17 @@ export function SpriteFeedBar({
           >
             {t('home.searchTerm', { query: q })}
           </SentenceTrigger>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t('home.searchClear')}
-            title={t('home.searchClear')}
-            className="h-6 shrink-0 px-1 text-muted-foreground"
-            onClick={() => onSearch(undefined)}
-          >
-            <CloseIcon className="size-4" />
-          </Button>
+          <Tooltip label={t('home.searchClear')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('home.searchClear')}
+              className="h-6 shrink-0 px-1 text-muted-foreground"
+              onClick={() => onSearch(undefined)}
+            >
+              <CloseIcon className="size-4" />
+            </Button>
+          </Tooltip>
         </span>
       ),
     });
@@ -226,16 +228,17 @@ export function SpriteFeedBar({
               ))}
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={t('home.searchOpen')}
-              title={t('home.searchOpen')}
-              className="shrink-0 px-2 text-muted-foreground"
-              onClick={() => setSearching(true)}
-            >
-              <SearchIcon className="size-4" />
-            </Button>
+            <Tooltip label={t('home.searchOpen')}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('home.searchOpen')}
+                className="shrink-0 px-2 text-muted-foreground"
+                onClick={() => setSearching(true)}
+              >
+                <SearchIcon className="size-4" />
+              </Button>
+            </Tooltip>
 
             <SpriteGridSize value={size} onChange={onSizeChange} />
           </div>

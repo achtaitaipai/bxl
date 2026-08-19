@@ -9,9 +9,10 @@ import {
   MenuPortal,
   MenuPositioner,
   MenuTrigger,
+  PIXEL_GRID_SIZE,
+  Tooltip,
   menuContentVariants,
   menuItemVariants,
-  PIXEL_GRID_SIZE,
   spritePngBlob,
   type Sprite,
 } from '@repo/ui';
@@ -93,14 +94,15 @@ export function DownloadSpriteMenu({ pixels, slug }: DownloadSpriteMenuProps) {
         positioning={{ placement: 'bottom-end', gutter: 8 }}
       >
         <MenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="md"
-            aria-label={t('sprite.detail.download')}
-            title={t('sprite.detail.download')}
-          >
-            <DownloadIcon className="size-5" />
-          </Button>
+          <Tooltip label={t('sprite.detail.download')}>
+            <Button
+              variant="ghost"
+              size="md"
+              aria-label={t('sprite.detail.download')}
+            >
+              <DownloadIcon className="size-5" />
+            </Button>
+          </Tooltip>
         </MenuTrigger>
         <MenuPortal>
           <MenuPositioner>

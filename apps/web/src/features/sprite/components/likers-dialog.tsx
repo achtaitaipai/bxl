@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ErrorText } from '@repo/ui';
+import { ErrorText, Tooltip } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useSpriteLikersQuery } from '#/features/sprite/api/get-sprite-likers';
@@ -44,14 +44,15 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
       onOpenChange={setOpen}
       title={label}
       trigger={
-        <button
-          type="button"
-          aria-label={label}
-          title={t('sprite.like.see')}
-          className="cursor-pointer px-1 py-2 font-mono text-sm tabular-nums text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          {likeCount}
-        </button>
+        <Tooltip label={t('sprite.like.see')}>
+          <button
+            type="button"
+            aria-label={label}
+            className="cursor-pointer px-1 py-2 font-mono text-sm tabular-nums text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            {likeCount}
+          </button>
+        </Tooltip>
       }
     >
       {likers.isPending ? (

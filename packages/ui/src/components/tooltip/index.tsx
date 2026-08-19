@@ -16,8 +16,21 @@ export const tooltipVariants = tv({
   },
 });
 
-export type TooltipProps = Omit<ArkTooltip.RootProps, 'children'> &
-  VariantProps<typeof tooltipVariants> & {
+type RootOptions = Pick<
+  ArkTooltip.RootProps,
+  'openDelay' | 'closeDelay' | 'disabled' | 'interactive' | 'positioning'
+>;
+
+export type TooltipProps = RootOptions &
+  VariantProps<typeof tooltipVariants> &
+  /**
+   * Anything else is forwarded to the *trigger*, not to the root — which is
+   * what lets this nest inside another `asChild` trigger. A `Dialog.Trigger`
+   * or `Menu.Trigger` wrapping one of these hands its props down to what it
+   * thinks is the control; if they stopped here the control would never learn
+   * it opens anything.
+   */
+  Omit<ArkTooltip.TriggerProps, 'children' | 'asChild'> & {
     /**
      * What the control is, in a few words.
      *
@@ -40,10 +53,28 @@ export type TooltipProps = Omit<ArkTooltip.RootProps, 'children'> &
  * on focus as well as hover, and closes on scroll — which is what keeps it from
  * coming unstuck from a control in a bar that slides away.
  */
-export function Tooltip({ label, mono, children, ...props }: TooltipProps) {
+export function Tooltip({
+  label,
+  mono,
+  openDelay = 300,
+  closeDelay = 100,
+  disabled,
+  interactive,
+  positioning,
+  children,
+  ...trigger
+}: TooltipProps) {
   return (
-    <ArkTooltip.Root openDelay={300} closeDelay={100} {...props}>
-      <ArkTooltip.Trigger asChild>{children}</ArkTooltip.Trigger>
+    <ArkTooltip.Root
+      openDelay={openDelay}
+      closeDelay={closeDelay}
+      disabled={disabled}
+      interactive={interactive}
+      positioning={positioning}
+    >
+      <ArkTooltip.Trigger asChild {...trigger}>
+        {children}
+      </ArkTooltip.Trigger>
       <Portal>
         <ArkTooltip.Positioner>
           <ArkTooltip.Content className={tooltipVariants({ mono })}>

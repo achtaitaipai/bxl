@@ -4,11 +4,13 @@ import { useForm } from '@tanstack/react-form';
 import type { ProfileDetail } from '@repo/api';
 import {
   Button,
+  CloseIcon,
   DialogShell,
   ErrorText,
   Field,
   Input,
   Textarea,
+  Tooltip,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import {
@@ -199,16 +201,17 @@ function ProfileForm({
                             field.handleChange(event.target.value)
                           }
                         />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t('profile.linkRemove')}
-                          title={t('profile.linkRemove')}
-                          onClick={() => links.removeValue(index)}
-                        >
-                          <span aria-hidden>×</span>
-                        </Button>
+                        <Tooltip label={t('profile.linkRemove')}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={t('profile.linkRemove')}
+                            onClick={() => links.removeValue(index)}
+                          >
+                            <CloseIcon className="size-4" />
+                          </Button>
+                        </Tooltip>
                       </div>
                       {field.state.meta.errors[0] && (
                         <ErrorText size="xs" className="mt-1">

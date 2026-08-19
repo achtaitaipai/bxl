@@ -1,5 +1,12 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import { Button, cn, ErrorText, HeartIcon, type ButtonProps } from '@repo/ui';
+import {
+  Button,
+  ErrorText,
+  HeartIcon,
+  Tooltip,
+  cn,
+  type ButtonProps,
+} from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
@@ -98,44 +105,48 @@ export function LikeButton({
 
   if (!isSignedIn) {
     return (
-      <Button variant={variant} size={size} className={className} asChild>
-        <Link
-          to="/sign-in"
-          search={{ redirect: href }}
-          // The way out of the fiche, handed on so that it can be handed back:
-          // `?redirect=` brings the reader to this address again, but on a new
-          // history entry, and a new entry knows nothing. Sign-in and sign-up
-          // pass it along between them and back here — see `state: true` on
-          // both of them.
-          state={{ from }}
-          aria-label={label}
-          title={t('sprite.like.signIn')}
-        >
-          {face}
-        </Link>
-      </Button>
+      <Tooltip label={t('sprite.like.signIn')}>
+        <Button variant={variant} size={size} className={className} asChild>
+          <Link
+            to="/sign-in"
+            search={{ redirect: href }}
+            // The way out of the fiche, handed on so that it can be handed
+            // back: `?redirect=` brings the reader to this address again, but
+            // on a new history entry, and a new entry knows nothing. Sign-in
+            // and sign-up pass it along between them and back here — see
+            // `state: true` on both of them.
+            state={{ from }}
+            aria-label={label}
+          >
+            {face}
+          </Link>
+        </Button>
+      </Tooltip>
     );
   }
 
   return (
     <div className="flex items-center gap-2">
-      <Button
-        variant={variant}
-        size={size}
-        // Pressed, not checked: this is a toggle, not a form control.
-        aria-pressed={likedByMe}
-        aria-label={label}
-        title={likedByMe ? t('sprite.like.remove') : t('sprite.like.add')}
-        // One in-flight request at a time: the optimistic count is already
-        // showing, so a second click would only race it.
-        disabled={toggle.isPending}
-        onClick={() => toggle.mutate({ id: spriteId, liked: !likedByMe })}
-        // The accent marks what the reader has acted on; `destructive` is kept
-        // for the failure below.
-        className={cn(likedByMe && 'text-accent', className)}
+      <Tooltip
+        label={likedByMe ? t('sprite.like.remove') : t('sprite.like.add')}
       >
-        {face}
-      </Button>
+        <Button
+          variant={variant}
+          size={size}
+          // Pressed, not checked: this is a toggle, not a form control.
+          aria-pressed={likedByMe}
+          aria-label={label}
+          // One in-flight request at a time: the optimistic count is already
+          // showing, so a second click would only race it.
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate({ id: spriteId, liked: !likedByMe })}
+          // The accent marks what the reader has acted on; `destructive` is
+          // kept for the failure below.
+          className={cn(likedByMe && 'text-accent', className)}
+        >
+          {face}
+        </Button>
+      </Tooltip>
 
       {toggle.error && (
         <ErrorText size="xs">

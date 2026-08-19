@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Button, ForkIcon, type Sprite } from '@repo/ui';
+import { Button, ForkIcon, Tooltip, type Sprite } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import type { SpriteCategory } from '@repo/contract/sprite';
 
@@ -41,15 +41,16 @@ export function ForkSpriteLink({
   const { t } = useTranslations();
 
   return (
-    <Button variant="ghost" size="md" className={className} asChild>
-      <Link
-        to="/sprites/new"
-        search={{ sprite: pixels, title, category, from: spriteId }}
-        aria-label={t('sprite.detail.duplicate')}
-        title={t('sprite.detail.duplicate')}
-      >
-        <ForkIcon className="size-5" />
-      </Link>
-    </Button>
+    <Tooltip label={t('sprite.detail.duplicate')}>
+      <Button variant="ghost" size="md" className={className} asChild>
+        <Link
+          to="/sprites/new"
+          search={{ sprite: pixels, title, category, from: spriteId }}
+          aria-label={t('sprite.detail.duplicate')}
+        >
+          <ForkIcon className="size-5" />
+        </Link>
+      </Button>
+    </Tooltip>
   );
 }

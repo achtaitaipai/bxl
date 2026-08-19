@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, ShareIcon } from '@repo/ui';
+import { Button, ShareIcon, Tooltip } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 type ShareSpriteButtonProps = {
@@ -49,14 +49,15 @@ export function ShareSpriteButton({ title, slug }: ShareSpriteButtonProps) {
   };
 
   return (
-    <Button
-      variant="ghost"
-      size="md"
-      aria-label={t('sprite.detail.share')}
-      title={t('sprite.detail.share')}
-      onClick={() => void share()}
-    >
-      <ShareIcon className="size-5" />
-    </Button>
+    <Tooltip label={t('sprite.detail.share')}>
+      <Button
+        variant="ghost"
+        size="md"
+        aria-label={t('sprite.detail.share')}
+        onClick={() => void share()}
+      >
+        <ShareIcon className="size-5" />
+      </Button>
+    </Tooltip>
   );
 }
