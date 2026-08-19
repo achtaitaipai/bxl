@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Button } from '@repo/ui';
+import { ConfirmButton } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 type DeleteSpriteButtonProps = {
@@ -8,45 +7,24 @@ type DeleteSpriteButtonProps = {
 };
 
 /**
- * Two-step delete: the first click arms the button, the second one deletes.
- * Cheaper than a modal, and it keeps the destructive action one click away from
- * an accidental tap.
+ * Deleting a drawing, behind the two clicks @repo/ui's `ConfirmButton` puts
+ * there. All this adds is the wording — it is asked for from two places, and
+ * neither should have to name the four labels itself.
  */
 export function DeleteSpriteButton({
   onConfirm,
   pending,
 }: DeleteSpriteButtonProps) {
   const { t } = useTranslations();
-  const [armed, setArmed] = useState(false);
-
-  if (!armed) {
-    return (
-      <Button variant="ghost" size="sm" onClick={() => setArmed(true)}>
-        {t('common.delete')}
-      </Button>
-    );
-  }
 
   return (
-    <>
-      <Button
-        variant="destructive"
-        size="sm"
-        onClick={onConfirm}
-        disabled={pending}
-      >
-        {pending
-          ? t('sprite.form.deletePending')
-          : t('sprite.form.deleteConfirm')}
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setArmed(false)}
-        disabled={pending}
-      >
-        {t('common.cancel')}
-      </Button>
-    </>
+    <ConfirmButton
+      label={t('common.delete')}
+      confirmLabel={t('sprite.form.deleteConfirm')}
+      pendingLabel={t('sprite.form.deletePending')}
+      cancelLabel={t('common.cancel')}
+      pending={pending}
+      onConfirm={onConfirm}
+    />
   );
 }
