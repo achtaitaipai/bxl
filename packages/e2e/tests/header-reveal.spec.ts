@@ -8,6 +8,33 @@ import { t } from '@repo/i18n';
 // `SpriteGrid` writes `data-snap`, and for the same reason.
 const chrome = (page: Page) => page.locator('html');
 
+/**
+ * Down the page, far enough to be a run rather than a nudge.
+ *
+ * Four small notches rather than two large ones, and the size of a notch is the
+ * whole point. `useAutoHideChrome` throws away any single frame that travels
+ * further than the viewport, on the grounds that a jump that big is a restored
+ * offset or an anchor rather than somebody scrolling — and Chromium never
+ * splits a notch across frames, so the notch *is* the frame. `0, 800` against
+ * this project's 720px screen is therefore a gesture the hook is entitled to
+ * ignore, and the spec that used it passed on the fact that the first frame of
+ * an uninterrupted fling happens to carry only part of it: about 600px,
+ * measured, against a 720px ceiling. Under enough load to deliver the notch
+ * whole, the chrome stayed showing and the wait below timed out — which is the
+ * flake this spec was reported as.
+ *
+ * 400 keeps every frame at 400, and scrolls further in total than the two
+ * notches did. What it does not do is make the hook's rule right: two `0, 800`
+ * notches a breath apart leave the chrome showing every time, load or no load,
+ * which is a fast flick of a trackpad answered by the header coming *back*.
+ * Whether one viewport is the correct ceiling for « that was not a gesture » is
+ * `useAutoHideChrome`'s question, and it is worth asking; what this spec can do
+ * meanwhile is measure the rule rather than balance on its edge.
+ */
+const scrollDown = async (page: Page) => {
+  for (let notch = 0; notch < 4; notch += 1) await page.mouse.wheel(0, 400);
+};
+
 test.describe('the top chrome', () => {
   test('steps aside going down the feed, and comes back going up', async ({
     page,
@@ -16,11 +43,10 @@ test.describe('the top chrome', () => {
     const header = page.getByRole('banner');
     await expect(header).toBeInViewport();
 
-    // Two notches: one clears the top of the page, where the chrome is held
-    // showing whatever the scrolling says, and the run has to reach a threshold
-    // on top of that.
-    await page.mouse.wheel(0, 800);
-    await page.mouse.wheel(0, 800);
+    // Notches enough to clear the top of the page, where the chrome is held
+    // showing whatever the scrolling says, and to reach the run's threshold on
+    // top of that.
+    await scrollDown(page);
 
     await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
     await expect(header).not.toBeInViewport();
@@ -43,8 +69,7 @@ test.describe('the top chrome', () => {
   }) => {
     await page.goto('/');
     await expect(page.getByRole('article').first()).toBeVisible();
-    await page.mouse.wheel(0, 800);
-    await page.mouse.wheel(0, 800);
+    await scrollDown(page);
     await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
     // …and the stepping aside it was just asked for is a slide of its own,
     // still travelling. Waited out rather than polled: what has to be true
@@ -87,8 +112,7 @@ test.describe('the top chrome', () => {
   test('comes back for the keyboard', async ({ page }) => {
     await page.goto('/');
 
-    await page.mouse.wheel(0, 800);
-    await page.mouse.wheel(0, 800);
+    await scrollDown(page);
     await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
 
     // Focus is moved onto the header's own control rather than tabbed towards:
