@@ -48,24 +48,47 @@ export const en = {
     'This name must contain at least three letters or digits.',
 
   // Sign in — one door, so signing in and opening an account are the same
-  // sentence. The description says so rather than leaving somebody looking for
-  // the sign-up link that used to be under it.
+  // gesture, and the screen says so by having one button rather than by having
+  // a sentence about it. There is no `description` beside `title` any more: two
+  // named buttons and the licence line under them left it explaining what the
+  // page was already showing.
+  //
+  // A guest is the exception, and gets a pair of its own. Their question is not
+  // « why sign in » but « do I lose what I drew », which nothing on screen
+  // answers — so that one is worth a sentence. They do not lose it.
   'auth.signIn.title': 'Sign in',
-  'auth.signIn.description':
-    'Sign in with Google, or open an account — it is the same button.',
   'auth.signIn.google': 'Continue with Google',
   'auth.signIn.googleFailed': 'Could not sign you in with Google.',
   'auth.signIn.guest': 'Continue as a guest',
   'auth.signIn.guestFailed': 'Could not sign you in as a guest.',
+  // The fine print of the whole page rather than of one button, which is why
+  // the licence comes first: a sprite is released by the gesture that publishes
+  // it, and a guest publishes. Only the second clause is about accounts, and
+  // subordinating the first to it — « by opening an account, you accept … —
+  // including the fact that » — said the licence was a consequence of signing
+  // up. It is not; it is true of both doors.
   'auth.signIn.terms':
-    'By opening an account, you accept the terms of use — including the fact that every published sprite is released into the public domain under the CC0 1.0 licence.',
+    'Every sprite published here is released into the public domain under the CC0 1.0 licence, and opening an account means accepting the terms of use.',
   'auth.signIn.termsLink': 'Read the terms',
+  // The guest door's own sentence, which the page had nowhere to say while the
+  // terms sat between the two buttons. It is the fact `guest-upgrade.spec.ts`
+  // proves, told before the choice rather than after it.
+  'auth.signIn.guestNote':
+    'Draw now and open an account later — whatever you drew comes with you.',
+  'auth.signIn.upgradeTitle': 'Create an account',
+  'auth.signIn.upgradeDescription':
+    'Your drawings, your likes and the name you go by come with you — this session becomes the account.',
 
   // Welcome — the first screen of a new account, and an offer rather than a
   // gate: it already has the name it was drawn, and « Skip » keeps it.
+  //
+  // The description names the drawing before the name, because the drawing is
+  // the half of the account nobody expected and the half nothing else will ever
+  // ask about: it is minted once and never redrawn. See `AVATAR_SEED_MAX` in
+  // `@repo/contract/profile`.
   'welcome.title': 'Welcome',
   'welcome.description':
-    'We have called you something for now. Keep it, or say what you would rather be called.',
+    'The drawing is yours and nobody else has it. The name is one we picked — keep it, or say what you would rather be called.',
   'welcome.submit': 'That is my name',
   'welcome.skip': 'Keep the one I have',
 

@@ -4,6 +4,10 @@ import { z } from 'zod';
 
 import { getSession } from '#/features/auth/api/session';
 import { SignInForm } from '#/features/auth/components/sign-in-form';
+import {
+  getMyProfile,
+  useMyProfileQuery,
+} from '#/features/profile/api/get-profile';
 import { pageTitle } from '#/utils/document-title';
 import { internalPath } from '#/utils/internal-path';
 
@@ -30,6 +34,21 @@ export const Route = createFileRoute('/sign-in')({
     if (session && !session.user.isAnonymous) {
       throw redirect({ to: search.redirect ?? '/' });
     }
+
+    // Whatever is left is a guest or nobody, and the loader below is the only
+    // thing that needs to tell them apart.
+    return { isGuest: Boolean(session) };
+  },
+  loader: async ({ context: { isGuest, queryClient } }) => {
+    // Awaited rather than left to the copy of this query the header mounts.
+    // That one is in flight while `beforeLoad` waits on the session, and lands
+    // a round trip later — so a guest reloading this page would read « your
+    // drawings come with you » beside a reel of faces belonging to nobody, on
+    // the one screen whose job is to show them their own.
+    //
+    // Signed out there is nothing to wait for: the query answers null, and the
+    // reel is what the page is supposed to show.
+    if (isGuest) await getMyProfile(queryClient);
   },
   head: () => ({ meta: pageTitle(t('auth.signIn.title')) }),
   component: SignIn,
@@ -38,6 +57,18 @@ export const Route = createFileRoute('/sign-in')({
 function SignIn() {
   const router = useRouter();
   const search = Route.useSearch();
+  // The face and the address a guest already has, so the page can show what
+  // they are about to keep rather than what somebody else might be given.
+  //
+  // Read here rather than inside the form, because `features/auth` may not
+  // import `features/profile` — the route is the seam the README sanctions, the
+  // way `AppHeader` is for the account menu. It costs no request: the loader
+  // above put it in the cache, and the header asks for the same entry.
+  //
+  // Unconditional, and it needs no « is this a guest » of its own: `beforeLoad`
+  // sends every other session away, so whoever renders this page is signed out
+  // — where the query answers null — or is the guest whose profile this is.
+  const myProfile = useMyProfileQuery();
 
   return (
     <SignInForm
@@ -51,6 +82,7 @@ function SignIn() {
       }
       redirect={search.redirect}
       failed={Boolean(search.error)}
+      guest={myProfile.data ?? undefined}
     />
   );
 }

@@ -52,8 +52,8 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   await page.keyboard.press('Escape');
 
   // Out of the header rather than off the page: drawing is now offered from the
-  // chrome on every screen, and a profile with nothing on it offers it a second
-  // time in its own empty state.
+  // chrome on every screen but the sign-in page, and a profile with nothing on
+  // it offers it a second time in its own empty state.
   await page
     .getByRole('banner')
     .getByRole('link', { name: t('header.newSprite') })

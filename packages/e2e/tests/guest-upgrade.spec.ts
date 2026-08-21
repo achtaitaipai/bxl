@@ -71,6 +71,19 @@ test('a guest keeps their sprites when they open an account', async ({
   await page.getByRole('menuitem', { name: t('header.signUp') }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 
+  // The page reads the session and speaks to a guest rather than to a stranger:
+  // its own heading, the sentence answering « do I lose what I drew », and no
+  // guest button — the one item the menu above exists for is what is left.
+  await expect(
+    page.getByRole('heading', { name: t('auth.signIn.upgradeTitle') }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(t('auth.signIn.upgradeDescription')),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: t('auth.signIn.guest') }),
+  ).toBeHidden();
+
   await openAccount(page, { sub: `e2e-guest-${stamp}`, email }, 'Ada Guest');
 
   // The account opened, the anonymous user retired — and the sprite still on

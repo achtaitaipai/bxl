@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router';
 import {
   Button,
   ChevronDownIcon,
@@ -66,6 +66,15 @@ export function AppHeader() {
   // the header is mounted by the root route, on every page.
   useEffect(() => setFavicon(markColor), [markColor]);
   const navigate = useNavigate();
+  // Whether the reader is standing at the door, which two controls below read:
+  // the one that invites them to draw, and the one that invites them to sign in.
+  // Both are answered by the page they are already on.
+  //
+  // `useMatchRoute` rather than a comparison against a pathname string: it is
+  // typed against the route tree, so renaming the route breaks the build
+  // instead of quietly putting the controls back.
+  const matchRoute = useMatchRoute();
+  const atTheDoor = Boolean(matchRoute({ to: '/sign-in' }));
   const { t } = useTranslations();
   const session = useSession();
   const signOut = useSignOut({ onSuccess: () => navigate({ to: '/' }) });
@@ -181,16 +190,27 @@ export function AppHeader() {
               which offers « continue as a guest », rather than into a button that
               was never there.
 
+              Every page but that sign-in page itself, which is the exception the
+              sentence above earns: a reader standing there was sent by the guard,
+              and the button would send them straight back to where they are. It
+              is also a second invitation over a screen whose whole job is one
+              choice between two doors — and the guest door is the same offer,
+              worded for somebody who has already been asked once.
+
               The word steps aside on a narrow screen and the mark stands for it,
               named all the same: the account beside it is a name of unknown
               length, and two things competing for one line is what the header
               spends its width on first. */}
-          <Button size="sm" asChild className="shrink-0">
-            <Link to="/sprites/new" aria-label={t('header.newSprite')}>
-              <PlusIcon className="size-3.5 shrink-0" />
-              <span className="hidden sm:inline">{t('header.newSprite')}</span>
-            </Link>
-          </Button>
+          {!atTheDoor && (
+            <Button size="sm" asChild className="shrink-0">
+              <Link to="/sprites/new" aria-label={t('header.newSprite')}>
+                <PlusIcon className="size-3.5 shrink-0" />
+                <span className="hidden sm:inline">
+                  {t('header.newSprite')}
+                </span>
+              </Link>
+            </Button>
+          )}
 
           {/* Only for someone there is something to notify. The shell decides,
               because the shell is the one layer allowed to read the session —
@@ -273,9 +293,16 @@ export function AppHeader() {
               </Menu>
             </>
           ) : (
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/sign-in">{t('header.signIn')}</Link>
-            </Button>
+            // The way in, on every page but the way in itself — where it is a
+            // link to the page under it, and the last thing left in the header
+            // once the draw button has stepped aside. What is left there is the
+            // wordmark, which is the right amount of chrome over a screen whose
+            // whole content is the choice.
+            !atTheDoor && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to="/sign-in">{t('header.signIn')}</Link>
+              </Button>
+            )
           )}
         </nav>
       </div>
