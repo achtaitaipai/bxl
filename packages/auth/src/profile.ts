@@ -24,6 +24,10 @@ import { eq, like } from 'drizzle-orm';
  * guest's sprites carry a byline like anyone else's, so the profile that byline
  * links to has to exist. That row is cascaded away when the plugin deletes the
  * guest on account linking, and the account it linked to already has its own.
+ *
+ * Both callers arrive with a name this code drew rather than one somebody
+ * typed: `auth.guest.name` for a guest, `randomName()` for everyone else. That
+ * is what lets `resolveName` below have a single answer to a collision.
  */
 
 /**
@@ -65,9 +69,9 @@ async function handlesUnder(prefix: string): Promise<Set<string>> {
 }
 
 /**
- * How wide the ` <n>` a guest's name may grow before the name gives up room for
- * it. Four digits is ten thousand guests at once, which is well past the point
- * where the loop below stops being a sensible answer.
+ * How wide the ` <n>` a drawn name may grow before the name gives up room for
+ * it. Four digits is ten thousand accounts under one pair of words, which is
+ * well past the point where the loop below stops being a sensible answer.
  *
  * It is the same five characters in either alphabet: ` 9999` in the name,
  * `-9999` once folded.
@@ -100,35 +104,43 @@ function numberableStem(name: string): string {
 }
 
 /**
- * The name a new account actually gets, and the two answers the site gives to
- * « that one is taken ».
+ * The name a new account actually gets, and the site's one answer to « that one
+ * is taken »: **number it**.
  *
- * Somebody signing up is **refused**, in the field, with a sentence: the name is
- * their identity and it is the one thing they chose, so quietly handing them
- * « Alice 2 » would be answering a different question than the one they asked.
+ * There used to be two answers, because there used to be two kinds of name. A
+ * guest was numbered — they never typed anything, the name is `auth.guest.name`
+ * and the same string for all of them, so there was nobody to refuse and nobody
+ * to ask. Somebody signing up was refused in the field, with a sentence, because
+ * the name was theirs and it was the one thing they had chosen.
  *
- * A guest is **numbered** instead. They never typed anything — the name is
- * `auth.guest.name` from `@repo/i18n`, the same string for all of them — so
- * there is nobody to refuse and nobody to ask. The second guest is « Guest 2 ».
+ * Nobody chooses a name at creation any more. Google is the only door and its
+ * display name is discarded on the way through — see `randomName` in
+ * `#random-name` for why — so every name arriving here is one this code drew,
+ * guest or not, and there is nothing to refuse. « Cobalt Newt » and
+ * « Guest » are numbered by the same loop, from different seeds.
  *
- * The `for` loop rather than a count of existing guests: the numbers are freed
+ * The refusal did not disappear; it moved to where it still means something.
+ * `updateProfile` in `@repo/api` throws `CONFLICT` on a rename, synchronously,
+ * in a form, about a name the reader typed a moment ago — which is the only
+ * place a person can answer it.
+ *
+ * The `for` loop rather than a count of existing names: the numbers are freed
  * when a guest signs up and the row is cascaded away, so counting would keep
  * proposing one already back in use.
  */
 export async function resolveName({
   name,
-  isAnonymous,
   t,
 }: {
   name: string;
-  isAnonymous: boolean;
   t: TranslateFn;
 }): Promise<string> {
   const handle = handleFromName(name);
 
-  // Refused by `profileNameInput` on both sides for a real sign-up, so this is
-  // only ever reached by a guest name that folds to nothing — which would mean
-  // `auth.guest.name` had been reworded into something unspellable.
+  // Unreachable from either caller: a drawn name is two words of `[a-z]` and
+  // `auth.guest.name` folds to `guest`. It stands as the backstop for the day
+  // one of those two stops being true — a wording change, or a word added to
+  // the lists without running `random-name.test.ts`.
   if (!handle) {
     throw new APIError('UNPROCESSABLE_ENTITY', {
       message: t('error.profile.nameUnaddressable'),
@@ -136,12 +148,6 @@ export async function resolveName({
   }
 
   if (!(await handleIsTaken(handle))) return name;
-
-  if (!isAnonymous) {
-    throw new APIError('UNPROCESSABLE_ENTITY', {
-      message: t('error.profile.nameTaken'),
-    });
-  }
 
   const stem = numberableStem(name);
   const taken = await handlesUnder(fold(stem, HANDLE_MAX_LENGTH));

@@ -50,7 +50,7 @@ src/
 │   └── session-expiry.ts   # a 401 anywhere sends the visitor back to sign-in
 ├── features/               # one folder per domain, named after its server feature
 │   ├── auth/
-│   │   ├── api/            # session, sign-in, sign-up, sign-out
+│   │   ├── api/            # session, sign-in, sign-out, the way back across a redirect
 │   │   └── components/
 │   ├── notification/
 │   │   ├── api/            # the list, the badge, the two marks, and the live stream
@@ -197,7 +197,7 @@ already loaded. None of them is stored in the same place, and none of them is a
 search param.
 
 _Which feed_ is `useBackTo` (`src/hooks/`), a `{ to, search }` pair written onto
-the **history entry** the click creates and read back by `/$slug`. Not the
+the **history entry** the click creates and read back by `/s/$slug`. Not the
 address: two readers reach the same sprite from two different feeds, so the way
 out belongs to the step that opened the page and not to the page. Back and
 forward then restore the right one, a shared link carries nothing of whoever
@@ -255,7 +255,7 @@ components here already render both, down to the edit screen's own not-found
 page. Prefetching keeps them where they are and still removes the wait. A route
 with a search param needs `loaderDeps` for the loader to re-run when it changes.
 
-`$slug` is the one route that awaits instead, and both reasons are things a
+`/s/$slug` is the one route that awaits instead, and both reasons are things a
 component cannot do. Its `head` names the tab after the sprite, and a `head` is
 evaluated from `loaderData` before anything renders; and an address nobody
 claimed has to become the app's own 404, which means `throw notFound()` — from
@@ -345,25 +345,31 @@ hand.
 | ------------------------- | ------------------------------------------- |
 | `/`                       | `index.tsx`                                 |
 | `/sign-in`                | `sign-in.tsx`                               |
-| `/sign-up`                | `sign-up.tsx`                               |
 | `/terms`                  | `terms.tsx`                                 |
+| `/s/$slug`                | `s.$slug.tsx`                               |
 | `/u/$handle`              | `u.$handle.tsx`                             |
+| `/welcome`                | `_authenticated/welcome.tsx`                |
 | `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
 | `/notifications`          | `_authenticated/notifications.tsx`          |
-| `/$slug`                  | `$slug.tsx`                                 |
 
 `_authenticated.tsx` is a pathless layout route: everything under
 `_authenticated/` inherits its guard, so a protected page never renders for a
 signed-out visitor.
 
-`$slug` is last on purpose, and the only route that has to be read with the
-others in mind: a single dynamic segment at the root matches every one-segment
-URL. TanStack ranks static segments above dynamic ones, so `/sign-in` and
-`/terms` are still themselves — but everything that used to fall off the
-tree now lands here, which is why its loader turns a `NOT_FOUND` from the server
-back into `notFound()`. Adding a one-segment static route needs no ceremony;
-adding a _second_ one-segment dynamic route would be ambiguous.
+A sprite lives under `/s/`, and that prefix is load-bearing. The route used to
+be `/$slug` at the root, where a single dynamic segment matches _every_
+one-segment URL. TanStack ranks static segments above dynamic ones, so
+`/sign-in` and `/terms` stayed themselves — the cost was paid the other way
+round: a sprite slugged `terms` was one nobody could open, and every route added
+at the root took another word out of the authors' hands, silently and for every
+sprite already published. Under a prefix the two namespaces stop overlapping,
+and a new top-level route is just a new route.
+
+What that also gives back is the app's own 404: an address matching nothing is
+answered by `defaultNotFoundComponent` rather than arriving at a sprite route to
+be turned into one. The `notFound()` in the loader stays — it answers a slug
+that is well-formed and belongs to nobody, which is a different question.
 
 ## Wording and the document title
 

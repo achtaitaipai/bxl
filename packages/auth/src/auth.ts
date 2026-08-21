@@ -1,14 +1,14 @@
 import { db } from '@repo/db';
 import { env } from '@repo/env/server';
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@repo/contract/auth';
 import { createTranslator, DEFAULT_LOCALE } from '@repo/i18n';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { anonymous } from 'better-auth/plugins/anonymous';
+import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { authLogger } from '#auth-logger';
-import { sendEmail } from '#email';
 import { transferGuestContent } from '#link-account';
 import { createProfile, resolveName } from '#profile';
+import { randomName } from '#random-name';
 
 /**
  * The header Better Auth reads the caller's address from, and the contract
@@ -25,6 +25,18 @@ import { createProfile, resolveName } from '#profile';
  * is exactly the one this closes. `apps/server` does; see its `client-ip.ts`.
  */
 export const CLIENT_IP_HEADER = 'x-client-ip';
+
+/**
+ * The provider id the suite signs in through.
+ *
+ * Not exported, and repeated once: `packages/e2e/src/config.ts` hands the same
+ * string to the browser as `PUBLIC_E2E_OAUTH_PROVIDER`. The two could share a
+ * constant only through a package `@repo/e2e` deliberately does not depend on —
+ * it drives the app over HTTP and takes `@repo/i18n` and `@repo/env` and nothing
+ * else — so the coupling is written down at both ends instead. Naming a provider
+ * the server never mounted comes back as a 404 from `/sign-in/oauth2`.
+ */
+const E2E_OAUTH_PROVIDER_ID = 'e2e';
 
 /**
  * Bound to the default locale rather than to the request's: the name it words is
@@ -50,8 +62,33 @@ export const auth = betterAuth({
   // from there — including the ones generated into @repo/db by the CLI.
   database: drizzleAdapter(db, { provider: 'sqlite' }),
   // The web app runs on another origin in dev; without this Better Auth
-  // rejects its requests as cross-origin.
+  // rejects its requests as cross-origin. It is also what every `callbackURL`
+  // is checked against, so the `/welcome` a new account lands on depends on
+  // this entry as much as the tRPC calls do.
   trustedOrigins: [env.CORS_ORIGIN],
+  socialProviders: {
+    // The only door. Google alone is a single point of failure — no Google
+    // account, no account here — and the guest session is what keeps that from
+    // being a locked door: anyone can draw without signing in at all. A second
+    // provider is one block like this one, the day it is wanted.
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
+  },
+  // Where Better Auth sends a browser it cannot finish a sign-in for.
+  //
+  // Its default is `${baseURL}/error`, which is a page of its own on the *API*
+  // origin — so somebody who presses « Cancel » on Google's consent screen would
+  // land on an unstyled page at api.example.com with no way back to the site.
+  // And `errorCallbackURL` does not cover it: a provider that refuses redirects
+  // to the callback with `?error=` and no code, which is read before the state
+  // holding that URL has been parsed.
+  //
+  // So this is the one that catches a cancelled sign-in, and it points at the
+  // page the reader started on. `/sign-in` reads the `?error=` Better Auth
+  // appends and words it — see `auth.signIn.googleFailed`.
+  onAPIError: { errorURL: `${env.CORS_ORIGIN}/sign-in` },
   plugins: [
     anonymous({
       // The default is "Anonymous", and `name` is user-visible — the sprite
@@ -71,15 +108,52 @@ export const auth = betterAuth({
           accountId: newUser.user.id,
         }),
     }),
+    // The suite's stand-in for Google, and only ever that. It exists because
+    // better-auth hardcodes Google's token endpoint — a provider's
+    // `authorizationEndpoint` can be pointed at localhost, its token exchange
+    // cannot — so a suite that drives the real button has to drive a real
+    // provider of its own. See `packages/e2e/src/oidc-server.ts`.
+    //
+    // Mounted off the presence of an address rather than off `NODE_ENV`, so
+    // there is no flag to misread: no issuer, no provider, no endpoint. And
+    // `@repo/env/server` refuses the two together in production outright.
+    //
+    // What it buys is that everything past the click is the one code path —
+    // `/callback/:id`, the guest linking, the hook that draws a name, the
+    // redirect to `/welcome`. Only the name of the provider differs.
+    ...(env.E2E_OAUTH_ISSUER_URL
+      ? [
+          genericOAuth({
+            config: [
+              {
+                providerId: E2E_OAUTH_PROVIDER_ID,
+                clientId: 'e2e',
+                clientSecret: 'e2e',
+                authorizationUrl: `${env.E2E_OAUTH_ISSUER_URL}/authorize`,
+                tokenUrl: `${env.E2E_OAUTH_ISSUER_URL}/token`,
+                userInfoUrl: `${env.E2E_OAUTH_ISSUER_URL}/userinfo`,
+                scopes: ['openid', 'email', 'profile'],
+              },
+            ],
+          }),
+        ]
+      : []),
   ],
   databaseHooks: {
     user: {
       create: {
         /**
          * The name is the identity here, so uniqueness is settled before the
-         * row is written — `before` can still refuse, `after` could only
-         * apologise. A guest is renumbered instead of refused; see
-         * `resolveName`.
+         * row is written — `before` can still amend, `after` could only
+         * apologise. A name that is taken is numbered; see `resolveName`.
+         *
+         * This is also where **Google's display name is discarded**, on the
+         * `randomName()` line below. It arrives in `data.name` and is never
+         * written: putting a civil name on every byline is not a decision this
+         * site has ever made, and the account gets a drawn pseudonym instead
+         * — see `randomName` in `#random-name`, which is in this package and
+         * not in `@repo/contract` for a reason it states. `/welcome` is where
+         * somebody trades it for a name of their own.
          *
          * Returning `{ data }` is how Better Auth takes an amended row: the
          * name that comes back is the one written, and the one `after` folds
@@ -89,19 +163,22 @@ export const auth = betterAuth({
           data: {
             ...data,
             name: await resolveName({
-              name: data.name,
-              // The anonymous plugin sets this on the row it is about to write.
-              isAnonymous: Boolean(
-                (data as { isAnonymous?: boolean }).isAnonymous,
-              ),
+              // The anonymous plugin sets `isAnonymous` on the row it is about
+              // to write, and it is the whole difference between the two seeds:
+              // a guest keeps the one wording all guests share, so « Guest 2 »
+              // still reads as a guest, where an account gets two words of its
+              // own.
+              name: (data as { isAnonymous?: boolean }).isAnonymous
+                ? data.name
+                : randomName(),
               t,
             }),
           },
         }),
-        // Every door into the `user` table comes through here — email sign-up,
-        // the anonymous plugin, and whatever provider is added next — which is
-        // the point: a profile minted at one of them and not the others would
-        // leave bylines pointing at a page that 404s.
+        // Every door into the `user` table comes through here — Google, the
+        // anonymous plugin, and whatever provider is added next — which is the
+        // point: a profile minted at one of them and not the others would leave
+        // bylines pointing at a page that 404s.
         //
         // `after` rather than `before` for this half: the row the profile hangs
         // off has to exist first. Nothing here is caught, so a sign-up whose
@@ -110,31 +187,6 @@ export const auth = betterAuth({
         after: (created) =>
           createProfile({ userId: created.id, name: created.name, t }),
       },
-    },
-  },
-  emailAndPassword: {
-    enabled: true,
-    requireEmailVerification: false,
-    // Restating Better Auth's own defaults, but from the shared contract, so
-    // the sign-up form and the server cannot disagree about either bound.
-    minPasswordLength: MIN_PASSWORD_LENGTH,
-    maxPasswordLength: MAX_PASSWORD_LENGTH,
-    // Every session dies with the password. A reset is what someone does when
-    // they suspect the old one is known, and leaving the thief's session alive
-    // is exactly what they were trying to end.
-    revokeSessionsOnPasswordReset: true,
-    // Wired like the verification email below, and just as inert until a real
-    // transport replaces the mock — but not dormant in the same way: without
-    // this function Better Auth cannot issue a reset at all, so a forgotten
-    // password is a dead end rather than a feature waiting to be switched on.
-    // What is still missing is the two screens that call
-    // `authClient.requestPasswordReset` and `authClient.resetPassword`.
-    sendResetPassword: async ({ user, url }) => {
-      await sendEmail({
-        to: user.email,
-        subject: 'Reset your password',
-        body: `Choose a new password by opening ${url}`,
-      });
     },
   },
   session: {
@@ -154,8 +206,9 @@ export const auth = betterAuth({
       // the database.
       enabled: true,
       // Also the window a revoked session keeps working in: nothing reads the
-      // table while the cached copy is valid, so `revokeSessionsOnPasswordReset`
-      // above takes up to this long to bite. Five minutes because that is
+      // table while the cached copy is valid, so a session revoked anywhere —
+      // by a sign-out on another device, or by a row deleted by hand — takes up
+      // to this long to stop working. Five minutes because that is
       // already how often the web app re-reads its own session — the staleTime
       // in apps/web/src/features/auth/api/session.ts — and that read is what
       // refreshes this cookie.
@@ -167,17 +220,6 @@ export const auth = betterAuth({
       strategy: 'compact',
     },
   },
-  emailVerification: {
-    // Wired but dormant: flip both flags above and below to require it.
-    sendOnSignUp: false,
-    sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail({
-        to: user.email,
-        subject: 'Verify your email address',
-        body: `Confirm your address by opening ${url}`,
-      });
-    },
-  },
   rateLimit: {
     // Better Auth only turns this on in production; forced on everywhere so
     // the 429 path is exercised in dev rather than discovered in production.
@@ -187,13 +229,41 @@ export const auth = betterAuth({
     // per /api/auth/* request.
     storage: 'database',
     // Paths are relative to basePath — Better Auth strips /api/auth before
-    // matching. Both loosen its 3-per-10s default, which punishes a typo.
+    // matching. All three loosen its 3-per-10s default, which punishes somebody
+    // who clicked twice.
+    //
+    // A key is matched by **exact equality, or by `*`** — never as a route
+    // pattern. `/callback/:id` would look right, match nothing, and leave the
+    // return leg on the strict default with no error and no log to say so.
     customRules: {
-      '/sign-in/email': { window: 60, max: 10 },
-      '/sign-up/email': { window: 60, max: 5 },
-      // Each call inserts a user row, so it is a sign-up in disguise — same
-      // budget as one.
-      '/sign-in/anonymous': { window: 60, max: 5 },
+      // The outbound leg: one verification row written, one URL answered.
+      '/sign-in/social': { window: 60, max: 10 },
+      // The return leg, and the generous one on purpose. It is one request per
+      // real sign-in, and the counter is keyed by IP — an office or a school
+      // behind a single address would otherwise lock itself out at the one
+      // moment it cannot retry, halfway through somebody else's redirect.
+      '/callback/*': { window: 60, max: 20 },
+      // Each call inserts a user row, so it is a sign-up in disguise — which is
+      // the argument for keeping it bounded, not for keeping it at five. This
+      // is the front door: drawing without an account is the first thing the
+      // site offers, and the counter is keyed by IP, so five a minute is five
+      // people in an office or a classroom before the sixth is turned away from
+      // the one thing they were invited to do. Same reasoning as the callback
+      // above, and the same number.
+      '/sign-in/anonymous': { window: 60, max: 20 },
+      // The suite's provider answers on two paths of its own — `genericOAuth`
+      // mounts `/sign-in/oauth2` and `/oauth2/callback/:id`, not the two above —
+      // and they are mounted only when it is. Without a rule of their own they
+      // fall to Better Auth's default of three in ten seconds, which a suite
+      // that opens half a dozen accounts in a minute spends before it is
+      // halfway through. Wider than the real doors because there is nothing
+      // behind these to protect.
+      ...(env.E2E_OAUTH_ISSUER_URL
+        ? {
+            '/sign-in/oauth2': { window: 60, max: 60 },
+            '/oauth2/callback/*': { window: 60, max: 60 },
+          }
+        : {}),
     },
   },
   advanced: {

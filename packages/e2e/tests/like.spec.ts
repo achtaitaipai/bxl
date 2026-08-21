@@ -1,10 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openAccount } from '#sign-in';
 
-// Duplicated from packages/seed/src/data/users.ts, which exposes no export map
-// to import them from. Keep the two in step.
-const DEMO_EMAIL = 'demo@example.com';
-const DEMO_PASSWORD = 'demo1234';
+// Its own account rather than one of the seed's: the demo accounts have no
+// credential behind them any more — Google is the only door and a seed cannot
+// walk through it — so they are bylines to read, never sessions to hold. What
+// this spec needs is any reader with a vote, and opening one costs a redirect.
+const READER = {
+  sub: 'e2e-like-reader',
+  email: 'e2e-like-reader@example.test',
+};
 
 // The like and fork counts are the seed's, so their controls are found by the
 // shape of their accessible name rather than by its value — the same regex
@@ -15,21 +20,24 @@ const countName = (plural: string, one: string) =>
 
 test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
-  await page.getByLabel(t('auth.field.password')).fill(DEMO_PASSWORD);
-  await page.getByRole('button', { name: t('auth.signIn.submit') }).click();
+  await openAccount(page, READER, 'Like Reader');
 
-  // The header shows the signed-in address.
-  await expect(page.getByText(DEMO_EMAIL)).toBeVisible();
+  // The header names the menu after the reader — see `accountName` in
+  // `app-header.tsx`. Scoped to the navigation, because the profile page this
+  // lands on carries the same name in its heading.
+  await expect(
+    page.getByRole('navigation').getByRole('button', { name: 'Like Reader' }),
+  ).toBeVisible();
 
   await page.goto('/');
   // A drawing is voted on at its own address: the grid on the home shows the
   // sprite and its title, and its one link is the way to the rest.
   await page.getByRole('article').first().getByRole('link').click();
 
-  // Toggled from whatever the seed left rather than from an assumed state: it
-  // ranks the feed by like count, so which of the top sprites this account has
-  // already liked is its business, not the test's.
+  // Toggled from whatever it finds rather than from an assumed state. A brand
+  // new account has voted on nothing, so this reads false today — and the spec
+  // does not depend on that, because what it is about is the round trip, not
+  // the starting point.
   //
   // Found by the attribute rather than by a role and a name: the control is the
   // page's only toggle, and its name follows what pressing it would do — which

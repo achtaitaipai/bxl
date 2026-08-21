@@ -12,15 +12,23 @@ Better Auth, and `@repo/db` cannot import `@repo/auth` without a cycle.
 pnpm db:seed       # demo accounts + demo sprites; safe to re-run
 ```
 
-Then sign in with `demo@example.com` / `demo1234`.
+**Nobody can sign in as these accounts.** Google is the only door and a seed
+cannot walk through it — there is no password to write down and no consent
+screen a script can answer — so the rows go in through drizzle and no `account`
+row is written at all. What they are for is a feed with bylines on it, profiles
+with something to read, and notifications with somebody to be from. To _be_ one
+of them, open your own account and draw.
 
-Re-running is a no-op: accounts are looked up by email before being signed up,
-and the sprites are skipped entirely as soon as the table holds a single row. To
+Re-running is a no-op: accounts are looked up by email before being written, and
+the sprites are skipped entirely as soon as the table holds a single row. To
 start over, drop the rows first.
 
 It refuses to run when `NODE_ENV` is `production`, before it touches the
-database. `DEMO_PASSWORD` is written down here, so seeding a production database
-would not add fixtures — it would publish logins to it.
+database. It was written when there was a shared password in this package, so
+seeding a deployment would have published logins to it; there is no password
+here any more and the guard has stayed, for what it inserts — three accounts
+nobody owns and forty drawings nobody drew, into a feed real readers would then
+be scrolling.
 
 ## The notifications it writes
 
@@ -40,10 +48,10 @@ state looks like rather than one uniform wall.
 The data lives under `src/data/`, one file per table, and `src/index.ts` holds
 the insertion logic:
 
-| File                  | Contains                                         |
-| --------------------- | ------------------------------------------------ |
-| `src/data/users.ts`   | `DEMO_USERS` and the shared `DEMO_PASSWORD`      |
-| `src/data/sprites.ts` | `SPRITES`, four per category of `@repo/contract` |
+| File                  | Contains                                          |
+| --------------------- | ------------------------------------------------- |
+| `src/data/users.ts`   | `DEMO_USERS` — bylines, with no credential behind |
+| `src/data/sprites.ts` | `SPRITES`, four per category of `@repo/contract`  |
 
 The sprite categories come from `@repo/contract/sprite`, so an entry with an unknown
 category fails at `pnpm check-types` rather than at insert time. When you drop

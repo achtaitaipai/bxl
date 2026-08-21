@@ -90,6 +90,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           echo 'BETTER_AUTH_SECRET=ci-only-never-signs-anything-ci-only' > .env
+          # `pnpm auth:generate` loads the Better Auth config, which reads these
+          # two. Nothing is sent to Google: the CLI only walks the config for
+          # the tables its plugins declare.
+          echo 'GOOGLE_CLIENT_ID=ci-only-never-used' >> .env
+          echo 'GOOGLE_CLIENT_SECRET=ci-only-never-used' >> .env
           pnpm auth:generate          # must precede db:generate, which reads its output
           pnpm db:generate
           pnpm --filter @repo/web generate-routes
@@ -163,6 +168,8 @@ jobs:
             -v baxel-ci-data:/app/data \
             -e DATABASE_URL=file:/app/data/baxel.db \
             -e BETTER_AUTH_SECRET=ci-only-never-signs-anything-ci-only \
+            -e GOOGLE_CLIENT_ID=ci-only-never-used \
+            -e GOOGLE_CLIENT_SECRET=ci-only-never-used \
             -e CORS_ORIGIN=http://localhost:3000 \
             -e PUBLIC_SERVER_URL=http://localhost:3001 \
             -e RUN_MIGRATIONS_ON_BOOT=true \
@@ -237,11 +244,14 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @repo/e2e exec playwright install-deps chromium
 
-      # The stack's ports, URLs and database come from `packages/e2e/src/config.ts`,
-      # which injects them into the two dev servers itself. BETTER_AUTH_SECRET
-      # is the one value it cannot invent — the schema requires 32 characters
-      # and gives no default — and turbo forwards it because `test:e2e` lists it
-      # in turbo.json. Nothing is signed with it beyond this run.
+      # The stack's ports, URLs, database and OAuth provider come from
+      # `packages/e2e/src/config.ts`, which injects them into the servers it
+      # starts — the suite signs in through an OpenID provider of its own rather
+      # than through Google, see `packages/e2e/src/oidc-server.ts`.
+      # BETTER_AUTH_SECRET is the one value it cannot invent — the schema
+      # requires 32 characters and gives no default — and turbo forwards it
+      # because `test:e2e` lists it in turbo.json. Nothing is signed with it
+      # beyond this run.
       - name: Test e2e
         env:
           BETTER_AUTH_SECRET: ci-only-never-signs-anything-ci-only

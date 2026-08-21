@@ -1,10 +1,48 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openAccount } from '#sign-in';
 
-// Duplicated from packages/seed/src/data/users.ts, which exposes no export map
-// to import them from. Keep the two in step.
-const DEMO_EMAIL = 'demo@example.com';
-const DEMO_PASSWORD = 'demo1234';
+/**
+ * A drawing of one's own, published.
+ *
+ * Both tests here need an author with something to be liked, and neither can
+ * borrow one from the seed any more: its accounts have no credential behind
+ * them — Google is the only door — so they are bylines to read, never sessions
+ * to hold.
+ *
+ * The row and the colour are arguments because `sprite_pixels_unique` makes a
+ * published drawing a claim, and these sprites outlive the run: two identical
+ * ones inside one suite is the second one refused.
+ */
+async function publish(
+  page: Page,
+  { title, color, row }: { title: string; color: string; row: number },
+): Promise<void> {
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: t('header.newSprite') })
+    .click();
+  await page.getByLabel(t('sprite.form.title')).fill(title);
+  // The category is asked rather than defaulted — the studio opens on an empty
+  // select — so it is answered here or nothing publishes.
+  await page
+    .getByLabel(t('sprite.form.category'))
+    .selectOption({ label: t('sprite.category.people') });
+
+  await page.getByRole('radio', { name: color }).click();
+  const canvas = page.getByRole('grid', { name: t('sprite.form.canvas') });
+  const painted = canvas.getByRole('row').nth(row);
+  await painted.getByRole('gridcell').nth(1).click();
+  await painted.getByRole('gridcell').nth(5).click();
+
+  await page.getByRole('button', { name: t('newSprite.submit') }).click();
+  await page
+    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
+    .click();
+  // A published sprite lands on its author's own profile.
+  await expect(page).toHaveURL(/\/u\//);
+}
 
 /**
  * The one thing no server test can prove: that a like reaches its author's
@@ -13,10 +51,9 @@ const DEMO_PASSWORD = 'demo1234';
  * Two contexts rather than two pages, because the whole point is two sessions —
  * pages in one context share a cookie jar, and both would be the same reader.
  *
- * The actor is a guest rather than a second demo account, and deliberately: the
- * seed gives every demo account likes it already holds, and a like the author
- * has already been told about is announced once and no more. A guest is a reader
- * who has done nothing yet, so the notification below is certain to be new.
+ * The actor is a guest rather than a second account, and deliberately: a guest
+ * is a reader who has done nothing yet, so the notification below is certain to
+ * be new rather than one the author was told about earlier in the run.
  */
 test('an author is told about a like without reloading', async ({
   browser,
@@ -26,29 +63,29 @@ test('an author is told about a like without reloading', async ({
   const author = await authorContext.newPage();
   const reader = await readerContext.newPage();
 
-  await author.goto('/sign-in');
-  await author.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
-  await author.getByLabel(t('auth.field.password')).fill(DEMO_PASSWORD);
-  await author.getByRole('button', { name: t('auth.signIn.submit') }).click();
-  await expect(author.getByText(DEMO_EMAIL)).toBeVisible();
+  const stamp = Date.now();
 
-  // Where the author's own drawings are, by the handle the seed minted — which
-  // is random, so it is read off the page rather than written down here.
-  await author.getByRole('button', { name: DEMO_EMAIL }).click();
-  await author.getByRole('menuitem', { name: t('header.myProfile') }).click();
-  await expect(author).toHaveURL(/\/u\//);
+  await author.goto('/sign-in');
+  await openAccount(
+    author,
+    { sub: `e2e-told-${stamp}`, email: `e2e-told-${stamp}@example.test` },
+    'Ada Told',
+  );
+  await publish(author, {
+    title: `Told sprite ${stamp}`,
+    color: t('sprite.color.green'),
+    row: 2,
+  });
+  // Publishing left the author on their own page, which is the address the
+  // reader is about to be sent to.
   const profileUrl = author.url();
 
   const bell = author.getByRole('banner').getByRole('button', {
     name: new RegExp(`^(${t('notification.bell')}|\\d+ unread)`),
   });
 
-  // The seed leaves lines waiting, so the badge starts somewhere. Opening the
-  // panel settles it — and it is from a settled bell that the arrival below is
-  // legible as an arrival.
-  await bell.click();
-  await expect(author.getByText(t('notification.seeAll'))).toBeVisible();
-  await author.keyboard.press('Escape');
+  // A brand new account, so the bell starts quiet on its own: it is from a
+  // settled bell that the arrival below is legible as an arrival.
   await expect(bell).toHaveAccessibleName(t('notification.bell'));
 
   // Meanwhile, in the other browser: a reader with no history at all.
@@ -122,35 +159,25 @@ test('an upgraded guest is still told, on the same tab', async ({
     .getByRole('button', { name: t('auth.guest.name') });
   await expect(guestMenu).toBeVisible();
 
-  await author
-    .getByRole('banner')
-    .getByRole('link', { name: t('header.newSprite') })
-    .click();
-  await author.getByLabel(t('sprite.form.title')).fill(title);
-  await author
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: t('sprite.category.people') });
-  await author.getByRole('radio', { name: t('sprite.color.blue') }).click();
-  const canvas = author.getByRole('grid', { name: t('sprite.form.canvas') });
-  const row = canvas.getByRole('row').nth(6);
-  await row.getByRole('gridcell').nth(1).click();
-  await row.getByRole('gridcell').nth(5).click();
-  await author.getByRole('button', { name: t('newSprite.submit') }).click();
-  await author
-    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
-    .click();
-  await expect(author).toHaveURL(/\/u\//);
+  await publish(author, {
+    title,
+    color: t('sprite.color.blue'),
+    row: 6,
+  });
 
   // The upgrade — and from here on the tab is left alone.
   await guestMenu.click();
   await author.getByRole('menuitem', { name: t('header.signUp') }).click();
-  await author.getByLabel(t('auth.field.name')).fill('Ada Upgraded');
-  await author.getByLabel(t('auth.field.email')).fill(email);
-  await author.getByLabel(t('auth.field.password')).fill('e2e-password');
-  await author.getByRole('button', { name: t('auth.signUp.submit') }).click();
+  await openAccount(
+    author,
+    { sub: `e2e-upgraded-${stamp}`, email },
+    'Ada Upgraded',
+  );
   await expect(author).toHaveURL(/\/u\//);
   await expect(
-    author.getByRole('navigation').getByRole('button', { name: email }),
+    author
+      .getByRole('navigation')
+      .getByRole('button', { name: 'Ada Upgraded' }),
   ).toBeVisible();
 
   const bell = author.getByRole('banner').getByRole('button', {
@@ -161,12 +188,17 @@ test('an upgraded guest is still told, on the same tab', async ({
   await expect(bell).toHaveAccessibleName(t('notification.bell'));
   const profileUrl = author.url();
 
-  // A demo account this time, since the guest slot is taken by the author.
+  // A second account this time, since the guest slot is taken by the author.
+  const readerEmail = `e2e-upreader-${stamp}@example.test`;
   await reader.goto('/sign-in');
-  await reader.getByLabel(t('auth.field.email')).fill(DEMO_EMAIL);
-  await reader.getByLabel(t('auth.field.password')).fill(DEMO_PASSWORD);
-  await reader.getByRole('button', { name: t('auth.signIn.submit') }).click();
-  await expect(reader.getByText(DEMO_EMAIL)).toBeVisible();
+  await openAccount(
+    reader,
+    { sub: `e2e-upreader-${stamp}`, email: readerEmail },
+    'Ada Reader',
+  );
+  await expect(
+    reader.getByRole('navigation').getByRole('button', { name: 'Ada Reader' }),
+  ).toBeVisible();
 
   await reader.goto(profileUrl);
   await reader.getByRole('article').first().getByRole('link').click();

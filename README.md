@@ -31,7 +31,7 @@ two tiles look alike, and the database says so rather than the service.
 | ---------- | ------------------------------------------------------------------------------- |
 | API        | [tRPC 11](https://trpc.io) on [Hono](https://hono.dev), Node server             |
 | Database   | SQLite (libSQL) + [Drizzle ORM](https://orm.drizzle.team), migrations committed |
-| Auth       | [Better Auth](https://better-auth.com), email + password, guest sessions        |
+| Auth       | [Better Auth](https://better-auth.com), Google only, guest sessions             |
 | Front end  | React 19, Vite, TanStack Router / Query / Form                                  |
 | Styling    | Tailwind CSS 4 + [Ark UI](https://ark-ui.com), Storybook for `@repo/ui`         |
 | Validation | Zod schemas shared by server and browser (`@repo/contract`)                     |
@@ -52,8 +52,16 @@ pnpm dev
 ```
 
 The web app runs on [http://localhost:3000](http://localhost:3000), the API on
-[http://localhost:3001](http://localhost:3001). Sign in with
-`demo@example.com` / `demo1234`.
+[http://localhost:3001](http://localhost:3001).
+
+Signing in wants a Google OAuth client of your own: create one at
+[the credentials console](https://console.cloud.google.com/apis/credentials),
+register `http://localhost:3001/api/auth/callback/google` as an authorised
+redirect URI, and put the pair in `.env` as `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`. Until then « Continue as a guest » opens a session that
+can draw and publish like any other — and keeps everything it drew when it later
+becomes an account. The seeded accounts cannot be signed into at all; they are
+there to fill the feed.
 
 `pnpm db:migrate` failing on a table that already exists means the migration
 history moved under a database you already had — the baseline was regenerated
@@ -192,6 +200,10 @@ migrations run either at boot or as a release step, and `TRUSTED_PROXY_HOPS` /
 migration waits for that migration to finish, then exits without opening the
 server port.
 
-Email delivery is still a stub: `sendEmail` in `packages/auth/src/email.ts` logs
-and sends nothing. Every caller goes through it, so wiring a real provider
-(Resend, Postmark, SES…) is a change to that one function.
+Nothing sends email, and nothing needs to. The two callers there ever were —
+a password reset and an address verification — went with the passwords: Google
+is the only door, so recovering an account is Google's problem and the address
+arrives already verified. Notifications live in the `notification` table and are
+pushed over SSE. The day a transactional mail is genuinely wanted — an account
+closed, a drawing taken down — a transport has to be chosen; until then there is
+no stub pretending one exists.

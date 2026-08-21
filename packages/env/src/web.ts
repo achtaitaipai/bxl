@@ -32,6 +32,18 @@ export const env = createEnv({
     PUBLIC_SERVER_URL: isProduction
       ? serverUrl
       : serverUrl.default('http://localhost:3001'),
+    // The provider id the sign-in button names, when it is not Google.
+    //
+    // `pnpm test:e2e` sets it, and nothing else ever does. Google's token
+    // endpoint is hardcoded inside better-auth, so a suite cannot stand a fake
+    // Google up on localhost — it stands up a real OpenID provider instead, and
+    // this is the one line of the app that has to know. Everything after the
+    // click is the same code either way: the same callback, the same account
+    // linking, the same hook that draws a name.
+    //
+    // Baked into the bundle like every PUBLIC_ var, so a production build that
+    // never sets it cannot be talked into naming anything but Google.
+    PUBLIC_E2E_OAUTH_PROVIDER: z.string().optional(),
   },
   runtimeEnv: viteEnv,
   emptyStringAsUndefined: true,

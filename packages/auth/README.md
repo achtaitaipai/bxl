@@ -1,14 +1,26 @@
 # @repo/auth
 
 Authentication built on [Better Auth](https://better-auth.com), storing its data
-through `@repo/db` with the Drizzle adapter. Email and password only for now.
+through `@repo/db` with the Drizzle adapter.
+
+**Google, and nothing else.** There is one button, and it signs in and opens an
+account indifferently — Better Auth decides which of the two happened and says
+so by sending a new account to `/welcome` instead of home. There is no password
+anywhere in this package, which is the point: a password nobody can reset needs
+a mailer, and a mailer was the one piece this project did not want to own before
+going live. Recovering an account is Google's problem now, and the address it
+returns arrives already verified.
+
+The guest session is what keeps a single provider from being a locked door:
+anyone can draw and publish without an account at all, and keeps everything they
+drew when they later open one. See **Guests** below.
 
 ## Exports
 
-| Import              | Runs in | Contains                                                                                                        |
-| ------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
-| `@repo/auth`        | Node    | `auth`, `sendEmail`, `transferGuestContent` (for its test alone — see Guests), and the `Session` / `User` types |
-| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signUp` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types   |
+| Import              | Runs in | Contains                                                                                                  |
+| ------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `@repo/auth`        | Node    | `auth`, `transferGuestContent` and `randomName` (for their tests alone), and the `Session` / `User` types |
+| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types        |
 
 The two entries are deliberately separate: `src/client.ts` must never import
 `#auth`, or the server runtime (`@repo/db`, `@libsql/client`) would end up in the browser
@@ -117,11 +129,39 @@ is down.
 only tier with a database behind it — and
 `packages/e2e/tests/guest-upgrade.spec.ts` proves Better Auth actually calls it.
 
-In `apps/web`, `/sign-in` and `/sign-up` both carve out guests in `beforeLoad`
-(a live session normally redirects away, and signing up _from_ a guest session is
-the whole mechanism), and the header menu offers them « Create an account ». There
-is no second « continue as a guest » button once a guest has one — the endpoint
-answers a second anonymous sign-in with a 400.
+In `apps/web`, `/sign-in` carves out guests in `beforeLoad` (a live session
+normally redirects away, and signing in _from_ a guest session is the whole
+mechanism), and the header menu offers them « Create an account » — pointing at
+that same page, since it is the only door there is. There is no second
+« continue as a guest » button once a guest has one: the endpoint answers a
+second anonymous sign-in with a 400, so the page hides it from them.
+
+## The name an account is born with
+
+Google offers a display name, and this package throws it away. Writing it to
+`user.name` would put civil names on every byline by default, on a site where
+everyone has always chosen what they are called — so `src/random-name.ts` draws
+a pseudonym instead (« Cobalt Newt »), and the sign-up hook writes that.
+
+Two consequences worth knowing:
+
+- **`resolveName` has one answer to a collision: number it.** It used to have
+  two — a guest was numbered, somebody signing up was refused in the field,
+  because the name was theirs and they could type another. Nobody types a name
+  at creation any more, so there is nothing to refuse. The refusal moved to
+  `updateProfile` in `@repo/api`, where a rename is a name somebody just chose
+  and a `CONFLICT` is a sentence they can act on.
+- **`/welcome` is an offer, not a gate.** A new account lands there through
+  `newUserCallbackURL` and can rename itself with the profile form it already
+  has. Skipping is a real answer, because « Cobalt Newt » is a name rather than
+  a placeholder — which is exactly why the list is drawn from and not derived.
+
+The word lists are short and hand-picked, unlike the vendored thousands
+`apps/web/src/features/sprite/random-title.ts` uses for drawings. Sixty-four
+nouns is a list one person can read to the end, and it has been read: nothing in
+it doubles as an insult, because the pairing is somebody's name for as long as
+they keep it. `packages/api/tests/random-name.test.ts` walks all four thousand
+pairs and proves each one folds to a legal, numberable address.
 
 ## Cookies across sites
 
@@ -139,6 +179,15 @@ It is a variable rather than something derived from `CORS_ORIGIN` and
 suffix list — `foo.github.io` and `bar.github.io` are different sites — and a
 wrong guess here signs everyone out.
 
+**`strict` is not an option, and the reason is the guest upgrade.** The anonymous
+plugin links a guest to their new account from a hook on the OAuth callback, and
+it finds the guest by reading their session cookie off that request — a request
+the browser makes on its way back from Google, as a top-level navigation from
+another origin. `lax` sends the cookie on exactly that; `strict` withholds it.
+Nothing would error: the callback would simply see no guest, open a fresh
+account, and the sprites drawn as a guest would be cascaded away with the guest.
+`guest-upgrade.spec.ts` is what would notice.
+
 ## In the web app
 
 The browser reads its session from Better Auth directly, not through tRPC: there
@@ -146,8 +195,19 @@ is no `session` procedure to call. `apps/web/src/features/auth/api/session.ts`
 wraps `authClient.getSession()` in a single TanStack Query entry,
 so the `beforeLoad` guards and the components read one cache. Guarded pages go
 under `src/app/routes/_authenticated/`, whose layout route redirects to
-`/sign-in?redirect=…` when there is no session. After any sign-in, sign-up or
-sign-out, call `invalidateSession(queryClient)` so guards and UI agree.
+`/sign-in?redirect=…` when there is no session.
+
+Signing in is the one flow that does not come back through this cache on its
+own. `signIn.social` ends in a full-page navigation to Google, so there is no
+`onSuccess` in the tab that started it — the page landed on afterwards is a cold
+boot of the app, which reads the session for the first time anyway. Only the
+guest button and sign-out call `invalidateSession(queryClient)`.
+
+One thing does not survive that round trip: the way back a page carries on its
+history entry, which `useBackTo` explains. `features/auth/api/pending-back-to.ts`
+parks it in `sessionStorage` before the redirect and puts it back on the entry
+the browser lands on. The like somebody clicked needs none of that — it rides in
+`?like=` inside `?redirect=`, which is what the address was for.
 
 Both the tRPC client and the auth client send `credentials: 'include'`; the
 server's CORS `origin` and Better Auth's `trustedOrigins` both come from
@@ -156,10 +216,35 @@ server's CORS `origin` and Better Auth's `trustedOrigins` both come from
 ## Environment
 
 `BETTER_AUTH_SECRET` is required and has no fallback — a default would silently
-ship to production. Generate one with `openssl rand -base64 32`. `baseURL` comes
-from `PUBLIC_SERVER_URL` and `trustedOrigins` from `CORS_ORIGIN`, so there is no
-separate auth URL to keep in sync. This package reads no other variable: who the
-caller is comes in on a header, not from the environment — see below.
+ship to production. Generate one with `openssl rand -base64 32`.
+
+`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are required for the same reason
+and with the same lack of a default: a server that boots without them is one
+nobody can sign into, and finding that out from a redirect loop is worse than
+finding it out from a refused boot. The authorised redirect URI registered with
+Google is `${PUBLIC_SERVER_URL}/api/auth/callback/google`, one per environment —
+so `PUBLIC_SERVER_URL` has to be an address a browser can reach, not an origin
+internal to the cluster.
+
+`baseURL` comes from `PUBLIC_SERVER_URL` and `trustedOrigins` from
+`CORS_ORIGIN`, so there is no separate auth URL to keep in sync. `CORS_ORIGIN`
+carries more weight than it used to: every `callbackURL` is validated against
+`trustedOrigins`, and `onAPIError.errorURL` points into the web app so that a
+cancelled sign-in lands on `/sign-in` rather than on Better Auth's own page at
+the API's origin.
+
+`E2E_OAUTH_ISSUER_URL` is the last one, and it is unset everywhere but
+`pnpm test:e2e`. Google's token endpoint is hardcoded inside Better Auth — a
+provider's `authorizationEndpoint` can be pointed at localhost, its token
+exchange cannot — so a suite that drives the real button drives a real provider
+of its own instead; see `packages/e2e/src/oidc-server.ts`. Its presence is what
+mounts a second provider, and `@repo/env/server` refuses to boot with it set
+unless `NODE_ENV=test`. Stated that way round on purpose: a rule that only fired
+on `production` would leave the door open on any deployment that never set the
+variable at all, which is every deployment that starts the bundle outside the
+image.
+
+Who the caller is comes in on a header, not from the environment — see below.
 
 ## Rate limiting
 
@@ -173,12 +258,22 @@ Every `/api/auth/*` route is rate limited. Two defaults are overridden:
   at the cost of one write per auth request. Switching back to `'memory'` is a
   one-word change, but the table then stops being generated.
 
-On top of Better Auth's global 100 requests per 10 seconds, `customRules` sets
-sign-in to 10 per minute and sign-up to 5 per minute — its own default of 3 per
-10 seconds punishes an ordinary typo. **Rule paths are relative to the base
-path**: Better Auth strips `/api/auth` before matching, so the key is
-`'/sign-in/email'`. Password-reset and verification-email routes keep their
-built-in 3 per minute once those flows are switched on.
+On top of Better Auth's global 100 requests per 10 seconds, `customRules` widens
+three paths from its own default of 3 per 10 seconds, which punishes somebody
+who clicked twice: the outbound `/sign-in/social`, the returning `/callback/*`,
+and `/sign-in/anonymous`. The last two are generous on purpose — the counter is
+keyed by IP, and an office or a classroom behind one address should not lock
+itself out halfway through a redirect, or five guests into the one thing the
+site invites people to do without an account.
+
+Two things about the keys:
+
+- **They are relative to the base path.** Better Auth strips `/api/auth` before
+  matching, so the key is `'/sign-in/social'`.
+- **They match by exact equality or by `*`, never as a route pattern.**
+  `'/callback/:id'` looks right, matches nothing, and leaves the return leg on
+  the strict default with no error and no log to say so. The key is
+  `'/callback/*'`.
 
 ### Who the counters are keyed by
 
@@ -215,18 +310,18 @@ from `@repo/i18n`.
 
 ## Emails
 
-`src/email.ts` is a mock transport: it logs instead of sending. Every mail goes
-through `sendEmail`, so switching to a real provider (Resend, Postmark, SES) is a
-change to that one function.
+There are none, and there is no transport waiting to be filled in.
 
-It writes through `@repo/logger`, so the line carries the request that triggered
-it. Recipient and subject come out at `info`; the body — which holds the
-verification link — only at `debug`, so a working link is not left sitting in a
-production log.
+The two that existed — a password reset and an address verification — went with
+the passwords. Google returns `email_verified`, so `user.emailVerified` arrives
+true on its own, and an account is recovered by recovering the Google account
+behind it. `user.email` is still stored, and still unique; it is what the header
+names the account menu after, and what makes the seed idempotent. Nothing sends
+to it.
 
-Email verification is wired but dormant — `sendVerificationEmail` is defined
-while `sendOnSignUp` and `requireEmailVerification` are both `false`. Flip them
-once a real transport is in place.
+The day a genuinely transactional mail is wanted — an account closed, a drawing
+taken down — a transport has to be chosen and this section rewritten. Better a
+gap than a stub that looks like a feature.
 
 ## Logging
 

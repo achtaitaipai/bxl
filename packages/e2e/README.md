@@ -8,7 +8,8 @@ milliseconds instead of a browser. What lives here is the paths that span every
 tier at once, and whose breakage no unit test would catch: the feed renders, a
 sprite has its own address, validation and sign-in errors surface, an account can
 sign up and publish, a sprite set aside as a draft leaves the feed and its own
-address, a like round-trips and replays after signing in, and a guest keeps what
+address, a like round-trips and replays after signing in, an account that has
+been here before comes back without being welcomed again, and a guest keeps what
 they drew when they open an account.
 
 ```sh
@@ -51,25 +52,56 @@ migrations on every run — including after a baseline that was regenerated
 rather than added to, which the migrator would otherwise replay against tables
 that already exist.
 
+## Signing in without Google
+
+The suite stands up its own OpenID provider — `src/oidc-server.ts`, started by
+`playwright.config.ts` like the two dev servers — and the app signs in through
+it instead of through Google. It has to: Better Auth hardcodes Google's token
+endpoint, so a fake Google on localhost gets as far as the redirect and no
+further.
+
+What that buys is that everything past the click is the code that ships. The
+callback, the account linking, the hook that draws a name, the redirect to
+`/welcome` — one path, whichever provider is at the other end. The alternatives
+were forging a session cookie, which skips exactly that, or keeping passwords
+alive under a test flag, which is a second way into every account guarded by a
+boolean.
+
+`src/sign-in.ts` is what the specs use:
+
+| Helper                              | For                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `becomes(identity)`                 | Says who the next sign-in is — including `refuse: true`, for cancel |
+| `signIn(page, identity)`            | An identity that has been here before                               |
+| `openAccount(page, identity, name)` | A new one: through `/welcome`, named so the address is knowable     |
+
+`openAccount` names the account rather than keeping the drawn one, and not for
+tidiness: a spec cannot predict `randomName()`, so it cannot know the address to
+assert on. Naming it buys one, and walks the screen every new account sees.
+
+The seeded accounts cannot be signed into at all — they have no credential
+behind them — so a spec that needs a session opens its own.
+
 ## Two constraints on new specs
 
-**The rate limiter is a per-run budget, not a per-test one.** Better Auth allows
-five sign-ups, five anonymous sign-ins and ten email sign-ins a minute, per IP —
-and locally every client is the same loopback address, so they all share one
-bucket. The whole suite runs in seconds, well inside one window, so what it
-spends is what the limiter sees at once:
+**The rate limiter is a per-run budget, not a per-test one.** Better Auth counts
+per IP, and locally every client is the same loopback address, so every spec
+shares one bucket. The whole suite runs in well under a minute — inside a single
+window — so what it spends is what the limiter sees at once:
 
-| Endpoint             | Allowed | Spent | By                                        |
-| -------------------- | ------: | ----: | ----------------------------------------- |
-| `/sign-up/email`     |       5 |     3 | `publish`, `like-replay`, `guest-upgrade` |
-| `/sign-in/anonymous` |       5 |     3 | `guest`, `like-replay`, `guest-upgrade`   |
-| `/sign-in/email`     |      10 |     2 | `like`, `sign-in-error`                   |
+| Endpoint             | Allowed | Spent | By                                                               |
+| -------------------- | ------: | ----: | ---------------------------------------------------------------- |
+| `/sign-in/oauth2`    |      60 |    10 | every spec that opens an account, plus `returning` a second time |
+| `/sign-in/anonymous` |      20 |     5 | `guest`, `like-replay`, `guest-upgrade`, `notification` (twice)  |
 
-Two spare sign-ups and two spare guest sign-ins, and that is the whole margin —
-which is also why `workers: 1`. **The table is the only tally: update it with the
-spec**, and where a new flow needs a session it does not itself test, prefer
-signing in over signing up — that column is the one with room. A spec that signs
-up needs a unique email, since the account outlives the run.
+Roomier than it was, and deliberately so on both rows: the sign-in path is the
+suite's own provider, which guards nothing, and the guest path was raised in
+`packages/auth` for a reason that has nothing to do with tests — see the comment
+on `/sign-in/anonymous` there.
+
+**The table is still the only tally: update it with the spec.** Signing in costs
+a redirect through `oidc-server.ts` and a unique `sub`, since the account
+outlives the run.
 
 The specs themselves say nothing about the budget on purpose. A count written
 next to a `test()` is a count that goes stale the day another spec is added, and

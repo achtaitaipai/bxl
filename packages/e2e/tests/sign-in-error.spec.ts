@@ -1,16 +1,21 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { becomes } from '#sign-in';
 
-test('a rejected sign-in is worded by the app', async ({ page }) => {
+test('a refused sign-in is worded by the app', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByLabel(t('auth.field.email')).fill('demo@example.com');
-  await page.getByLabel(t('auth.field.password')).fill('definitely-wrong');
-  await page.getByRole('button', { name: t('auth.signIn.submit') }).click();
 
-  // Better Auth words this one "Invalid email or password", and only its `code`
-  // is stable enough to key on. Asserting the app's own sentence says the mapping
-  // in `auth-error.ts` still covers the failure a visitor hits most.
+  // Consent withheld, which is the one failure a visitor can cause on purpose.
+  // It comes back the long way round — the provider redirects to the callback
+  // with `?error=`, and Better Auth redirects that on to `errorCallbackURL`,
+  // which is this page again. So the assertion is not only that the sentence is
+  // ours: it is that a failure crossing two origins still arrives somewhere a
+  // reader can read it.
+  await becomes({ sub: 'e2e-refused', refuse: true });
+  await page.getByRole('button', { name: t('auth.signIn.google') }).click();
+
+  await expect(page).toHaveURL(/\/sign-in\?.*error=/);
   await expect(page.getByRole('alert')).toHaveText(
-    t('auth.error.invalidCredentials'),
+    t('auth.signIn.googleFailed'),
   );
 });

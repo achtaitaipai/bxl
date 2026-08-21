@@ -1,23 +1,22 @@
-import type { TranslateFn, TranslationKey } from '@repo/i18n';
+import type { TranslateFn } from '@repo/i18n';
 
 const TOO_MANY_REQUESTS = 429;
 
 /**
- * The Better Auth failures a visitor can actually cause, mapped to wording of
- * ours. Everything else — a provider outage, a malformed request — is left to
- * the caller's own fallback rather than shown as Better Auth's English.
- */
-const MESSAGE_KEYS = {
-  INVALID_EMAIL_OR_PASSWORD: 'auth.error.invalidCredentials',
-  USER_ALREADY_EXISTS: 'auth.error.emailTaken',
-  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'auth.error.emailTaken',
-} as const satisfies Record<string, TranslationKey>;
-
-/**
- * Better Auth answers a failure with its own English sentence, a stable `code`
- * in the body, and — when rate limiting — an `X-Retry-After` in seconds. The
- * code is what to key on; the header is advisory and missing when the server
- * does not expose it through CORS.
+ * The one Better Auth failure a visitor can read something useful into.
+ *
+ * There used to be a table of codes here — a wrong password, an email already
+ * taken — because a form could tell somebody which of their two fields to fix.
+ * There are no fields any more: what remains is « we asked Google and it did not
+ * work », and no code Better Auth returns for that is a sentence to show a
+ * reader. `unable_to_get_user_info` names a thing to grep the log for, not a
+ * thing to do. So the callers word the failure themselves and the codes stay
+ * where they belong, in the log — the same call this file already made about
+ * everything it did not list.
+ *
+ * Rate limiting is the exception, and the reason this function still exists: it
+ * is the one failure whose answer is « wait, then try again », and the wait is a
+ * number only the response knows.
  */
 export function authErrorMessage(
   t: TranslateFn,
@@ -33,11 +32,7 @@ export function authErrorMessage(
       : t('auth.rateLimit.retry');
   }
 
-  const key = error.code
-    ? MESSAGE_KEYS[error.code as keyof typeof MESSAGE_KEYS]
-    : undefined;
-
-  // Empty rather than the English: the caller owns the fallback wording, so it
-  // stays translatable and screen-specific.
-  return key ? t(key) : '';
+  // Empty rather than Better Auth's English: the caller owns the fallback
+  // wording, so it stays translatable and screen-specific.
+  return '';
 }

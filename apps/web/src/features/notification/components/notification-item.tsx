@@ -50,7 +50,7 @@ export function NotificationItem({
   return (
     <li>
       <Link
-        to="/$slug"
+        to="/s/$slug"
         params={{ slug }}
         onClick={() => onFollow(notification.id)}
         // `read_at` is what colours the line, never `opened_at`: glancing at the

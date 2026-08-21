@@ -158,7 +158,7 @@ export function SpriteSpecimen({
           <>
             <span aria-hidden>·</span>
             <Link
-              to="/$slug"
+              to="/s/$slug"
               params={{ slug: forkedFrom.slug }}
               // The way back for the page being opened, on the history entry
               // this click creates — see `useBackTo`.

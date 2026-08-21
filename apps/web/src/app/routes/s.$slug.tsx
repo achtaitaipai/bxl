@@ -28,11 +28,19 @@ import { pageTitle } from '#/utils/document-title';
 /**
  * One sprite, at the address the feed advertises.
  *
- * The last route of the tree: a single dynamic segment at the root matches any
- * one-segment URL, and TanStack ranks static segments above it, so `/sign-in`
- * and `/u/charles` are still themselves. Everything else that used to be a
- * 404 now arrives here — which is why an unclaimed address has to become one
- * again, in the loader.
+ * Under `/s/` rather than at the root, where it used to be. A single dynamic
+ * segment at the root matched *every* one-segment URL: TanStack ranks static
+ * segments above it, so `/sign-in` and `/terms` stayed themselves, but the cost
+ * was paid the other way round — a sprite slugged `terms` was a sprite nobody
+ * could open, and every route added at the root took another word out of the
+ * authors' hands, silently and retroactively. A prefix ends that whole class of
+ * conflict: the two namespaces stop being one.
+ *
+ * What it also gives back is the app's own 404. Unclaimed one-segment addresses
+ * no longer arrive here to be turned into one — they match nothing and
+ * `defaultNotFoundComponent` answers. The `notFound()` in the loader below stays
+ * all the same: it is the answer to a slug that is well-formed and belongs to
+ * nobody, which is a different question from an address that is not a sprite's.
  */
 // One thing travels with the slug, and it is not about the sprite: what the
 // reader was in the middle of doing when they got here.
@@ -51,7 +59,7 @@ const searchInput = z.object({
   like: spriteId.optional().catch(undefined),
 });
 
-export const Route = createFileRoute('/$slug')({
+export const Route = createFileRoute('/s/$slug')({
   validateSearch: searchInput,
   loader: async ({ context: { queryClient }, params: { slug } }) => {
     try {
@@ -150,12 +158,21 @@ function SpritePage() {
     // The gutters are the route's rather than the specimen's, so the message
     // below sits exactly where the page it is waiting for will.
     //
+    // The two axes answer different questions, which is why they step at
+    // different widths. **Horizontally** these are the app's gutters —
+    // `px-4 sm:px-8`, the same pair the header and the feed use — because the
+    // header is `w-full` above every page and a fiche that indented further
+    // than it read as the header changing shape on the way in. **Vertically**
+    // they are this route's own: the page is exactly one screen and never
+    // scrolls, so the padding is what the specimen has left to fit in, and it
+    // opens up a breakpoint later than the gutters do.
+    //
     // And the height is the route's too: one screen, less the header pinned
     // above it. `dvh` rather than `vh`, because on a phone the two differ by
     // the browser's own bar — and a fiche that fits in `vh` is a fiche whose
     // controls sit under that bar. Nothing here scrolls, so what the reader
     // sees is the whole page.
-    <main className="mx-auto flex h-[calc(100dvh-var(--app-header))] w-full max-w-6xl flex-col px-6 py-4 md:px-12 md:py-6">
+    <main className="mx-auto flex h-[calc(100dvh-var(--app-header))] w-full max-w-6xl flex-col px-4 py-4 sm:px-8 md:py-6">
       {sprite.data ? (
         <SpriteSpecimen
           sprite={sprite.data}

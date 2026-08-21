@@ -41,6 +41,10 @@
         "DATABASE_URL",
         "TEST_DATABASE_URL",
         "BETTER_AUTH_SECRET",
+        // Required by `@repo/env/server`, which `@repo/db` pulls in — no test
+        // here signs in. See `tests/env.ts`.
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
         "LOG_LEVEL"
       ]
     },
@@ -54,6 +58,13 @@
         "PUBLIC_SERVER_URL",
         "SERVER_PORT",
         "WEB_PORT",
+        // The suite signs in through a provider of its own rather than through
+        // Google — `packages/e2e/src/config.ts` sets all four on the servers it
+        // starts, and these are the names.
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "E2E_OAUTH_ISSUER_URL",
+        "PUBLIC_E2E_OAUTH_PROVIDER",
         "LOG_LEVEL"
       ]
     },
@@ -82,7 +93,16 @@
     },
     "db:seed": {
       "cache": false,
-      "env": ["DATABASE_URL", "BETTER_AUTH_SECRET", "PUBLIC_SERVER_URL"]
+      // The seed stopped going through Better Auth — it writes `user` rows
+      // straight through drizzle — but `@repo/db` still pulls the whole server
+      // env in, so what the schema requires is still required here.
+      "env": [
+        "DATABASE_URL",
+        "BETTER_AUTH_SECRET",
+        "PUBLIC_SERVER_URL",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET"
+      ]
     },
     "db:studio": {
       "cache": false,

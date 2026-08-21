@@ -7,7 +7,7 @@ business logic here, that lives in `@repo/api`.
 
 ```sh
 pnpm dev                             # from the repo root, starts every app
-pnpm --filter @repo/server dev       # this app alone, tsx watch
+pnpm --filter @repo/server dev       # this app alone, tsx watch (.env included)
 pnpm --filter @repo/server build     # tsdown → dist/index.mjs
 pnpm --filter @repo/server start     # runs the built bundle
 pnpm --filter @repo/server lint

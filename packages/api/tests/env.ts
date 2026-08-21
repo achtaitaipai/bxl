@@ -54,4 +54,11 @@ export function applyTestEnv(): void {
   // `process.env`, which `??=` would keep and `emptyStringAsUndefined` would
   // then hand to the schema as undefined. Empty is unset here, as it is there.
   process.env.BETTER_AUTH_SECRET ||= 'test-only-never-signs-anything!!';
+  // Required by the schema, and for the same reason as the secret above:
+  // `@repo/db` pulls the whole server env in, and the env does not know that
+  // this tier never mounts the auth handler. Nothing here signs in — the
+  // fixtures write `user` rows straight through drizzle, see `helpers/db.ts` —
+  // so these are two strings that exist and are never sent anywhere.
+  process.env.GOOGLE_CLIENT_ID ||= 'test-only-never-used';
+  process.env.GOOGLE_CLIENT_SECRET ||= 'test-only-never-used';
 }

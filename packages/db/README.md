@@ -169,7 +169,7 @@ pnpm db:seed       # demo accounts + demo sprites and their likes; safe to re-ru
 
 The script itself lives in `@repo/seed`, not here: it creates its accounts
 through Better Auth, and `@repo/db` cannot import `@repo/auth` without a cycle.
-It signs in with `demo@example.com` / `demo1234`.
+The accounts it writes cannot be signed into — see `packages/seed/README.md`.
 
 ## Adding a table
 

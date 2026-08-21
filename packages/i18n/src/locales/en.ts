@@ -47,33 +47,31 @@ export const en = {
   'common.nameAddressable':
     'This name must contain at least three letters or digits.',
 
-  // Sign in
+  // Sign in — one door, so signing in and opening an account are the same
+  // sentence. The description says so rather than leaving somebody looking for
+  // the sign-up link that used to be under it.
   'auth.signIn.title': 'Sign in',
-  'auth.signIn.description': 'Good to see you again.',
-  'auth.signIn.submit': 'Sign in',
-  'auth.signIn.failed': 'Could not sign you in.',
-  'auth.signIn.noAccount': 'No account yet?',
-  'auth.signIn.createAccount': 'Create one',
+  'auth.signIn.description':
+    'Sign in with Google, or open an account — it is the same button.',
+  'auth.signIn.google': 'Continue with Google',
+  'auth.signIn.googleFailed': 'Could not sign you in with Google.',
   'auth.signIn.guest': 'Continue as a guest',
   'auth.signIn.guestFailed': 'Could not sign you in as a guest.',
+  'auth.signIn.terms':
+    'By opening an account, you accept the terms of use — including the fact that every published sprite is released into the public domain under the CC0 1.0 licence.',
+  'auth.signIn.termsLink': 'Read the terms',
 
-  // Sign up
-  'auth.signUp.title': 'Create an account',
-  'auth.signUp.description': 'It takes a few seconds.',
-  'auth.signUp.submit': 'Create my account',
-  'auth.signUp.failed': 'Could not create the account.',
-  'auth.signUp.hasAccount': 'Already registered?',
-  'auth.signUp.signIn': 'Sign in',
-  'auth.signUp.terms':
-    'By creating an account, you accept the terms of use — including the fact that every published sprite is released into the public domain under the CC0 1.0 licence.',
-  'auth.signUp.termsLink': 'Read the terms',
+  // Welcome — the first screen of a new account, and an offer rather than a
+  // gate: it already has the name it was drawn, and « Skip » keeps it.
+  'welcome.title': 'Welcome',
+  'welcome.description':
+    'We have called you something for now. Keep it, or say what you would rather be called.',
+  'welcome.submit': 'That is my name',
+  'welcome.skip': 'Keep the one I have',
 
   // Auth form fields
   'auth.field.name': 'Name',
   'auth.field.namePlaceholder': 'Ada',
-  'auth.field.email': 'Email address',
-  'auth.field.emailPlaceholder': 'you@example.com',
-  'auth.field.password': 'Password',
 
   // Rate limiting — Better Auth answers a 429 with wording of its own, these
   // replace it. The delay comes from its `X-Retry-After`, absent when it cannot
@@ -81,8 +79,6 @@ export const en = {
   'auth.rateLimit.retry': 'Too many attempts. Try again in a moment.',
   'auth.rateLimit.retryIn':
     'Too many attempts. Try again in {{seconds}} seconds.',
-  'auth.error.invalidCredentials': 'Wrong email address or password.',
-  'auth.error.emailTaken': 'An account already exists with this email address.',
   'auth.guest.name': 'Guest',
 
   // Sprite categories — keyed by the `SPRITE_CATEGORIES` enum values

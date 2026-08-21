@@ -14,6 +14,10 @@ import { internalPath } from '#/utils/internal-path';
 // to pass a search object.
 const searchInput = z.object({
   redirect: internalPath.optional().catch(undefined),
+  // What a failed callback comes back as. Better Auth appends it to the
+  // `errorCallbackURL` this page hands it — a code for the log, never shown, so
+  // it is taken as a boolean and no more. See `auth-error.ts`.
+  error: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/sign-in')({
@@ -37,6 +41,7 @@ function SignIn() {
 
   return (
     <SignInForm
+      // The guest door alone comes back through here — Google leaves the page.
       // `state: true` hands the entry's state to the one being pushed: the
       // interrupted page's own way back travelled here with the reader, and
       // dropping it would land them somewhere they cannot leave the way they
@@ -45,6 +50,7 @@ function SignIn() {
         router.navigate({ to: search.redirect ?? '/', state: true })
       }
       redirect={search.redirect}
+      failed={Boolean(search.error)}
     />
   );
 }

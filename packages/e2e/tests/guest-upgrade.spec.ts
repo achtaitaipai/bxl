@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openAccount } from '#sign-in';
 
 test('a guest keeps their sprites when they open an account', async ({
   page,
@@ -46,7 +47,7 @@ test('a guest keeps their sprites when they open an account', async ({
   await row.getByRole('gridcell').nth(3).click();
 
   // The create screen asks before it publishes — publish.spec.ts is where that
-  // confirmation is checked; here it is only on the way to the sign-up.
+  // confirmation is checked; here it is only on the way to the account.
   await page.getByRole('button', { name: t('newSprite.submit') }).click();
   await page
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
@@ -56,26 +57,31 @@ test('a guest keeps their sprites when they open an account', async ({
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 
-  // The way out of a guest session that keeps what it drew, and the only entrance
-  // to it: /sign-up is reachable from the menu alone once there is a session.
+  // The way out of a guest session that keeps what it drew, and the only
+  // entrance to it: the item is in the menu alone, and it leads to /sign-in
+  // like everyone else's — the page hides the guest button from a guest, so
+  // what is left on it is the one button this item exists for.
+  //
+  // This is the spec that matters most to the Google migration. The anonymous
+  // plugin links the two accounts from a hook on `/callback/*`, reading the
+  // guest session out of the request's own cookie — so it is also the assertion
+  // that the cookie survived a round trip through another origin. It would not
+  // under `SameSite=Strict`, and nothing else here would notice.
   await account.click();
   await page.getByRole('menuitem', { name: t('header.signUp') }).click();
-  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page).toHaveURL(/\/sign-in$/);
 
-  await page.getByLabel(t('auth.field.name')).fill('Ada Guest');
-  await page.getByLabel(t('auth.field.email')).fill(email);
-  await page.getByLabel(t('auth.field.password')).fill('e2e-password');
-  await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
+  await openAccount(page, { sub: `e2e-guest-${stamp}`, email }, 'Ada Guest');
 
-  // Signed up, the anonymous user retired — and the sprite still on the page
-  // that lists what this session owns. Nothing but `onLinkAccount` puts it here:
-  // its author id was the one Better Auth just deleted.
+  // The account opened, the anonymous user retired — and the sprite still on
+  // the page that lists what this session owns. Nothing but `onLinkAccount`
+  // puts it here: its author id was the one Better Auth just deleted.
   //
   // A different address from the one above: the new account has a profile and a
   // handle of its own, and the guest's was cascaded away with the guest.
   await expect(page).toHaveURL(/\/u\//);
   await expect(
-    page.getByRole('navigation').getByRole('button', { name: email }),
+    page.getByRole('navigation').getByRole('button', { name: 'Ada Guest' }),
   ).toBeVisible();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 });

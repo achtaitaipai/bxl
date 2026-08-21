@@ -1,7 +1,7 @@
 # @repo/contract
 
 The input contract of the app: what a valid sprite is, how long a title may be,
-which categories exist, how short a password may not be. Zod schemas plus the
+which categories exist, how long a name may be. Zod schemas plus the
 constants they are built from.
 
 `zod` is the only dependency, and there is no import of `@repo/db`, `@repo/api`
@@ -21,7 +21,6 @@ One subpath per feature, matching the way `packages/api` and
 | Import                        | Contains                                                                                             |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `@repo/contract/sprite`       | `SPRITE_CATEGORIES`, the title and slug limits, the pixel format, `SPRITE_PAGE_SIZE`, the zod inputs |
-| `@repo/contract/auth`         | `MIN_PASSWORD_LENGTH`, `signInInput`, `signUpInput`                                                  |
 | `@repo/contract/notification` | `NOTIFICATION_TYPES`, `NOTIFICATION_PAGE_SIZE`, the zod inputs including the stream's                |
 
 ```ts

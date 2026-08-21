@@ -11,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 
 import { AppHeader } from '#/app/components/app-header';
+import { useRestoreBackTo } from '#/features/auth/api/pending-back-to';
 import { useAutoHideChrome } from '#/hooks/use-auto-hide-chrome';
 
 export type RouterContext = {
@@ -32,6 +33,10 @@ function RootComponent() {
     select: (state) => state.location.pathname,
   });
   useAutoHideChrome(pathname);
+  // Once, on the first render after a sign-in that left the site. Here because
+  // the shell is the one component every landing address renders under, and
+  // which one that is was decided by Better Auth rather than by us.
+  useRestoreBackTo();
 
   // A column that always fills the viewport, so a page can claim the space left
   // under the header — the fallback screens center themselves in it.

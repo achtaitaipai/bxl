@@ -15,7 +15,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --include ../../.env src/index.ts",
     "build": "tsdown",
     "start": "node dist/index.mjs",
     "migrate": "node dist/migrate.mjs",

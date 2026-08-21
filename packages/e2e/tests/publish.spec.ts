@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openAccount } from '#sign-in';
 
-// The whole lifecycle rides on one sign-up rather than signing in again: the
+// The whole lifecycle rides on one account rather than signing in again: the
 // sprite it draws is the only one this account owns, so publishing, editing and
 // deleting it need no fixture of their own and leave the database as it was
 // found.
-test('a new account can sign up, draft, publish, edit and delete a sprite', async ({
+test('a new account can open, draft, publish, edit and delete a sprite', async ({
   page,
   browser,
 }) => {
@@ -17,22 +18,22 @@ test('a new account can sign up, draft, publish, edit and delete a sprite', asyn
   // title twice over and the sum still has to fit `TITLE_MAX_LENGTH`.
   const title = `E2E ${stamp}`;
 
-  await page.goto('/sign-up');
-  // Substring matching, which is `getByLabel`'s default: Ark appends a required
-  // indicator to the label text.
-  await page.getByLabel(t('auth.field.name')).fill('Ada e2e');
-  await page.getByLabel(t('auth.field.email')).fill(email);
-  await page.getByLabel(t('auth.field.password')).fill('e2e-password');
-  await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
+  await page.goto('/sign-in');
+  // Named on `/welcome` rather than left as drawn: `randomName()` is what the
+  // account is actually called, and a spec cannot predict it — so it cannot
+  // know the address to assert on. Naming it here buys one, and walks the
+  // screen every new account sees on the way.
+  await openAccount(page, { sub: `e2e-${stamp}`, email }, 'Ada e2e');
 
-  // Sign-up lands on the account's own profile — an address built from the
-  // handle the sign-up hook derives from the name — and the header only grows
-  // its account menu once there is a session. The trigger is named after the
-  // signed-in address, so asserting on it says whose session it is and not
-  // merely that there is one.
+  // `/welcome` lands on the account's own profile — an address built from the
+  // handle derived from the name just given — and the header only grows its
+  // account menu once there is a session. The trigger is named after the
+  // reader, so asserting on it says whose session it is and not merely that
+  // there is one. The name rather than the address: the header reads it off the
+  // profile, which is what keeps it current across a rename.
   await expect(page).toHaveURL(/\/u\//);
   const account = page.getByRole('navigation').getByRole('button', {
-    name: email,
+    name: 'Ada e2e',
   });
   await expect(account).toBeVisible();
 

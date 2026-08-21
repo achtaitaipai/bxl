@@ -76,10 +76,30 @@ export function AppHeader() {
   const myProfile = useMyProfileQuery();
 
   const account = session.data?.user;
-  // A guest has no address of their own — Better Auth mints them a
-  // `temp@<uuid>.com` — so the menu is named after them rather than after it,
-  // and offers the one thing that turns their sprites into someone's.
   const isGuest = Boolean(account?.isAnonymous);
+  /**
+   * What the menu is named after: the reader, not their address.
+   *
+   * It used to be the email, with a carve-out for guests — who have none of
+   * their own, Better Auth mints them a `temp@<uuid>.com`. There is no reason
+   * left for the carve-out and there never was much of one for the email: an
+   * address is how the site reaches somebody, a name is who they are, and this
+   * menu is theirs.
+   *
+   * Read off the profile rather than off `session.user.name`, and that is not
+   * interchangeable. The session cookie is cached for five minutes, so a name
+   * taken from it would keep answering with the old one for that long after a
+   * rename — under a header sitting next to a profile page already showing the
+   * new one. `updateProfile` in `@repo/api` states the rule this follows: every
+   * user-visible read of a name comes from a join, never from the session.
+   *
+   * The session is the fallback all the same, for the moment before the query
+   * lands and for the account with no profile row that `getMyProfile` answers
+   * null for. It is the same name, only staler.
+   */
+  const accountName = account
+    ? (myProfile.data?.name ?? account.name)
+    : undefined;
 
   // Mounted here and nowhere else. The header is rendered by the root route, so
   // one call covers every page — and every *extra* call would be one more
@@ -181,16 +201,15 @@ export function AppHeader() {
           {session.isPending ? null : account ? (
             <>
               <Menu
-                aria-label={isGuest ? account.name : account.email}
+                aria-label={accountName}
                 positioning={{ placement: 'bottom-end', gutter: 8 }}
               >
-                {/* Shown at every width, unlike the email it is named after:
-                    this menu is the only way to « my sprites », so a narrow
-                    screen cannot be the one that hides it. */}
+                {/* Shown at every width: this menu is the only way to « my
+                    sprites », so a narrow screen cannot be the one that hides
+                    it. The name it carries is of unknown length, which is what
+                    `max-w-32` and the truncation below are for. */}
                 <MenuTrigger className="flex max-w-32 cursor-pointer items-center gap-2 text-label font-medium tracking-[0.02em] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:max-w-48">
-                  <span className="truncate">
-                    {isGuest ? account.name : account.email}
-                  </span>
+                  <span className="truncate">{accountName}</span>
                   <MenuIndicator asChild>
                     <ChevronDownIcon className="size-3 shrink-0 transition-transform data-[state=open]:rotate-180" />
                   </MenuIndicator>
@@ -198,14 +217,19 @@ export function AppHeader() {
                 <MenuPortal>
                   <MenuPositioner>
                     <MenuContent className={menuContentVariants()}>
-                      {/* First, and only for a guest: signing up from their
-                          session is what keeps their sprites — Better Auth
-                          hands them to the new account and retires the
+                      {/* First, and only for a guest: signing in for real from
+                          their session is what keeps their sprites — Better
+                          Auth hands them to the new account and retires the
                           anonymous one. Signing out instead loses them, and
-                          that item sits right below. */}
+                          that item sits right below.
+                          
+                          It points at /sign-in like everyone else's, because
+                          there is one door now: the page reads the session and
+                          hides the guest button from a guest, so what is left
+                          on it is the one button this item exists for. */}
                       {isGuest && (
                         <MenuItem value="sign-up" asChild>
-                          <Link to="/sign-up" className={menuItemVariants()}>
+                          <Link to="/sign-in" className={menuItemVariants()}>
                             {t('header.signUp')}
                           </Link>
                         </MenuItem>

@@ -10,12 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
+import { Route as AuthenticatedWelcomeRouteImport } from './routes/_authenticated/welcome'
+import { Route as SSlugRouteImport } from './routes/s.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as AuthenticatedSpritesNewRouteImport } from './routes/_authenticated/sprites.new'
 import { Route as AuthenticatedSpritesSpriteIdEditRouteImport } from './routes/_authenticated/sprites.$spriteId.edit'
@@ -25,11 +25,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SlugRoute = SlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -37,11 +32,6 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SignUpRoute = SignUpRouteImport.update({
-  id: '/sign-up',
-  path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -55,6 +45,16 @@ const AuthenticatedNotificationsRoute =
     path: '/notifications',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedWelcomeRoute = AuthenticatedWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const SSlugRoute = SSlugRouteImport.update({
+  id: '/s/$slug',
+  path: '/s/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UHandleRoute = UHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -74,22 +74,22 @@ const AuthenticatedSpritesSpriteIdEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/$slug': typeof SlugRoute
   '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/welcome': typeof AuthenticatedWelcomeRoute
+  '/s/$slug': typeof SSlugRoute
   '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/$slug': typeof SlugRoute
   '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
+  '/welcome': typeof AuthenticatedWelcomeRoute
+  '/s/$slug': typeof SSlugRoute
   '/u/$handle': typeof UHandleRoute
   '/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
@@ -97,12 +97,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/$slug': typeof SlugRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/sign-in': typeof SignInRoute
-  '/sign-up': typeof SignUpRoute
   '/terms': typeof TermsRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
+  '/_authenticated/welcome': typeof AuthenticatedWelcomeRoute
+  '/s/$slug': typeof SSlugRoute
   '/u/$handle': typeof UHandleRoute
   '/_authenticated/sprites/new': typeof AuthenticatedSpritesNewRoute
   '/_authenticated/sprites/$spriteId/edit': typeof AuthenticatedSpritesSpriteIdEditRoute
@@ -111,34 +111,34 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/$slug'
     | '/sign-in'
-    | '/sign-up'
     | '/terms'
     | '/notifications'
+    | '/welcome'
+    | '/s/$slug'
     | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/$slug'
     | '/sign-in'
-    | '/sign-up'
     | '/terms'
     | '/notifications'
+    | '/welcome'
+    | '/s/$slug'
     | '/u/$handle'
     | '/sprites/new'
     | '/sprites/$spriteId/edit'
   id:
     | '__root__'
     | '/'
-    | '/$slug'
     | '/_authenticated'
     | '/sign-in'
-    | '/sign-up'
     | '/terms'
     | '/_authenticated/notifications'
+    | '/_authenticated/welcome'
+    | '/s/$slug'
     | '/u/$handle'
     | '/_authenticated/sprites/new'
     | '/_authenticated/sprites/$spriteId/edit'
@@ -146,11 +146,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  SlugRoute: typeof SlugRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   SignInRoute: typeof SignInRoute
-  SignUpRoute: typeof SignUpRoute
   TermsRoute: typeof TermsRoute
+  SSlugRoute: typeof SSlugRoute
   UHandleRoute: typeof UHandleRoute
 }
 
@@ -161,13 +160,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/$slug': {
-      id: '/$slug'
-      path: '/$slug'
-      fullPath: '/$slug'
-      preLoaderRoute: typeof SlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -184,13 +176,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/sign-up': {
-      id: '/sign-up'
-      path: '/sign-up'
-      fullPath: '/sign-up'
-      preLoaderRoute: typeof SignUpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -204,6 +189,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/notifications'
       preLoaderRoute: typeof AuthenticatedNotificationsRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/welcome': {
+      id: '/_authenticated/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof AuthenticatedWelcomeRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/s/$slug': {
+      id: '/s/$slug'
+      path: '/s/$slug'
+      fullPath: '/s/$slug'
+      preLoaderRoute: typeof SSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/u/$handle': {
       id: '/u/$handle'
@@ -231,12 +230,14 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteChildren {
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
+  AuthenticatedWelcomeRoute: typeof AuthenticatedWelcomeRoute
   AuthenticatedSpritesNewRoute: typeof AuthenticatedSpritesNewRoute
   AuthenticatedSpritesSpriteIdEditRoute: typeof AuthenticatedSpritesSpriteIdEditRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
+  AuthenticatedWelcomeRoute: AuthenticatedWelcomeRoute,
   AuthenticatedSpritesNewRoute: AuthenticatedSpritesNewRoute,
   AuthenticatedSpritesSpriteIdEditRoute: AuthenticatedSpritesSpriteIdEditRoute,
 }
@@ -247,11 +248,10 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SlugRoute: SlugRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   SignInRoute: SignInRoute,
-  SignUpRoute: SignUpRoute,
   TermsRoute: TermsRoute,
+  SSlugRoute: SSlugRoute,
   UHandleRoute: UHandleRoute,
 }
 export const routeTree = rootRouteImport

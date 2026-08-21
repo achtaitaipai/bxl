@@ -43,7 +43,7 @@ export const Route = createFileRoute('/_authenticated/sprites/$spriteId/edit')({
       .catch(() => null);
 
     if (sprite && sprite.status !== SPRITE_DRAFT) {
-      throw redirect({ to: '/$slug', params: { slug: sprite.slug } });
+      throw redirect({ to: '/s/$slug', params: { slug: sprite.slug } });
     }
   },
   head: () => ({ meta: pageTitle(t('editSprite.title')) }),
@@ -170,7 +170,7 @@ function EditSprite() {
               the rest of the line: it is an address, and an address is typed
               the way it is written. */}
           <Link
-            to="/$slug"
+            to="/s/$slug"
             params={{ slug: sprite.data.slug }}
             // …and back here afterwards, rather than to the home the author was
             // not on: they are in the middle of an edit.

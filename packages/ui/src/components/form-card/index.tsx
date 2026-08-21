@@ -27,8 +27,15 @@ export type FormCardProps = {
   /** The line under the card: the way to the other form. */
   footer?: ReactNode;
   className?: string;
-  /** The fields. */
-  children: ReactNode;
+  /**
+   * The fields — optional, because a form can have none.
+   *
+   * Sign-in is one: its only gesture is the submit button, and what used to be
+   * two fields is now a round trip to somebody else's origin. The card is still
+   * a form, so the keyboard still reaches the button the way it reached the
+   * fields.
+   */
+  children?: ReactNode;
 };
 
 /**

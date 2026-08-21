@@ -117,7 +117,7 @@ test.describe('a sprite at its own address', () => {
 
     await expect(page).toHaveURL(/\/sign-in\?.*redirect=/);
     await expect(
-      page.getByRole('button', { name: t('auth.signIn.submit') }),
+      page.getByRole('button', { name: t('auth.signIn.google') }),
     ).toBeVisible();
   });
 
@@ -181,7 +181,7 @@ test.describe('a sprite at its own address', () => {
     // `packages/seed/src/data/sprites.ts` — this tier takes `@repo/i18n` and
     // `@repo/env` and nothing else — so keep the two in step, the same
     // arrangement `like.spec.ts` has with the demo account.
-    await page.goto('/checkerboard');
+    await page.goto('/s/checkerboard');
 
     await page
       .getByRole('button', {
@@ -213,7 +213,7 @@ test.describe('a sprite at its own address', () => {
   }) => {
     // « Ghost » is the seed's fork of « Smile », duplicated from
     // `packages/seed/src/data/sprites.ts` for the reason the test above gives.
-    await page.goto('/ghost');
+    await page.goto('/s/ghost');
 
     await page
       .getByRole('link', {
@@ -221,7 +221,7 @@ test.describe('a sprite at its own address', () => {
       })
       .click();
 
-    await expect(page).toHaveURL('/smile');
+    await expect(page).toHaveURL('/s/smile');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Smile' }),
     ).toBeVisible();
@@ -231,7 +231,7 @@ test.describe('a sprite at its own address', () => {
     // entry it creates, like a cell of a grid does.
     await page.getByRole('link', { name: t('common.back') }).click();
 
-    await expect(page).toHaveURL('/ghost');
+    await expect(page).toHaveURL('/s/ghost');
   });
 
   test('says nothing of a parentage on a drawing that has none', async ({
@@ -239,7 +239,7 @@ test.describe('a sprite at its own address', () => {
   }) => {
     // « Checkerboard » is what the forks above were drawn out of, and was itself
     // drawn from an empty artboard.
-    await page.goto('/checkerboard');
+    await page.goto('/s/checkerboard');
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Checkerboard' }),
@@ -277,7 +277,7 @@ test.describe('a sprite at its own address', () => {
   }) => {
     // One segment, so it matches `$slug` rather than falling off the tree —
     // and it still has to read as the not-found screen.
-    await page.goto('/nothing-at-all');
+    await page.goto('/s/nothing-at-all');
 
     await expect(
       page.getByRole('heading', { level: 1, name: t('notFound.title') }),

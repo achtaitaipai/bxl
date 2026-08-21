@@ -76,7 +76,7 @@ export function SpriteTile({ sprite, from }: SpriteTileProps) {
           middle step's, for a tile rendered outside a grid that sets it. */}
       <h2 className="mt-1.5 text-center font-mono text-[length:var(--title,0.75rem)] tracking-[0.12em] text-balance uppercase">
         <Link
-          to="/$slug"
+          to="/s/$slug"
           params={{ slug: sprite.slug }}
           state={{ from }}
           className="outline-none after:absolute after:inset-0 group-hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

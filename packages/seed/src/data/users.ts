@@ -1,16 +1,15 @@
-/** The demo accounts the seed signs up, and the password they all share. */
-
-export const DEMO_PASSWORD = 'demo1234';
+/** The demo accounts the seed writes. None of them can be signed into. */
 
 /**
- * The handle is not here on purpose: it is derived from the name by the sign-up
- * hook in `@repo/auth`, exactly as it would be for anyone opening an account.
- * A seed that wrote its own would be the one place the derivation is never
- * exercised — « Alice Chuckle » becoming `alice-chuckle` is a fact worth having a
- * witness for.
+ * The handle is not here on purpose: it is derived from the name with
+ * `handleFromName`, exactly as the sign-up hook derives one — « Alice Chuckle »
+ * becoming `alice-chuckle` is a fact worth writing in one place only.
  *
- * What is here is everything the hook has no opinion about, and which a profile
- * page is empty without.
+ * The email is not a way in either, now that there are no passwords. It is what
+ * makes `ensureUser` idempotent — `user.email` is unique, so a second
+ * `pnpm db:seed` finds these rather than duplicating them — and nothing more.
+ *
+ * What is left is everything a profile page is empty without.
  */
 export const DEMO_USERS = [
   {

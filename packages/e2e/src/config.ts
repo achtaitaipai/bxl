@@ -23,9 +23,13 @@ assertTestDatabaseUrl(TEST_DATABASE_URL);
  */
 export const WEB_PORT = 4300;
 export const SERVER_PORT = 4400;
+// The suite's own OpenID provider — see `oidc-server.ts` for why there is one.
+// Far from the other two for the same reason they are far from each other.
+export const OIDC_PORT = 4500;
 
 export const BASE_URL = `http://localhost:${WEB_PORT}`;
 export const API_URL = `http://localhost:${SERVER_PORT}`;
+export const OIDC_URL = `http://localhost:${OIDC_PORT}`;
 
 export { TEST_DATABASE_URL };
 
@@ -38,10 +42,34 @@ export { TEST_DATABASE_URL };
  */
 export const stackEnv = {
   DATABASE_URL: TEST_DATABASE_URL,
+  // The other half of `E2E_OAUTH_ISSUER_URL` below: `@repo/env/server` refuses
+  // to boot with the issuer set unless the process says it is a test run. That
+  // way round rather than refusing on `production` alone, because `NODE_ENV`
+  // unset is the ordinary way of getting `development` — so the rule has to be
+  // what is allowed, not what is forbidden. Given to all three processes and
+  // not only to the API: `apps/web/vite.config.ts` reads `@repo/env/server` too.
+  NODE_ENV: 'test',
   WEB_PORT: String(WEB_PORT),
   SERVER_PORT: String(SERVER_PORT),
   CORS_ORIGIN: BASE_URL,
   // Read by the server and baked into the browser bundle both: Vite prefers a
   // real environment variable over the .env file for PUBLIC_ keys.
   PUBLIC_SERVER_URL: API_URL,
+  // Google cannot be stood up on localhost — Better Auth hardcodes its token
+  // endpoint — so the suite signs in through a provider of its own. These two
+  // are the whole switch: the address mounts the provider server-side, the id
+  // is what the sign-in button names instead of `google`.
+  //
+  // The id is repeated in `packages/auth/src/auth.ts`, which is where it is
+  // mounted. A shared constant would mean depending on `@repo/auth` from a
+  // Playwright process, and this tier drives the app over HTTP precisely so it
+  // does not. Both ends say so in a comment.
+  E2E_OAUTH_ISSUER_URL: OIDC_URL,
+  PUBLIC_E2E_OAUTH_PROVIDER: 'e2e',
+  // Credentials the app validates by presence alone; the provider above takes
+  // whatever it is handed. Named rather than left out, because `@repo/env`
+  // requires them and a suite that inherited a developer's real ones would be
+  // sending its sign-ins to Google.
+  GOOGLE_CLIENT_ID: 'e2e',
+  GOOGLE_CLIENT_SECRET: 'e2e',
 };

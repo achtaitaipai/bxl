@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_URL, BASE_URL, stackEnv } from '#config';
+import { API_URL, BASE_URL, OIDC_URL, stackEnv } from '#config';
 
 export default defineConfig({
   testDir: './tests',
@@ -29,6 +29,19 @@ export default defineConfig({
   // `pnpm --filter` rather than the root `pnpm dev`: that one goes through
   // `turbo run dev`, whose TUI has no terminal to draw into here.
   webServer: [
+    // First, because the server reads its address at boot and the browser is
+    // sent to it mid-spec. It holds no state worth keeping between runs — the
+    // identities are set by the specs themselves.
+    {
+      command: 'pnpm --filter @repo/e2e oidc',
+      cwd: '../..',
+      url: `${OIDC_URL}/health`,
+      env: stackEnv,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
     {
       command: 'pnpm --filter @repo/server dev',
       cwd: '../..',

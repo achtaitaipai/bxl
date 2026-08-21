@@ -48,6 +48,31 @@ export const env = createEnv({
     // Deliberately has no default: a fallback secret would silently ship to
     // production. Generate one with `openssl rand -base64 32`.
     BETTER_AUTH_SECRET: z.string().min(32),
+    // The only way into an account, so no defaults here either: a server that
+    // boots without them is one where nobody can sign in, and finding that out
+    // from a redirect loop is worse than finding it out from this line.
+    //
+    // The authorised redirect URI registered with Google is
+    // `${PUBLIC_SERVER_URL}/api/auth/callback/google`, one per environment —
+    // which is why PUBLIC_SERVER_URL has to be the address a browser can
+    // actually reach in production, not an origin internal to the cluster.
+    GOOGLE_CLIENT_ID: z.string().min(1),
+    GOOGLE_CLIENT_SECRET: z.string().min(1),
+    // The OpenID issuer `pnpm test:e2e` stands up in place of Google, and the
+    // switch that mounts a second provider next to it. Unset everywhere else,
+    // which is the point: there is no flag to get wrong, only an address that
+    // is either there or is not.
+    //
+    // Google's own endpoints cannot be pointed at a local server — better-auth
+    // lets a provider override `authorizationEndpoint` but keeps
+    // `https://oauth2.googleapis.com/token` — so a suite that drives the real
+    // button has to drive a real OAuth provider. This is that provider. See
+    // `packages/e2e/src/oidc-server.ts`.
+    //
+    // Refused outright below anywhere but a test run, rather than merely
+    // ignored: a second door into every account is not something to leave to a
+    // reader of this file noticing which branch they are in.
+    E2E_OAUTH_ISSUER_URL: z.url().optional(),
     // How many reverse proxies sit in front of the server. Both rate limiters —
     // this app's over /trpc/*, Better Auth's over /api/auth/* — are keyed per
     // caller, and the caller's address is only recoverable from
@@ -71,8 +96,8 @@ export const env = createEnv({
     // source: `apps/server`'s bundle inlines @repo/db, so nothing there can
     // resolve `packages/db/drizzle` on its own. The image sets this.
     DRIZZLE_MIGRATIONS_DIR: z.string().optional(),
-    // Pino's levels, in order. `debug` adds the request line for /health and
-    // the body of every outgoing mail, which is why it is not the default.
+    // Pino's levels, in order. `debug` adds the request line for /health,
+    // which is why it is not the default.
     LOG_LEVEL: z
       .enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
       .default('info'),
@@ -84,3 +109,24 @@ export const env = createEnv({
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   emptyStringAsUndefined: true,
 });
+
+// The one rule that is about two variables at once, so it lives beside neither.
+// A test issuer outside a test run is a second door into every account, opened
+// by an identity nobody verified — refused at boot rather than guarded for at
+// the call site, because a guard is something a later edit walks around and a
+// process that will not start is not.
+//
+// Stated as what is allowed rather than what is forbidden, and read from
+// `process.env` rather than from `env`: `NODE_ENV` has a default of
+// `development` here and is whatever the process was handed under
+// `SKIP_ENV_VALIDATION`, so a rule that only fires on `production` leaves the
+// door open on every deployment that never set the variable — which is every
+// deployment that runs `node dist/index.mjs` outside the image. `packages/e2e`
+// sets `NODE_ENV=test` on the server it starts, and nothing else should.
+if (process.env.NODE_ENV !== 'test' && env.E2E_OAUTH_ISSUER_URL) {
+  throw new Error(
+    'E2E_OAUTH_ISSUER_URL is set outside a test run. It mounts a second ' +
+      'sign-in provider whose identities nobody verifies, and is only ' +
+      'allowed with NODE_ENV=test — refusing to start.',
+  );
+}

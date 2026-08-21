@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openAccount } from '#sign-in';
 
 /**
  * The intent starts on a sprite's own page rather than on the home: the grid
@@ -47,7 +48,7 @@ test('a like clicked while signed out is pushed after signing in', async ({
   await expect(page).toHaveURL(markerConsumed(address));
 });
 
-test('the like survives switching from sign-in to sign-up', async ({
+test('the like survives a round trip through the provider', async ({
   page,
 }) => {
   // Unique per run: the account outlives the test — same convention as
@@ -56,22 +57,26 @@ test('the like survives switching from sign-in to sign-up', async ({
 
   const address = await openFirstSprite(page);
   await page.getByRole('link', { name: t('sprite.like.add') }).click();
+  await expect(page).toHaveURL(/\/sign-in\?/);
 
-  // Choosing to sign up instead must carry the return address along — the
-  // footer link forwards `?redirect=`, and the like marker inside it.
-  await page
-    .getByRole('link', { name: t('auth.signIn.createAccount') })
-    .click();
-  await expect(page).toHaveURL(/\/sign-up\?/);
+  // The harder half of what this file is about. The intent used to have to
+  // survive one navigation inside the app; now it has to survive leaving the
+  // site altogether — the browser goes to another origin and comes back to a
+  // document that has never run. What carries it is `?redirect=`, folded into
+  // the `callbackURL` Better Auth stores and hands back, with `?like=` still
+  // inside it.
+  //
+  // And it has to survive `/welcome` on top of that, because this is a new
+  // account: being new must not cost somebody the thing they came to do, so
+  // the address is passed through `newUserCallbackURL` and handed on again by
+  // the screen. Two hops, one intent.
+  await openAccount(
+    page,
+    { sub: `e2e-like-${stamp}`, email: `e2e-like-${stamp}@example.test` },
+    'Ada Replay',
+  );
 
-  await page.getByLabel(t('auth.field.name')).fill('Ada replay');
-  await page
-    .getByLabel(t('auth.field.email'))
-    .fill(`e2e-like-${stamp}@example.test`);
-  await page.getByLabel(t('auth.field.password')).fill('e2e-password');
-  await page.getByRole('button', { name: t('auth.signUp.submit') }).click();
-
-  // With a redirect in hand the sign-up bypasses its own-profile default and
+  // With a redirect in hand `/welcome` bypasses its own-profile default and
   // honours the interrupted action instead.
   await expect(likeToggle(page)).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(markerConsumed(address));
