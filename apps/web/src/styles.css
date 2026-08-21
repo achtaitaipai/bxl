@@ -11,6 +11,27 @@ body,
   min-height: 100%;
 }
 
+/*
+ * The gutter a scrollbar would take, reserved whether or not there is one.
+ *
+ * The document is the scroller, and the header is `w-full` across it — so
+ * without this the header is fifteen pixels narrower on a page long enough to
+ * scroll than on one that is not. Nothing about the header changes; the window
+ * it fills does. The account menu and the draw button sit at its right edge, so
+ * they step sideways every time the reader moves between a feed that scrolls
+ * and a sprite page that does not, which reads as the header having more or
+ * less padding depending on the page.
+ *
+ * On `html` rather than on a wrapper because the document is what scrolls —
+ * `useAutoHideChrome` and `data-snap` both say the same thing from the other
+ * side. `stable` keeps the space on both writing directions' scroll edge only;
+ * a browser without support falls back to today's behaviour, which is the shift
+ * this removes and not something worse.
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   margin: 0;
   background: var(--color-background);
