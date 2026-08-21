@@ -53,3 +53,6 @@ yarn-error.log*
 
 # Playwright-cli
 .playwright-cli
+
+# Scratch space: working notes, never committed
+.scratch
