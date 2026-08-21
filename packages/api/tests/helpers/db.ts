@@ -1,6 +1,7 @@
 import { db } from '@repo/db';
 import { sprite, user, userProfile } from '@repo/db/schema';
 import { SPRITE_LICENSE, SPRITE_PUBLISHED } from '@repo/contract/sprite';
+import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
 import { sql } from 'drizzle-orm';
 
 /**
@@ -96,6 +97,21 @@ export async function createUser(
 
 /** What every fixture's generated avatar is drawn from. See `createUser`. */
 export const TEST_AVATAR_SEED = 1;
+
+/**
+ * An account the app would let take a drawing out of the world.
+ *
+ * Written through `createUser` like any other, because that is all a moderator
+ * is: `pnpm moderator <email>` sets the same column on the same row, and there
+ * is no second table and no grant to record. A helper rather than the override
+ * spelled out at each call site, so a suite reads « a moderator » where it means
+ * one.
+ */
+export function createModerator(
+  overrides: Partial<typeof user.$inferInsert> = {},
+) {
+  return createUser({ role: USER_ROLE_MODERATOR, ...overrides });
+}
 
 /**
  * A legal drawing: a diagonal, so it is neither empty nor all one colour.

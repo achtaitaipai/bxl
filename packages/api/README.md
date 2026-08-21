@@ -34,9 +34,13 @@ src/
     │   ├── router.ts
     │   ├── schema.ts        # only what the server alone needs
     │   └── service.ts
+    ├── moderation/
+    │   ├── router.ts
+    │   └── service.ts
     └── sprite/
         ├── router.ts
-        └── service.ts
+        ├── service.ts
+        └── visibility.ts    # who may read what — see Moderation below
 ```
 
 **`router.ts` wires, `service.ts` works.** A router picks the procedure builder,
@@ -64,13 +68,23 @@ Both come from `src/lib/trpc.ts`:
 | -------------------- | ----------------- | ------------------------- |
 | `publicProcedure`    | `Session \| null` | resolves, session is null |
 | `protectedProcedure` | `Session`         | throws `UNAUTHORIZED`     |
+| `moderatorProcedure` | `Session`         | throws `UNAUTHORIZED`     |
+
+`moderatorProcedure` narrows further, and it is the one place in this package
+that reads the `user` table for something `session.user` already carries — see
+**Moderation** below for why.
 
 The narrowing is the point: `ctx.session.user.id` in a protected resolver needs
 no null check. `sprite.list` is public on purpose — the feed reads signed out, and
 the session is only what fills in `likedByMe`.
 
-`sprite.count` sits beside it and reads no session at all: it answers how long
-that feed is, which is the same number for everyone. It takes the two filters
+`sprite.count` sits beside it and reads the session for exactly one thing —
+whether the reader is a moderator, and so whether the rows a moderator can see
+are among the ones being counted. It used to read none at all, on the grounds
+that how long the feed is is a fact about the page rather than about whoever is
+on it; moderation ended that, because a moderator's grid holds the banned tiles
+and a count that left them out would be a number the reader can see is wrong.
+Nothing else about them reaches it: no `likedByMe`, no drafts. It takes the two filters
 `listSpritesInput` takes and neither the ordering nor the page — `countSpritesInput`
 is _picked_ from the list's own input rather than restated, so a third filter has
 to be picked here or deliberately left out. Both go through `readerFilters` in
@@ -204,6 +218,73 @@ procedure itself does not change.
 `subscriptionPaths` is derived from `appRouter` and exported for `apps/server`,
 which has to recognise a stream before the tRPC adapter sees the request — see
 its README on why that is a separate rate-limit allowance.
+
+## Moderation
+
+There is one role beyond « signed in », and it is granted at a terminal:
+`pnpm moderator <email>` (see `apps/server`). No procedure writes `user.role`
+and none is going to — a privilege handed out over HTTP is a privilege with an
+attack surface, and the first moderator would have had to come from a terminal
+anyway.
+
+What a moderator can do is take a drawing out of the world and close an
+account, and undo either. `features/moderation` is four mutations and no query:
+what they look at is the site itself, with the banned rows left in.
+
+### The rule, in one place
+
+`features/sprite/visibility.ts` holds it:
+
+> a sprite is readable if it has not been banned, and neither has its author.
+
+Every read in this package takes a `Reader` — `{ id?: string; isModerator: boolean }`
+— and passes it to `readableSprites`, `readableUsers` or `aliasReadable`. One
+object rather than the `viewerId?: string` these services used to carry, because
+the second half is not optional the way the first is: a boolean travelling
+beside an id is a boolean somebody forgets to forward, and the type refuses the
+call instead. For a moderator the helpers return `undefined`, which `and()`
+drops — the query they run is the query as it was before this feature existed.
+
+Two things follow from « and neither has its author »: closing an account is one
+UPDATE rather than a write whose size is the account's, and there is no second
+state to keep in step with the first. The cost is that a read of a sprite must
+have `user` joined — every one already did, for the byline, and the two that did
+not say so where they join it.
+
+### Banned, not deleted, and not a status
+
+`sprite.banned_at` is a nullable date beside `status`, not a third value of it.
+`sprite_pixels_unique` is partial on `status = 'published'`, so a banned sprite
+that stopped being published would hand its drawing back to the gallery — and
+« ban it, redraw it » is the one loop this must not open. `assertPixelsFree`
+therefore does **not** carry the ban rule: whoever redraws a banned drawing is
+told `error.sprite.duplicatePixels`, which is true and says nothing about the
+ban. Do not "fix" that.
+
+For the same reason `ownSprite` in `features/sprite/service.ts` scopes every
+owner write — edit, publish, delete, avatar — by the ban as well as by
+ownership. An author who cannot see their drawing cannot act on it blind, and an
+author free to delete it is an author free to redraw it.
+
+### Two clocks, and only one of them is trusted
+
+`session.cookieCache` is five minutes: Better Auth answers from a signed copy of
+the row and does not touch the table. So the role a request arrives with is up
+to five minutes old, and this package splits on that deliberately:
+
+- **Reads** trust the session. `readerFrom(ctx.session)` decides whether banned
+  rows are shown, and a demoted moderator seeing a tile for five minutes costs
+  nothing.
+- **Writes** do not. `moderatorProcedure` reads `user.role` by primary key, so a
+  role taken back bites on the next request rather than on the next quarter of
+  an hour.
+
+The same clock applies to a closed account: `setUserBan` deletes its `session`
+rows, and `@repo/auth` refuses to make it new ones, but a browser holding a
+valid cached cookie goes on being signed in for up to five minutes. Everything
+it can write in that window is invisible to everyone by the read rule — and its
+likes announce nothing, because `insertNotification` reads the row back through
+`selectNotifications`, which drops a banned actor.
 
 ## Errors and wording
 

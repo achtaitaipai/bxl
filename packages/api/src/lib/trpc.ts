@@ -1,4 +1,8 @@
 import type { Session } from '@repo/auth';
+import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
+import { db } from '@repo/db';
+import { user } from '@repo/db/schema';
+import { eq } from 'drizzle-orm';
 // `t` is aliased: it is the tRPC builder below.
 import {
   createTranslator,
@@ -129,3 +133,40 @@ export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
   }
   return next({ ctx: { ...ctx, session: ctx.session } });
 });
+
+/**
+ * …and narrows further to a caller the **database** says is a moderator.
+ *
+ * The one read in this package that goes back to `user` for something the
+ * session already carries, and `session.cookieCache` is the whole reason.
+ * Better Auth signs a copy of the row into a second cookie and answers from it
+ * for five minutes without touching the table — which is a window this app
+ * accepts everywhere else, including for deciding what a page *shows*: see
+ * `readerFrom` in `features/sprite/visibility`. It is not a window to accept
+ * for deciding who may take somebody's drawing out of the world. A role taken
+ * back has to bite on the next request, not on the next quarter of an hour.
+ *
+ * One lookup by primary key, on mutations nobody calls in a loop. Every other
+ * procedure on this server still answers from the cookie.
+ *
+ * `FORBIDDEN` rather than `UNAUTHORIZED`: the caller is signed in and is
+ * somebody, they are simply not this. And no message, because there is no
+ * sentence to show a reader who was never offered the control — the browser
+ * draws it off the same role, so reaching here means the request was not made
+ * by the interface.
+ */
+export const moderatorProcedure = protectedProcedure.use(
+  async ({ ctx, next }) => {
+    const [row] = await db
+      .select({ role: user.role })
+      .from(user)
+      .where(eq(user.id, ctx.session.user.id))
+      .limit(1);
+
+    if (row?.role !== USER_ROLE_MODERATOR) {
+      throw new TRPCError({ code: 'FORBIDDEN' });
+    }
+
+    return next();
+  },
+);

@@ -6,6 +6,7 @@ import {
 import { listSpritesInput } from '@repo/contract/sprite';
 
 import { protectedProcedure, publicProcedure, router } from '#lib/trpc';
+import { readerFrom } from '#features/sprite/visibility';
 import {
   getMyProfile,
   getProfileByHandle,
@@ -34,7 +35,7 @@ export const profileRouter = router({
   byHandle: publicProcedure.input(profileHandleInput).query(({ ctx, input }) =>
     getProfileByHandle({
       handle: input.handle,
-      viewerId: ctx.session?.user.id,
+      reader: readerFrom(ctx.session),
       t: ctx.t,
     }),
   ),
@@ -50,6 +51,7 @@ export const profileRouter = router({
     .query(async ({ ctx, input }) => {
       const authorId = await getProfileUserId({
         handle: input.handle,
+        reader: readerFrom(ctx.session),
         t: ctx.t,
       });
 
@@ -64,9 +66,10 @@ export const profileRouter = router({
         //
         // One list rather than a gallery and a private strip beside it: a
         // drawing set aside is one of the author's drawings, and reading it as
-        // « not yet out » is what the dimmed tile says. `viewerId` is also what
-        // fills in `likedByMe` on each of them.
-        viewerId: ctx.session?.user.id,
+        // « not yet out » is what the dimmed tile says. The reader is also what
+        // fills in `likedByMe` on each of them, and what decides whether a
+        // banned drawing is among them at all.
+        reader: readerFrom(ctx.session),
         t: ctx.t,
       });
     }),
@@ -76,13 +79,14 @@ export const profileRouter = router({
     .query(async ({ ctx, input }) => {
       const likedByUserId = await getProfileUserId({
         handle: input.handle,
+        reader: readerFrom(ctx.session),
         t: ctx.t,
       });
 
       return listLikedSprites({
         ...input,
         likedByUserId,
-        viewerId: ctx.session?.user.id,
+        reader: readerFrom(ctx.session),
         t: ctx.t,
       });
     }),

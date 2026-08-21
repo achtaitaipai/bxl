@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./moderation": "./src/moderation.ts",
     "./notification": "./src/notification.ts",
     "./profile": "./src/profile.ts",
     "./slug": "./src/slug.ts",

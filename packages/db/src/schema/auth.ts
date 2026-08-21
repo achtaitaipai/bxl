@@ -17,6 +17,8 @@ export const user = sqliteTable('user', {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   isAnonymous: integer('is_anonymous', { mode: 'boolean' }).default(false),
+  role: text('role').default('member'),
+  bannedAt: integer('banned_at', { mode: 'timestamp_ms' }),
 });
 
 export const session = sqliteTable(

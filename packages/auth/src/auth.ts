@@ -1,8 +1,15 @@
 import { db } from '@repo/db';
 import { env } from '@repo/env/server';
 import { createTranslator, DEFAULT_LOCALE } from '@repo/i18n';
+import {
+  BANNED_SIGN_IN_ERROR,
+  USER_ROLE_MEMBER,
+} from '@repo/contract/moderation';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { user } from '@repo/db/schema';
+import { eq } from 'drizzle-orm';
 import { anonymous } from 'better-auth/plugins/anonymous';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { authLogger } from '#auth-logger';
@@ -186,6 +193,104 @@ export const auth = betterAuth({
         // nobody can reach.
         after: (created) =>
           createProfile({ userId: created.id, name: created.name, t }),
+      },
+    },
+    session: {
+      create: {
+        /**
+         * The door a closed account is turned away at.
+         *
+         * Here rather than beside any one provider, because every way in ends
+         * in one `createSession` — Google, the suite's own, the anonymous
+         * plugin, and whatever is mounted next. A refusal written once covers
+         * the door that has not been built yet.
+         *
+         * **A throw and not a `return false`.** Both refuse the row, and Better
+         * Auth reads the second as « the session could not be made »: the
+         * browser lands on `/sign-in?error=unable_to_create_session`, which
+         * names an internal failure and would be worded as one. An `APIError`
+         * carrying a `code` is caught by the OAuth callback instead and
+         * redirected to `onAPIError.errorURL` with that code in the query,
+         * which is a sentence `/sign-in` can actually say — see
+         * `BANNED_SIGN_IN_ERROR`.
+         *
+         * One read per sign-in, not per request. This fires when a session is
+         * *made*, which happens once; `getSession` is what runs on every tRPC
+         * call, and it still answers from the cookie.
+         *
+         * What it does not cover is the session somebody already holds. That is
+         * `@repo/api`'s half — `setUserBan` deletes those rows — and it takes up
+         * to `session.cookieCache.maxAge` to bite, for the reason stated there.
+         */
+        before: async (data) => {
+          const [row] = await db
+            .select({ bannedAt: user.bannedAt })
+            .from(user)
+            .where(eq(user.id, data.userId))
+            .limit(1);
+
+          if (row?.bannedAt) {
+            throw new APIError('FORBIDDEN', {
+              code: BANNED_SIGN_IN_ERROR,
+              // Worded from the default locale like the guest's name above,
+              // and for a weaker version of the same reason: this travels in a
+              // redirect rather than in a response the request's own
+              // `Accept-Language` reached.
+              message: t('auth.signIn.banned'),
+            });
+          }
+        },
+      },
+    },
+  },
+  /**
+   * The two columns this app adds to `user`, and the reason they are here
+   * rather than on `user_profile` beside the handle and the bio.
+   *
+   * `packages/db/src/schema/auth.ts` is written by `better-auth generate` and
+   * overwritten by every run of it, so a column added there survives exactly
+   * until the next `pnpm auth:generate`. `additionalFields` is Better Auth's
+   * answer to that, and it is the right one for a scalar — which both of these
+   * are, unlike the avatar's foreign key that sent the profile to a table of
+   * its own.
+   *
+   * What it buys is that both arrive in `session.user` with no join, on every
+   * request, for nothing. What it costs is `session.cookieCache`: five minutes
+   * in which nothing reads the table, so a role granted takes up to five
+   * minutes to be usable and a role taken back up to five minutes to stop
+   * working. The same window this package already documents for a revoked
+   * session — inherited rather than new. `moderatorProcedure` in `@repo/api`
+   * closes it where it matters, by reading the row for a *write* and trusting
+   * the session only for what is *shown*.
+   */
+  user: {
+    additionalFields: {
+      /**
+       * `input: false` is the half that carries the weight: without it, the
+       * payload of a sign-up could name itself a moderator. Nothing over HTTP
+       * writes this column at all — `pnpm moderator <email>` does, and only it.
+       */
+      role: {
+        type: 'string',
+        defaultValue: USER_ROLE_MEMBER,
+        input: false,
+        required: false,
+      },
+      /**
+       * When the account was closed, or null. Reversible and unattributed on
+       * purpose: what a moderator needs back is « is this account open », and a
+       * name beside the date would be a register this app has not decided to
+       * keep.
+       *
+       * `returned: false` because the browser has nothing to do with it — a
+       * banned account has no session to read it from — and everything marked
+       * returned rides in the session cookie.
+       */
+      bannedAt: {
+        type: 'date',
+        input: false,
+        required: false,
+        returned: false,
       },
     },
   },

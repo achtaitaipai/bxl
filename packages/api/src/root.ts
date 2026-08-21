@@ -1,11 +1,13 @@
 import { router } from '#lib/trpc';
 import { healthRouter } from '#features/health/router';
+import { moderationRouter } from '#features/moderation/router';
 import { notificationRouter } from '#features/notification/router';
 import { profileRouter } from '#features/profile/router';
 import { spriteRouter } from '#features/sprite/router';
 
 export const appRouter = router({
   health: healthRouter,
+  moderation: moderationRouter,
   notification: notificationRouter,
   profile: profileRouter,
   sprite: spriteRouter,

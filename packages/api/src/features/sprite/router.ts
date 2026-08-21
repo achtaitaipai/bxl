@@ -10,6 +10,7 @@ import {
 } from '@repo/contract/sprite';
 
 import { protectedProcedure, publicProcedure, router } from '#lib/trpc';
+import { readerFrom } from '#features/sprite/visibility';
 import {
   countSprites,
   createSprite,
@@ -31,23 +32,27 @@ export const spriteRouter = router({
   list: publicProcedure
     .input(listSpritesInput)
     .query(({ ctx, input }) =>
-      listSprites({ ...input, viewerId: ctx.session?.user.id, t: ctx.t }),
+      listSprites({ ...input, reader: readerFrom(ctx.session), t: ctx.t }),
     ),
 
   // How long that same feed is. Public for the reason the feed is, and asked
-  // apart from it rather than answered alongside — see `countSprites`. It takes
-  // no session: the number is about what the page shows, which is the same for
-  // everyone.
+  // apart from it rather than answered alongside — see `countSprites`. It reads
+  // the session for exactly one thing, which is the one thing the grid beside it
+  // reads it for: a moderator's feed holds the banned rows, so the sentence
+  // above it has to count them or it prints a number the reader can see is
+  // wrong.
   count: publicProcedure
     .input(countSpritesInput)
-    .query(({ input }) => countSprites(input)),
+    .query(({ ctx, input }) =>
+      countSprites({ ...input, reader: readerFrom(ctx.session) }),
+    ),
 
   // The address the feed advertises, and the only other public read: an author
   // hands out `/hot-air-balloon`, and whoever follows it has no session yet.
   bySlug: publicProcedure.input(spriteSlugInput).query(({ ctx, input }) =>
     getSpriteBySlug({
       slug: input.slug,
-      viewerId: ctx.session?.user.id,
+      reader: readerFrom(ctx.session),
       t: ctx.t,
     }),
   ),
@@ -59,7 +64,7 @@ export const spriteRouter = router({
   likers: publicProcedure.input(spriteLikersInput).query(({ ctx, input }) =>
     listSpriteLikers({
       ...input,
-      viewerId: ctx.session?.user.id,
+      reader: readerFrom(ctx.session),
       t: ctx.t,
     }),
   ),
@@ -67,7 +72,7 @@ export const spriteRouter = router({
   forks: publicProcedure.input(spriteForksInput).query(({ ctx, input }) =>
     listSpriteForks({
       ...input,
-      viewerId: ctx.session?.user.id,
+      reader: readerFrom(ctx.session),
       t: ctx.t,
     }),
   ),

@@ -19,6 +19,7 @@
     "build": "tsdown",
     "start": "node dist/index.mjs",
     "migrate": "node dist/migrate.mjs",
+    "moderator": "tsx src/moderator.ts",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit"
   },

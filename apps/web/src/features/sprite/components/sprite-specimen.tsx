@@ -41,6 +41,17 @@ type SpriteSpecimenProps = {
    */
   ownerActions?: ReactNode;
   /**
+   * What a moderator may do to this drawing, whoever drew it.
+   *
+   * A slot of its own rather than a flag, for the reason `ownerActions` gives
+   * — and rendered outside the `isOwner` branch, which is the whole difference:
+   * these controls are about the drawing rather than about the person holding
+   * it, so they have to appear on a page the reader does not own. Absent, not
+   * disabled, for everybody else: a reader who is not a moderator is offered
+   * nothing to press and told nothing about what could be pressed.
+   */
+  moderationActions?: ReactNode;
+  /**
    * Where the way out leads: the page the reader followed the sprite from, or
    * the home when they arrived by the address itself. Decided by the route,
    * which is where the history entry carrying it is read.
@@ -69,6 +80,7 @@ export function SpriteSpecimen({
   isSignedIn,
   isOwner,
   ownerActions,
+  moderationActions,
   backTo,
 }: SpriteSpecimenProps) {
   const { t } = useTranslations();
@@ -111,6 +123,19 @@ export function SpriteSpecimen({
       </h1>
 
       <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+        {/* Only ever true on a page a moderator is reading — for everyone else
+            this address answers a 404, its own author included. One word for
+            both bans; which of the two it was is what the control at the foot
+            of the page reads, since that is what decides whether there is
+            anything to undo here. */}
+        {sprite.banned && (
+          <>
+            <span className="text-destructive">
+              {t('sprite.status.banned')}
+            </span>
+            <span aria-hidden>·</span>
+          </>
+        )}
         {/* The author is reading a preview rather than the page as it will be
             read, so the sheet says so. */}
         {isDraft && (
@@ -233,6 +258,10 @@ export function SpriteSpecimen({
             the longest thing in this row — « publish », « delete » and what
             either of them has to report when it fails. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {/* First in the row, and outside the branch below: a moderator is
+              usually not the author, and what they may do here does not depend
+              on being one. */}
+          {moderationActions}
           {/* The author's way back to their own drawing. Only theirs — the
               server scopes the edit form to the owner anyway, so this is the
               affordance rather than the rule. Beside « download » rather

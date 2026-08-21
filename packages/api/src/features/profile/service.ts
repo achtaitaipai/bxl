@@ -8,13 +8,22 @@ import {
 } from '@repo/db/schema';
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, asc, count, eq, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { SPRITE_PUBLISHED } from '@repo/contract/sprite';
 import { handleFromName } from '@repo/contract/profile';
 import type { UpdateProfileInput } from '@repo/contract/profile';
 
 import { toProfileAvatar } from '#features/profile/avatar';
+// The ban rule lives beside the drawings it is mostly about, and this file
+// reads it the way `features/sprite` reads `avatar.ts` from here — the two
+// features share what they both have to agree on rather than each keeping a
+// copy. See `apps/web` for the opposite rule, which does not apply on this side.
+import {
+  aliasReadable,
+  readableUsers,
+  type Reader,
+} from '#features/sprite/visibility';
 
 /**
  * The page behind `/u/<handle>`, and the form that writes it.
@@ -27,6 +36,13 @@ import { toProfileAvatar } from '#features/profile/avatar';
 
 /** The avatar sprite, under a second name — the row is joined beside its owner. */
 const avatarSprite = alias(sprite, 'avatar_sprite');
+
+/**
+ * And `user` under a second name, for the one count that reads somebody else's
+ * account: the likes tab holds other people's drawings, so « is the author
+ * banned » is a different row from the profile the page is about.
+ */
+const likedSpriteAuthor = alias(user, 'liked_sprite_author');
 
 const profileColumns = {
   id: user.id,
@@ -65,7 +81,7 @@ type ProfileRow = {
  * does: an author's own drafts are in their gallery, dimmed, and a stranger
  * never sees them.
  */
-function visibleSpriteCount(viewerId: string | undefined) {
+function visibleSpriteCount(reader: Reader) {
   return sql<number>`(${db
     .select({ total: count() })
     .from(sprite)
@@ -78,13 +94,18 @@ function visibleSpriteCount(viewerId: string | undefined) {
         // person entitled to it.
         or(
           eq(sprite.status, SPRITE_PUBLISHED),
-          viewerId ? eq(user.id, viewerId) : undefined,
+          reader.id ? eq(user.id, reader.id) : undefined,
         ),
+        // Outside the `or`, as everywhere else: a draft is its author's and a
+        // banned drawing is nobody's. Only the sprite's own ban is asked about
+        // — the author's is settled before this runs, a banned profile having
+        // answered `NOT_FOUND` two lines up.
+        aliasReadable(sprite.bannedAt, reader),
       ),
     )})`.mapWith(Number);
 }
 
-function likedSpriteCount() {
+function likedSpriteCount(reader: Reader) {
   return sql<number>`(${db
     .select({ total: count() })
     .from(spriteLike)
@@ -93,8 +114,18 @@ function likedSpriteCount() {
     // number over a tab that will not show the row it counts is a number nobody
     // can check.
     .innerJoin(sprite, eq(spriteLike.spriteId, sprite.id))
+    // And a second name for `user`, which is the one join this feature gains
+    // that nothing else pays for: these sprites belong to *other* people, so
+    // the outer `user` — the profile being read — is the wrong row to ask
+    // whether the author is banned.
+    .innerJoin(likedSpriteAuthor, eq(sprite.authorId, likedSpriteAuthor.id))
     .where(
-      and(eq(spriteLike.userId, user.id), eq(sprite.status, SPRITE_PUBLISHED)),
+      and(
+        eq(spriteLike.userId, user.id),
+        eq(sprite.status, SPRITE_PUBLISHED),
+        aliasReadable(sprite.bannedAt, reader),
+        aliasReadable(likedSpriteAuthor.bannedAt, reader),
+      ),
     )})`.mapWith(Number);
 }
 
@@ -138,6 +169,8 @@ export type ProfileDetail = ProfileSummary & {
   likeCount: number;
   /** Whether the reader is looking at themselves — what puts « Edit » on the page. */
   isMe: boolean;
+  /** Whether this account has been closed. See `getProfileByHandle`. */
+  banned: boolean;
 };
 
 /**
@@ -149,23 +182,34 @@ export type ProfileDetail = ProfileSummary & {
  */
 export async function getProfileByHandle({
   handle,
-  viewerId,
+  reader,
   t,
 }: {
   handle: string;
-  viewerId?: string;
+  reader: Reader;
   t: TranslateFn;
 }): Promise<ProfileDetail> {
   const [row] = await db
     .select({
       ...profileColumns,
-      spriteCount: visibleSpriteCount(viewerId),
-      likeCount: likedSpriteCount(),
+      bannedAt: user.bannedAt,
+      spriteCount: visibleSpriteCount(reader),
+      likeCount: likedSpriteCount(reader),
     })
     .from(userProfile)
     .innerJoin(user, eq(userProfile.userId, user.id))
-    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
-    .where(eq(userProfile.handle, handle))
+    .leftJoin(
+      avatarSprite,
+      and(
+        eq(userProfile.avatarSpriteId, avatarSprite.id),
+        aliasReadable(avatarSprite.bannedAt, reader),
+      ),
+    )
+    // A closed account answers the same `NOT_FOUND` an address nobody claimed
+    // does, and answers it to its owner too: what is hidden is hidden from
+    // everyone but a moderator, or « banned » would need a third state to say
+    // how it differs from « banned, except for you ».
+    .where(and(eq(userProfile.handle, handle), readableUsers(reader)))
     .limit(1);
 
   if (!row) {
@@ -181,7 +225,11 @@ export async function getProfileByHandle({
     links: await linksFor(row.id),
     spriteCount: row.spriteCount,
     likeCount: row.likeCount,
-    isMe: row.id === viewerId,
+    isMe: row.id === reader.id,
+    // Only ever true on a page a moderator is reading — the query above has
+    // already refused it to everyone else. It is what puts the badge on the
+    // header and turns the control from « ban » into « unban ».
+    banned: row.bannedAt !== null,
   };
 }
 
@@ -201,7 +249,16 @@ export async function getMyProfile({
     .select(profileColumns)
     .from(userProfile)
     .innerJoin(user, eq(userProfile.userId, user.id))
-    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .leftJoin(
+      avatarSprite,
+      and(
+        eq(userProfile.avatarSpriteId, avatarSprite.id),
+        // The reader's own face, and the one place the rule is applied with no
+        // reader to lift it: a moderator wearing a drawing they have banned
+        // themselves should see what everyone else sees.
+        isNull(avatarSprite.bannedAt),
+      ),
+    )
     .where(eq(userProfile.userId, userId))
     .limit(1);
 
@@ -339,7 +396,17 @@ export async function setProfileAvatar({
   const [owned] = await db
     .select({ status: sprite.status })
     .from(sprite)
-    .where(and(eq(sprite.id, spriteId), eq(sprite.authorId, userId)))
+    // Ownership and the ban, as every write against a sprite is scoped in
+    // `features/sprite` — see `ownSprite` there for why the two travel
+    // together. A drawing its author cannot see is not one they can put on
+    // their own face.
+    .where(
+      and(
+        eq(sprite.id, spriteId),
+        eq(sprite.authorId, userId),
+        isNull(sprite.bannedAt),
+      ),
+    )
     .limit(1);
 
   // One's own drawings only. Same `NOT_FOUND` as an id naming nothing, for the
@@ -372,15 +439,21 @@ export async function setProfileAvatar({
 /** The account behind a handle, for the lists a profile page hangs off. */
 export async function getProfileUserId({
   handle,
+  reader,
   t,
 }: {
   handle: string;
+  reader: Reader;
   t: TranslateFn;
 }): Promise<string> {
   const [row] = await db
     .select({ userId: userProfile.userId })
     .from(userProfile)
-    .where(eq(userProfile.handle, handle))
+    // For the ban alone. Without it the header of a closed account 404s and its
+    // two tabs go on listing — the lists resolve the handle through here, and a
+    // handle that still resolves is a page that still answers.
+    .innerJoin(user, eq(userProfile.userId, user.id))
+    .where(and(eq(userProfile.handle, handle), readableUsers(reader)))
     .limit(1);
 
   if (!row) {

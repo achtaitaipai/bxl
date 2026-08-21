@@ -281,6 +281,30 @@ interrupting a schema change halfway.
 image copies the folder to `/app/drizzle` and names it. Get it wrong and the
 migrator says so, with the path it looked in.
 
+### Making somebody a moderator
+
+```sh
+pnpm moderator someone@example.com            # from a checkout
+pnpm moderator someone@example.com --revoke
+node dist/moderator.mjs someone@example.com   # in the image
+```
+
+A third tsdown entry beside `index` and `migrate`, so the same bundle carries
+it. The root script goes through `tsx` rather than through `dist/`, unlike
+`migrate`: that one is a release step and only ever runs inside the image, where
+`dist/` exists; this one is run by a person at a checkout, where it does not.
+
+It sets `user.role` and nothing else, straight through drizzle. **It is the only
+door** — no tRPC procedure writes that column, and none is going to: a privilege
+handed out over HTTP is a privilege with an attack surface, and the first
+moderator had to come from a terminal anyway. Banning is the moderator's own
+job, from the pages the ban is about; see `@repo/api`'s `features/moderation`.
+
+The account has to exist first, and the role does not reach a session that is
+already open: `session.cookieCache` holds a signed copy for five minutes. So the
+sequence is **sign in with Google, run this, sign in again** — reloading is not
+enough.
+
 ### What the container must be given
 
 Under `NODE_ENV=production` every local default is dropped, so `DATABASE_URL`,

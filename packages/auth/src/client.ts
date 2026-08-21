@@ -2,6 +2,7 @@ import { env } from '@repo/env/web';
 import {
   anonymousClient,
   genericOAuthClient,
+  inferAdditionalFields,
 } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
@@ -22,7 +23,27 @@ export const authClient = createAuthClient({
   // differently in the suite than in production, which is the one thing this
   // arrangement is meant to avoid. Calling `signIn.oauth2` against a server with
   // no such provider is a 404, not a hole.
-  plugins: [anonymousClient(), genericOAuthClient()],
+  plugins: [
+    anonymousClient(),
+    genericOAuthClient(),
+    // The one plugin here that mirrors no plugin over there: `role` is declared
+    // in `auth.ts` as a `user.additionalFields`, and without this the browser's
+    // session types stop at the columns Better Auth ships with — so
+    // `session.user.role`, which is what draws the moderator's controls, would
+    // be a property that does not exist.
+    //
+    // Declared by hand rather than inferred from `typeof auth`. Better Auth
+    // offers both, and the inferred form would make this file name `#auth` in a
+    // type position — which is exactly the import the comment above forbids,
+    // and which one careless `import` away from `import type` puts the libSQL
+    // driver in the bundle. The pairing is written down at both ends instead,
+    // as it is for the suite's provider id.
+    //
+    // `bannedAt` is deliberately not here: it is `returned: false` on the
+    // server, so it is not in the session at all — the type saying out loud
+    // that a ban is only ever read from the table.
+    inferAdditionalFields({ user: { role: { type: 'string' } } }),
+  ],
 });
 
 // No `signUp`: `emailAndPassword` is off, so `signUp.email` would answer a 404

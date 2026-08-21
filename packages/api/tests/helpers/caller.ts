@@ -49,6 +49,15 @@ export function sessionFor(row: typeof user.$inferSelect): Session {
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       isAnonymous: row.isAnonymous,
+      // From `user.additionalFields` in `@repo/auth`, so it is part of the
+      // session Better Auth infers and has to be spelled here like the rest.
+      // It is what `moderationFilter` reads to decide whether a banned row is
+      // shown to this caller.
+      //
+      // Its neighbour `bannedAt` is deliberately absent: the field is declared
+      // `returned: false`, so it is not in the session type at all — which is
+      // the type saying out loud that a ban is only ever read from the table.
+      role: row.role,
     },
   };
 }

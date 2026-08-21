@@ -37,23 +37,38 @@ type SpriteTileProps = {
  * than badged, so the row still reads as a row of drawings; back to full
  * strength under the cursor and under the focus ring, because a cell being
  * pointed at is a cell being read.
+ *
+ * A banned drawing is shown the same way, to the only reader who ever sees one:
+ * the fade already means « not out in the world », which is as true of a drawing
+ * a moderator took down as of one its author has not sent out. No badge and no
+ * control, because this cell has neither for anybody — the moderator follows it
+ * to its own page, where there is room to say what the gesture costs. The
+ * line under the fade is what tells the two apart.
  */
 export function SpriteTile({ sprite, from }: SpriteTileProps) {
   const { t } = useTranslations();
   const isDraft = sprite.status === SPRITE_DRAFT;
+  // Never both at once in practice — a draft is out of every list a moderator
+  // reads a banned row in — but the fade is one state and reads as one.
+  const isBanned = Boolean(sprite.banned);
+  const isHeldBack = isDraft || isBanned;
 
   return (
     <article
       className={cn(
         'group relative flex flex-col',
-        isDraft &&
+        isHeldBack &&
           'opacity-45 transition-opacity duration-150 hover:opacity-100 focus-within:opacity-100',
       )}
     >
       {/* What the fade says, for whoever is not looking at it. First in the
           cell, so it is heard before the drawing it qualifies rather than after
           the link it does not belong to. */}
-      {isDraft && <span className="sr-only">{t('sprite.status.draft')}</span>}
+      {isHeldBack && (
+        <span className="sr-only">
+          {isBanned ? t('sprite.status.banned') : t('sprite.status.draft')}
+        </span>
+      )}
 
       <div className="p-2">
         <SpriteView

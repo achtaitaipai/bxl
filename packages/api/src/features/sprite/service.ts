@@ -5,7 +5,18 @@ import { sprite, spriteLike, user, userProfile } from '@repo/db/schema';
 // other string — but in the locale *this* request asked for.
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, count, desc, eq, exists, like, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  isNull,
+  like,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
@@ -30,6 +41,12 @@ import {
   cursorLikeCount,
   cursorShuffleKey,
 } from '#features/sprite/schema';
+import {
+  aliasReadable,
+  readableSprites,
+  readableUsers,
+  type Reader,
+} from '#features/sprite/visibility';
 import type { Sprite } from '@repo/db/schema';
 import type {
   CountSpritesInput,
@@ -288,8 +305,8 @@ function afterCursor(fields: CursorKey[], values: unknown[]) {
  * Signed out there is nothing to correlate against, so no subquery is emitted
  * at all — the button renders as a link to sign-in either way.
  */
-function likedBy(viewerId: string | undefined): SQL<boolean> {
-  if (!viewerId) {
+function likedBy(reader: Reader): SQL<boolean> {
+  if (!reader.id) {
     // `0`, not `false`: SQLite has no boolean type, and the driver hands back
     // whatever the column expression produced. Without the `mapWith` the field
     // would be typed `boolean` and be the number 0 — false in a condition, but
@@ -304,7 +321,7 @@ function likedBy(viewerId: string | undefined): SQL<boolean> {
       .where(
         and(
           eq(spriteLike.spriteId, sprite.id),
-          eq(spriteLike.userId, viewerId),
+          eq(spriteLike.userId, reader.id),
         ),
       ),
   ).mapWith(Boolean);
@@ -368,7 +385,7 @@ function toForkParent({
  * draft here would advertise a link that leads nowhere for everyone but its
  * author. It joins the count on the day its author publishes it.
  */
-function forkCount(): SQL<number> {
+function forkCount(reader: Reader): SQL<number> {
   return sql<number>`(${db
     .select({ forks: count() })
     .from(forkedSprite)
@@ -376,6 +393,14 @@ function forkCount(): SQL<number> {
       and(
         eq(forkedSprite.forkedFromId, sprite.id),
         eq(forkedSprite.status, SPRITE_PUBLISHED),
+        aliasReadable(forkedSprite.bannedAt, reader),
+        // The count and the list behind it have to agree, which is the one rule
+        // this number has — so a banned fork leaves both together. The author's
+        // own ban is not checked here: it would cost a join per row on a
+        // correlated subquery, and `listSpriteForks` applies it where the rows
+        // are actually read. The number can therefore run one ahead of the list
+        // in the single case where a fork's author is closed; that is the same
+        // trade the fork count already makes about a fork deleted mid-read.
       ),
     )})`.mapWith(Number);
 }
@@ -396,7 +421,7 @@ function forkCount(): SQL<number> {
  * byline that is not a link. So these three columns are nullable, and null is
  * read as « no profile » rather than papered over.
  */
-function spriteColumns(viewerId: string | undefined) {
+function spriteColumns(reader: Reader) {
   return {
     id: sprite.id,
     title: sprite.title,
@@ -420,7 +445,13 @@ function spriteColumns(viewerId: string | undefined) {
     authorHandle: userProfile.handle,
     authorAvatarSeed: userProfile.avatarSeed,
     authorAvatarPixels: avatarSprite.pixels,
-    likedByMe: likedBy(viewerId),
+    // Only ever set on a row a moderator is being shown — every other reader's
+    // query has already dropped it. Two columns rather than one boolean because
+    // the page says which of the two happened: a drawing taken out of the
+    // gallery, or an account closed with everything in it.
+    bannedAt: sprite.bannedAt,
+    authorBannedAt: user.bannedAt,
+    likedByMe: likedBy(reader),
   };
 }
 
@@ -436,8 +467,10 @@ type SpriteRow = Pick<
   | 'likeCount'
   | 'createdAt'
   | 'authorId'
+  | 'bannedAt'
 > & {
   authorName: string;
+  authorBannedAt: Date | null;
   authorHandle: string | null;
   authorAvatarSeed: number | null;
   authorAvatarPixels: string | null;
@@ -462,6 +495,20 @@ function toSpriteItem(row: SpriteRow) {
     license: row.license,
     likeCount: row.likeCount,
     likedByMe: row.likedByMe,
+    /**
+     * Why this row is one only a moderator can see, or `null`.
+     *
+     * A word rather than the two dates it is read from: what the page has to
+     * say is which of the two happened — this drawing was taken out of the
+     * gallery, or the account that drew it was closed — and a moderator acting
+     * on the second from a sprite's page would be undoing the wrong ban.
+     * Everyone else reads `null` here, their query having dropped the row.
+     */
+    banned: row.bannedAt
+      ? ('sprite' as const)
+      : row.authorBannedAt
+        ? ('author' as const)
+        : null,
     // Serialised here rather than left as a `Date`: without a transformer the
     // client receives a string either way, so the type may as well say so.
     createdAt: row.createdAt.toISOString(),
@@ -550,7 +597,7 @@ async function querySprites({
   authorId,
   forkedFromId,
   likedByUserId,
-  viewerId,
+  reader,
   includeDrafts,
   t,
 }: ListSpritesInput & {
@@ -570,7 +617,7 @@ async function querySprites({
    * which is what lets the tab paginate at all.
    */
   likedByUserId?: string;
-  viewerId?: string;
+  reader: Reader;
   /**
    * Whether the caller is entitled to the sprites their author set aside.
    *
@@ -587,20 +634,35 @@ async function querySprites({
     : undefined;
 
   const rows = await db
-    .select({ ...spriteColumns(viewerId), sortKey: sortKeyColumn(sort, seed) })
+    .select({ ...spriteColumns(reader), sortKey: sortKeyColumn(sort, seed) })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
     .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
-    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .leftJoin(
+      avatarSprite,
+      and(
+        eq(userProfile.avatarSpriteId, avatarSprite.id),
+        // On the join and not in the WHERE: a banned face must cost its owner
+        // their avatar, never their place in the list. See `aliasReadable`.
+        aliasReadable(avatarSprite.bannedAt, reader),
+      ),
+    )
     .where(
       and(
         ...readerFilters({ category, q }),
         authorId ? eq(sprite.authorId, authorId) : undefined,
         forkedFromId ? eq(sprite.forkedFromId, forkedFromId) : undefined,
-        likedByUserId ? likedBy(likedByUserId) : undefined,
+        likedByUserId
+          ? likedBy({ id: likedByUserId, isModerator: false })
+          : undefined,
         // Constant across the pages of one feed, so the keyset is untouched by
         // it: a cursor still points at the row it was cut from.
         includeDrafts ? undefined : eq(sprite.status, SPRITE_PUBLISHED),
+        // …and constant for the same reason, which is what lets a banned sprite
+        // vanish from a feed somebody is halfway through without breaking the
+        // cursor they are holding: it was cut from values, never from a row the
+        // next page has to find again.
+        readableSprites(reader),
         after,
       ),
     )
@@ -619,7 +681,7 @@ async function querySprites({
 }
 
 export function listSprites(
-  input: ListSpritesInput & { viewerId?: string; t: TranslateFn },
+  input: ListSpritesInput & { reader: Reader; t: TranslateFn },
 ) {
   // The search and the suggestions come through here too, so a draft is out of
   // all three at once.
@@ -635,14 +697,33 @@ export function listSprites(
  * would go stale on whichever pages they do not scroll back to. Asked once per
  * feed instead, and cached under the two filters that decide it.
  *
- * Published only, and without the `viewerId` every other read here takes: this
- * counts what the page shows, and the page shows what anyone can see.
+ * Published only — and, unlike it once was, not the same number for everyone.
+ * It used to take no reader at all, on the grounds that how long the feed is
+ * is a fact about the page rather than about whoever is on it. Moderation ends
+ * that: a moderator's grid holds the banned rows too, and the sentence directly
+ * above it has to count what is under it or the reader can see the number is
+ * wrong. So this takes the reader for one purpose, and reads nothing else off
+ * them — no `likedByMe`, no drafts.
  */
-export async function countSprites(input: CountSpritesInput) {
+export async function countSprites(
+  input: CountSpritesInput & { reader: Reader },
+) {
   const [row] = await db
     .select({ total: count() })
     .from(sprite)
-    .where(and(...readerFilters(input), eq(sprite.status, SPRITE_PUBLISHED)));
+    // Joined for one column. Every other read here needs `user` for the byline;
+    // this one needs it only to know whether the author is banned, which is
+    // half of what makes a sprite readable. Inner, like the feed's own — a
+    // sprite whose author row is gone is a sprite the feed does not show
+    // either.
+    .innerJoin(user, eq(sprite.authorId, user.id))
+    .where(
+      and(
+        ...readerFilters(input),
+        eq(sprite.status, SPRITE_PUBLISHED),
+        readableSprites(input.reader),
+      ),
+    );
 
   // An aggregate over no rows is still one row of zero; the fallback is for the
   // type, which has no way to know that.
@@ -664,13 +745,13 @@ export async function countSprites(input: CountSpritesInput) {
 export function listSpritesByAuthor(
   input: ListSpritesInput & {
     authorId: string;
-    viewerId?: string;
+    reader: Reader;
     t: TranslateFn;
   },
 ) {
   return querySprites({
     ...input,
-    includeDrafts: input.viewerId === input.authorId,
+    includeDrafts: input.reader.id === input.authorId,
   });
 }
 
@@ -686,7 +767,7 @@ export function listSpritesByAuthor(
 export function listLikedSprites(
   input: ListSpritesInput & {
     likedByUserId: string;
-    viewerId?: string;
+    reader: Reader;
     t: TranslateFn;
   },
 ) {
@@ -705,23 +786,32 @@ export function listLikedSprites(
  */
 async function assertSpriteReadable({
   id,
-  viewerId,
+  reader,
   t,
 }: {
   id: string;
-  viewerId?: string;
+  reader: Reader;
   t: TranslateFn;
 }) {
   const [row] = await db
     .select({ one: sql`1` })
     .from(sprite)
+    // For `user.banned_at` alone, as `countSprites` joins it: a sprite whose
+    // author has been closed is not readable, and neither of the two lists
+    // hanging off this gate may open on one.
+    .innerJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
         eq(sprite.id, id),
         or(
           eq(sprite.status, SPRITE_PUBLISHED),
-          viewerId ? eq(sprite.authorId, viewerId) : undefined,
+          reader.id ? eq(sprite.authorId, reader.id) : undefined,
         ),
+        // Outside the `or`, deliberately: a draft is its author's to read and a
+        // banned sprite is not. The two states answer different questions, and
+        // folding this into the branch above would hand an author back what a
+        // moderator has just taken away.
+        readableSprites(reader),
       ),
     )
     .limit(1);
@@ -746,17 +836,17 @@ export async function listSpriteForks({
   id,
   limit,
   cursor,
-  viewerId,
+  reader,
   t,
-}: SpriteForksInput & { viewerId?: string; t: TranslateFn }) {
-  await assertSpriteReadable({ id, viewerId, t });
+}: SpriteForksInput & { reader: Reader; t: TranslateFn }) {
+  await assertSpriteReadable({ id, reader, t });
 
   return querySprites({
     forkedFromId: id,
     sort: DEFAULT_SPRITE_SORT,
     limit,
     cursor,
-    viewerId,
+    reader,
     includeDrafts: false,
     t,
   });
@@ -805,10 +895,10 @@ export async function listSpriteLikers({
   id,
   limit,
   cursor,
-  viewerId,
+  reader,
   t,
-}: SpriteLikersInput & { viewerId?: string; t: TranslateFn }) {
-  await assertSpriteReadable({ id, viewerId, t });
+}: SpriteLikersInput & { reader: Reader; t: TranslateFn }) {
+  await assertSpriteReadable({ id, reader, t });
 
   const fields = [likedAtField, likerIdField];
   const after = cursor
@@ -832,8 +922,23 @@ export async function listSpriteLikers({
     .from(spriteLike)
     .innerJoin(user, eq(spriteLike.userId, user.id))
     .leftJoin(userProfile, eq(spriteLike.userId, userProfile.userId))
-    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
-    .where(and(eq(spriteLike.spriteId, id), after))
+    .leftJoin(
+      avatarSprite,
+      and(
+        eq(userProfile.avatarSpriteId, avatarSprite.id),
+        aliasReadable(avatarSprite.bannedAt, reader),
+      ),
+    )
+    .where(
+      and(
+        eq(spriteLike.spriteId, id),
+        // A closed account is out of the list, like everything else it owns.
+        // The `user` join above is what makes that one clause rather than a
+        // second query — `readableUsers` reads the very row the name comes off.
+        readableUsers(reader),
+        after,
+      ),
+    )
     .orderBy(desc(spriteLike.createdAt), desc(spriteLike.userId))
     // One row past the page, as everywhere here: its presence is the answer to
     // « is there more ».
@@ -874,11 +979,11 @@ export async function listSpriteLikers({
  */
 export async function getSpriteBySlug({
   slug,
-  viewerId,
+  reader,
   t,
 }: {
   slug: string;
-  viewerId?: string;
+  reader: Reader;
   t: TranslateFn;
 }) {
   const [row] = await db
@@ -887,19 +992,30 @@ export async function getSpriteBySlug({
     // showing the number on any of them. What the sprite was itself drawn out
     // of is here for the same reason, and is the other half of the same fact.
     .select({
-      ...spriteColumns(viewerId),
-      forkCount: forkCount(),
+      ...spriteColumns(reader),
+      forkCount: forkCount(reader),
       parentSlug: forkParent.slug,
       parentTitle: forkParent.title,
     })
     .from(sprite)
     .innerJoin(user, eq(sprite.authorId, user.id))
     .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
-    .leftJoin(avatarSprite, eq(userProfile.avatarSpriteId, avatarSprite.id))
+    .leftJoin(
+      avatarSprite,
+      and(
+        eq(userProfile.avatarSpriteId, avatarSprite.id),
+        aliasReadable(avatarSprite.bannedAt, reader),
+      ),
+    )
     .leftJoin(
       forkParent,
       and(
         eq(sprite.forkedFromId, forkParent.id),
+        // Banned as well as unpublished: a link up the parentage to a drawing
+        // that has been taken out of the world leads to the same 404 a draft
+        // would. The parentage itself is not erased — unbanning gives the line
+        // back.
+        aliasReadable(forkParent.bannedAt, reader),
         // Published alone, for the reason `forkCount` gives the other way
         // round: a link nobody but one author can open is worse than no link.
         // `resolveForkParent` refuses to record a draft in the first place, so
@@ -915,8 +1031,11 @@ export async function getSpriteBySlug({
         // exactly « published only » rather than a condition with a hole in it.
         or(
           eq(sprite.status, SPRITE_PUBLISHED),
-          viewerId ? eq(sprite.authorId, viewerId) : undefined,
+          reader.id ? eq(sprite.authorId, reader.id) : undefined,
         ),
+        // Outside the `or`, for the reason `assertSpriteReadable` gives: a
+        // draft is its author's, a banned sprite is nobody's but a moderator's.
+        readableSprites(reader),
       ),
     )
     .limit(1);
@@ -942,6 +1061,39 @@ export async function getSpriteBySlug({
  */
 export type SpriteDetail = Awaited<ReturnType<typeof getSpriteBySlug>>;
 
+/**
+ * « This sprite, and it is still mine to act on » — the predicate every write
+ * in this file is scoped by.
+ *
+ * Ownership and the ban together, because a banned sprite is not its author's
+ * any more in the only sense that matters here: they cannot see it, so every
+ * gesture they could aim at it is one they could only have aimed blind. Each
+ * caller already answers a missing row with `NOT_FOUND`, so the ban needs no
+ * message and no branch of its own — and telling an author that the drawing is
+ * there but is no longer theirs to touch would be telling them about a decision
+ * the site has chosen not to announce.
+ *
+ * Deletion is scoped by it too. It is the one that could go either way — a
+ * drawing is its author's work — and it is closed for the same reason the ban
+ * is a column and not a status: `sprite_pixels_unique` holds the drawing only
+ * while the row is there, so an author free to delete a banned sprite is an
+ * author free to redraw it.
+ *
+ * The author's *own* ban is deliberately not checked. A banned account has no
+ * session — `@repo/auth` refuses to make one and the ban deletes the rest — so
+ * the only window in which one reaches here is the five minutes of
+ * `session.cookieCache`, and everything it could write in that window is
+ * already invisible to everyone by the read rule above. A join per owner
+ * mutation to close five minutes of writing into the void is not worth it.
+ */
+function ownSprite(id: string, userId: string) {
+  return and(
+    eq(sprite.id, id),
+    eq(sprite.authorId, userId),
+    isNull(sprite.bannedAt),
+  );
+}
+
 /** The edit form's loader: scoped to the owner, so a foreign id reads as 404. */
 export async function getOwnedSprite({
   id,
@@ -966,7 +1118,7 @@ export async function getOwnedSprite({
       status: sprite.status,
     })
     .from(sprite)
-    .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+    .where(ownSprite(id, userId))
     .limit(1);
 
   if (!row) {
@@ -1086,7 +1238,20 @@ async function resolveForkParent(tx: Transaction, id: string) {
   const [parent] = await tx
     .select({ id: sprite.id, authorId: sprite.authorId })
     .from(sprite)
-    .where(and(eq(sprite.id, id), eq(sprite.status, SPRITE_PUBLISHED)))
+    // The author's own ban is joined for rather than assumed: « start from this
+    // drawing » must not record a parentage into content that has been taken
+    // out of the world, and closing an account takes everything in it. A ban is
+    // not a deletion, so the lineage of forks made *before* it stands — this
+    // only refuses new ones.
+    .innerJoin(user, eq(sprite.authorId, user.id))
+    .where(
+      and(
+        eq(sprite.id, id),
+        eq(sprite.status, SPRITE_PUBLISHED),
+        isNull(sprite.bannedAt),
+        isNull(user.bannedAt),
+      ),
+    )
     .limit(1);
 
   return parent ?? null;
@@ -1204,7 +1369,7 @@ export async function updateSprite({
     const [owned] = await tx
       .select({ status: sprite.status })
       .from(sprite)
-      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .where(ownSprite(id, userId))
       .limit(1);
 
     if (!owned) {
@@ -1248,7 +1413,7 @@ export async function updateSprite({
     const [row] = await tx
       .update(sprite)
       .set({ ...values, ...(pixels !== undefined && { pixels }) })
-      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .where(ownSprite(id, userId))
       .returning({ id: sprite.id });
 
     if (!row) {
@@ -1295,7 +1460,7 @@ export async function publishSprite({
         forkedFromId: sprite.forkedFromId,
       })
       .from(sprite)
-      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .where(ownSprite(id, userId))
       .limit(1);
 
     if (!owned) {
@@ -1343,7 +1508,7 @@ export async function publishSprite({
         // records that the author has been at work.
         createdAt: new Date(),
       })
-      .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+      .where(ownSprite(id, userId))
       .returning({ id: sprite.id, status: sprite.status });
 
     if (!row) {
@@ -1411,8 +1576,13 @@ async function setSpriteLike({
         likeCount: sprite.likeCount,
         status: sprite.status,
         authorId: sprite.authorId,
+        bannedAt: sprite.bannedAt,
+        authorBannedAt: user.bannedAt,
       })
       .from(sprite)
+      // For the author's ban alone — the row itself is already here. Inner
+      // because a sprite whose author row is gone is a sprite nothing shows.
+      .innerJoin(user, eq(sprite.authorId, user.id))
       .where(eq(sprite.id, spriteId))
       .limit(1);
 
@@ -1421,7 +1591,17 @@ async function setSpriteLike({
     // reachable request rather than a theoretical one. Ranking a sprite before
     // publishing it is exactly what the counter must not allow, and a draft
     // holds no vote to withdraw: it has never been anywhere anyone could vote.
-    if (!target || target.status !== SPRITE_PUBLISHED) {
+    //
+    // A banned sprite is refused on the same line and answers the same 404. Not
+    // lifted for a moderator: they are shown the drawing to judge it, and a vote
+    // is not a judgement — a like landing on a banned sprite would move
+    // `like_count`, which is the feed's ranking, for a row nobody else can see.
+    if (
+      !target ||
+      target.status !== SPRITE_PUBLISHED ||
+      target.bannedAt ||
+      target.authorBannedAt
+    ) {
       throw new TRPCError({
         code: 'NOT_FOUND',
         message: t('error.sprite.notFound'),
@@ -1536,7 +1716,7 @@ export async function deleteSprite({
 }) {
   const [row] = await db
     .delete(sprite)
-    .where(and(eq(sprite.id, id), eq(sprite.authorId, userId)))
+    .where(ownSprite(id, userId))
     .returning({ id: sprite.id });
 
   if (!row) {

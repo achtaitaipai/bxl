@@ -26,6 +26,16 @@ type SignInFormProps = {
    */
   failed?: boolean;
   /**
+   * …and the one code among them worth telling apart.
+   *
+   * Every other failure Better Auth sends back names something to grep the log
+   * for — `unable_to_get_user_info` is not a sentence to show anybody — so the
+   * page words them all as « we asked Google and it did not work ». That answer
+   * is wrong exactly once: for somebody whose account has been closed, it says
+   * « try again » forever.
+   */
+  banned?: boolean;
+  /**
    * The face and address a guest already wears — and the whole of what tells
    * this component which of its two states it is in.
    *
@@ -81,6 +91,7 @@ export function SignInForm({
   onSuccess,
   redirect,
   failed,
+  banned,
   guest,
 }: SignInFormProps) {
   const { t } = useTranslations();
@@ -110,7 +121,9 @@ export function SignInForm({
   const failure = {
     // Nothing pressed yet, so the alert speaks for the landing: a callback that
     // came back with `?error=` instead of with a session.
-    landing: failed && t('auth.signIn.googleFailed'),
+    landing:
+      (banned && t('auth.signIn.banned')) ||
+      (failed && t('auth.signIn.googleFailed')),
     google:
       signInGoogle.error &&
       (signInGoogle.error.message || t('auth.signIn.googleFailed')),

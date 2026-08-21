@@ -163,6 +163,77 @@ it doubles as an insult, because the pairing is somebody's name for as long as
 they keep it. `packages/api/tests/random-name.test.ts` walks all four thousand
 pairs and proves each one folds to a legal, numberable address.
 
+## Roles, and the closed door
+
+Two columns beyond what Better Auth ships with, both declared as
+`user.additionalFields` in `auth.ts` and both `input: false` — nothing a
+sign-up sends can name itself either of them:
+
+| Field      | What it holds                        | Who writes it                         |
+| ---------- | ------------------------------------ | ------------------------------------- |
+| `role`     | `member` or `moderator`              | `pnpm moderator <email>`, and only it |
+| `bannedAt` | when the account was closed, or null | `@repo/api`'s `moderation.banUser`    |
+
+`additionalFields` rather than a column added by hand to
+`packages/db/src/schema/auth.ts`, which `pnpm auth:generate` overwrites — and
+rather than `user_profile`, where the avatar and the links live: those two are a
+foreign key and a second table, these two are scalars, and a scalar is what
+`additionalFields` is the right answer for.
+
+`role` is `returned` and so travels in the session; `bannedAt` is
+`returned: false` and so does not. The second is deliberate and shows up in the
+types: `session.user.bannedAt` does not exist, which is the type saying out loud
+that a ban is only ever read from the table.
+
+`src/client.ts` mirrors the first half with `inferAdditionalFields`, declared by
+hand rather than inferred from `typeof auth` — the inferred form would put
+`#auth` in a type position in the browser entry, which is the one import that
+file may not have.
+
+### The refusal
+
+`databaseHooks.session.create.before` reads `user.banned_at` and throws an
+`APIError`. Every door ends in one `createSession` — Google, the suite's own
+provider, the anonymous plugin — so a refusal written once covers the door that
+has not been built yet. It fires when a session is _made_, not on every request:
+`getSession` still answers from the cookie.
+
+**A throw and not a `return false`.** Both refuse the row, but Better Auth reads
+a `false` as « the session could not be made » and lands the browser on
+`/sign-in?error=unable_to_create_session`, which names an internal failure. An
+`APIError` carrying a `code` is caught by the OAuth callback instead and
+redirected to `onAPIError.errorURL` with that code in the query — which is a
+sentence `/sign-in` can actually say. The code is `BANNED_SIGN_IN_ERROR` in
+`@repo/contract/moderation`, and `packages/e2e/tests/moderation-sign-in.spec.ts`
+is what proves the redirect really happens: no unit test can.
+
+### What the cookie cache costs
+
+`session.cookieCache` is five minutes, and nothing reads the `session` or `user`
+table while a valid signed copy exists. So both directions are stale for that
+long, and the app is built around it rather than against it:
+
+| In that window                 | What happens                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A role just granted            | The controls appear on the next sign-in, not the next reload. `pnpm moderator` then sign in again — which is the instruction a first moderator gets                                   |
+| A role just revoked            | They still _see_ banned rows; every moderation write is refused, `moderatorProcedure` reading the table                                                                               |
+| An account just closed         | Its browser is still signed in. Its sessions are gone from the table, so it stops on the next cookie refresh                                                                          |
+| That account writing meanwhile | Rows nobody can see: the read rule hides everything it authors. Its likes announce nothing either — `insertNotification` reads the row back through a query that drops a banned actor |
+
+The same window this README already documents for `revokeSessionsOnPasswordReset`;
+inherited, not new.
+
+### Guest bans are weak, by nature
+
+`/sign-in/anonymous` mints a fresh `user` row every time, so a banned guest opens
+a new one. The ban that bites is the one on an account. Nothing about that is
+worth pretending otherwise — and a guest cannot be a moderator in any way that
+lasts either, `expiresIn` being seven days.
+
+A guest whose session dies is unreachable for good, which the section above
+already says. Closing an account is a case of that: the row survives, everything
+it drew survives, and unbanning gives all of it back.
+
 ## Cookies across sites
 
 `AUTH_COOKIE_SAME_SITE` is `lax`, and stays `lax` for almost every deployment:

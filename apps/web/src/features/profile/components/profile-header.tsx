@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { ProfileDetail } from '@repo/api';
 import { AvatarView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
@@ -6,6 +7,13 @@ import { ProfileEditDialog } from '#/features/profile/components/profile-edit-di
 
 type ProfileHeaderProps = {
   profile: ProfileDetail;
+  /**
+   * What a moderator may do to this account, beside what its owner may do to
+   * it. A slot rather than a flag, for the reason the sprite's own page gives:
+   * only a route may read the session, and only a route may compose two
+   * features.
+   */
+  moderationActions?: ReactNode;
 };
 
 /**
@@ -16,7 +24,10 @@ type ProfileHeaderProps = {
  * labels — a tab whose label changes width when a page loads is a tab that moves
  * under the pointer.
  */
-export function ProfileHeader({ profile }: ProfileHeaderProps) {
+export function ProfileHeader({
+  profile,
+  moderationActions,
+}: ProfileHeaderProps) {
   const { t } = useTranslations();
 
   return (
@@ -40,6 +51,13 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
           <p className="font-mono text-sm text-muted-foreground">
             @{profile.handle}
           </p>
+          {/* Only ever on a page a moderator is reading: for everybody else,
+              including its owner, this address answers a 404. */}
+          {profile.banned && (
+            <p className="font-mono text-label tracking-[0.16em] text-destructive uppercase">
+              {t('profile.status.banned')}
+            </p>
+          )}
         </div>
 
         {profile.bio && (
@@ -82,9 +100,13 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
         </p>
       </div>
 
-      {profile.isMe && (
-        <div className="shrink-0">
-          <ProfileEditDialog profile={profile} />
+      {/* One box for both, so a moderator reading their own page does not get
+          two columns of controls: a person is at most one of these two things
+          in almost every case, and the layout should not depend on it. */}
+      {(profile.isMe || moderationActions) && (
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          {moderationActions}
+          {profile.isMe && <ProfileEditDialog profile={profile} />}
         </div>
       )}
     </header>

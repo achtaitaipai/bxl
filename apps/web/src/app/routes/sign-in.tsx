@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
+import { BANNED_SIGN_IN_ERROR } from '@repo/contract/moderation';
 import { z } from 'zod';
 
 import { getSession } from '#/features/auth/api/session';
@@ -19,8 +20,9 @@ import { internalPath } from '#/utils/internal-path';
 const searchInput = z.object({
   redirect: internalPath.optional().catch(undefined),
   // What a failed callback comes back as. Better Auth appends it to the
-  // `errorCallbackURL` this page hands it — a code for the log, never shown, so
-  // it is taken as a boolean and no more. See `auth-error.ts`.
+  // `errorCallbackURL` this page hands it — a code for the log, and for all but
+  // one value it is taken as a boolean and no more. See `auth-error.ts`, and
+  // `BANNED_SIGN_IN_ERROR` for the exception.
   error: z.string().optional().catch(undefined),
 });
 
@@ -82,6 +84,10 @@ function SignIn() {
       }
       redirect={search.redirect}
       failed={Boolean(search.error)}
+      // The one code this page reads rather than counts. `@repo/auth` throws it
+      // out of the session hook, and Better Auth carries an `APIError`'s `code`
+      // into `?error=` on its way to `onAPIError.errorURL` — which is this page.
+      banned={search.error === BANNED_SIGN_IN_ERROR}
       guest={myProfile.data ?? undefined}
     />
   );

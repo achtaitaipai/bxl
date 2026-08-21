@@ -78,6 +78,7 @@ export const en = {
   'auth.signIn.upgradeTitle': 'Create an account',
   'auth.signIn.upgradeDescription':
     'Your drawings, your likes and the name you go by come with you — this session becomes the account.',
+  'auth.signIn.banned': 'This account has been closed.',
 
   // Welcome — the first screen of a new account, and an offer rather than a
   // gate: it already has the name it was drawn, and « Skip » keeps it.
@@ -203,6 +204,11 @@ export const en = {
   // The word on a drawing nobody but its author can reach — on its page, and
   // read out for whoever cannot see the tile it fades on the gallery.
   'sprite.status.draft': 'Draft',
+  // …and the word on one nobody but a moderator can. It reads the same on a
+  // drawing banned in its own right and on one whose author was closed: the
+  // reader of that word is the person who did it, and the control beside it is
+  // what says which of the two can be undone here.
+  'sprite.status.banned': 'Banned',
 
   // What publishing does, said wherever a button does it: the create screen,
   // the edit screen of a draft, and the draft's own page. All three ask over
@@ -397,6 +403,11 @@ export const en = {
   'error.profile.avatarNotPublished':
     'This drawing has to be published before it can become an avatar.',
   'error.notification.notFound': 'That notification is not there.',
+  // The one refusal a moderator can actually meet. Everything else this
+  // interface offers them has already been checked by the fact that they were
+  // offered it.
+  'error.moderation.moderatorAccount':
+    "A moderator's account cannot be closed from here.",
   'profile.title': '{{name}}’s profile',
   'profile.tabSprites': 'Sprites',
   'profile.tabLikes': 'Likes',
@@ -420,6 +431,8 @@ export const en = {
   'profile.linkAdd': 'Add a link',
   'profile.linkRemove': 'Remove this link',
   'profile.fieldNameHint': 'Your public address: /u/{{handle}}',
+  // On a page only a moderator can open — see `sprite.status.banned`.
+  'profile.status.banned': 'Banned',
   'notification.title': 'Notifications',
   'notification.bell': 'Notifications',
   'notification.empty':
@@ -431,4 +444,24 @@ export const en = {
   'notification.fork': '{{actor}} drew {{fork}} from your {{sprite}}',
   'notification.badge': '{{count}} unread notifications',
   'notification.badgeOne': '{{count}} unread notification',
+  // Moderation. Every one of these is on a page a moderator is already reading,
+  // so none of them names what it is about — « this sprite », not the title.
+  //
+  // The two bans are two clicks and the two unbans are one, which is the
+  // asymmetry the wording has to carry: `banSpriteConfirm` names the act rather
+  // than answering « yes », the way `ConfirmButton` asks for, and there is no
+  // confirmation to word for undoing one.
+  //
+  // « Close this account » rather than « Ban this user »: it is what happens —
+  // the drawings go, the profile goes, the door shuts — and `terms.moderation`
+  // already promised it in those words.
+  'moderation.banSprite': 'Ban this sprite',
+  'moderation.banSpriteConfirm': 'Really ban it',
+  'moderation.unbanSprite': 'Unban this sprite',
+  'moderation.banUser': 'Close this account',
+  'moderation.banUserConfirm': 'Really close it',
+  'moderation.unbanUser': 'Reopen this account',
+  'moderation.cancel': 'Keep it',
+  'moderation.pending': 'Working…',
+  'moderation.error': 'Could not do that: {{message}}',
 } as const;

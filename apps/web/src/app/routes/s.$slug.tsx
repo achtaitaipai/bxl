@@ -9,6 +9,7 @@ import { Button, MessageScreen } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { spriteId } from '@repo/contract/sprite';
+import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
 import { z } from 'zod';
 
 import { useSession } from '#/features/auth/api/session';
@@ -19,6 +20,7 @@ import {
 import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
+import { SpriteModerationActions } from '#/features/sprite/components/sprite-moderation-actions';
 import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { SetAvatarButton } from '#/features/profile/components/set-avatar-button';
 import { BACK_TO_HOME } from '#/hooks/use-back-to';
@@ -203,6 +205,20 @@ function SpritePage() {
                 onDeleted={goToMyProfile}
               />
             </>
+          }
+          // Read here for the reason everything else on this line is: the
+          // shell reads the session, `features/sprite` does not. Off the
+          // session rather than asked for, so it costs no request — and it is
+          // up to five minutes stale, `session.cookieCache` being what answers
+          // it. A freshly promoted moderator sees the control after a reload;
+          // the server would refuse the mutation anyway if they were not one.
+          moderationActions={
+            session?.user.role === USER_ROLE_MODERATOR ? (
+              <SpriteModerationActions
+                spriteId={sprite.data.id}
+                banned={sprite.data.banned}
+              />
+            ) : undefined
           }
           backTo={from ?? BACK_TO_HOME}
         />

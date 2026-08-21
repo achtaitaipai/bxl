@@ -2,10 +2,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { DEFAULT_PROFILE_TAB, PROFILE_TABS } from '@repo/contract/profile';
+import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
 import { UnderlineTab } from '@repo/ui';
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
+import { useSession } from '#/features/auth/api/session';
 import {
   profileLikesQueryOptions,
   profileQueryOptions,
@@ -15,6 +17,7 @@ import {
   useProfileSpritesQuery,
 } from '#/features/profile/api/get-profile';
 import { ProfileHeader } from '#/features/profile/components/profile-header';
+import { ProfileModerationActions } from '#/features/profile/components/profile-moderation-actions';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
 import type { SpriteTileSize } from '#/features/sprite/tile-size';
 import { apiErrorMessage } from '#/utils/api-error';
@@ -69,6 +72,13 @@ function Profile() {
   const { handle } = Route.useParams();
   const { tab = DEFAULT_PROFILE_TAB } = Route.useSearch();
   const { t } = useTranslations();
+  // The one thing this route reads the session for, and it reads it here rather
+  // than in `ProfileHeader` for the reason the whole app keeps: `features/` does
+  // not touch the session. Whether the reader is looking at *themselves* still
+  // comes from the server as `profile.isMe` — that answer needs a handle the
+  // session deliberately does not carry.
+  const { data: session } = useSession();
+  const isModerator = session?.user.role === USER_ROLE_MODERATOR;
 
   const profile = useProfileQuery(handle);
 
@@ -94,7 +104,17 @@ function Profile() {
       <div className="border-b border-border px-4 py-8 sm:px-8">
         <div className="mx-auto w-full max-w-5xl">
           {profile.data ? (
-            <ProfileHeader profile={profile.data} />
+            <ProfileHeader
+              profile={profile.data}
+              moderationActions={
+                isModerator ? (
+                  <ProfileModerationActions
+                    handle={profile.data.handle}
+                    banned={profile.data.banned}
+                  />
+                ) : undefined
+              }
+            />
           ) : (
             // A block of the header's own height rather than a spinner: the tabs
             // under it must not jump up the page and back down.

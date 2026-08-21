@@ -8,7 +8,19 @@ import { db } from '@repo/db';
 import { notification, sprite, user } from '@repo/db/schema';
 import type { TranslateFn } from '@repo/i18n';
 import { TRPCError } from '@trpc/server';
-import { and, asc, count, desc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 /**
@@ -72,15 +84,51 @@ const notificationColumns = {
  * SQLite shows an uncommitted write to nothing but the connection holding it.
  * Through the singleton that read comes back empty — no error, no row, and a
  * notification that is in the database but was never announced.
+ *
+ * **A line is shown when every row it names still is.** The two inner joins
+ * carry the ban rule, so a notification about a banned drawing, or from an
+ * account that has been closed, drops out whole — which is the only sensible
+ * answer for a line whose whole purpose is to be followed: the address behind
+ * it now answers 404.
+ *
+ * No reader here, and no moderator's exception: a bell is its owner's, not a
+ * surface to moderate from. And nothing is deleted — unbanning gives every one
+ * of these lines back, which is what makes the ban reversible all the way down.
+ *
+ * The fork's join is `left` and stays `left`, but a banned fork has to fall out
+ * of the line rather than out of the join alone — `notification.list` would
+ * otherwise print « drew  from your … » with a hole where the title was. The
+ * WHERE clause below each read is where that is caught.
  */
 function selectNotifications(executor: Transaction | typeof db = db) {
   return executor
     .select(notificationColumns)
     .from(notification)
-    .innerJoin(user, eq(notification.actorId, user.id))
-    .innerJoin(sprite, eq(notification.spriteId, sprite.id))
-    .leftJoin(forkSprite, eq(notification.forkId, forkSprite.id));
+    .innerJoin(
+      user,
+      and(eq(notification.actorId, user.id), isNull(user.bannedAt)),
+    )
+    .innerJoin(
+      sprite,
+      and(eq(notification.spriteId, sprite.id), isNull(sprite.bannedAt)),
+    )
+    .leftJoin(
+      forkSprite,
+      and(eq(notification.forkId, forkSprite.id), isNull(forkSprite.bannedAt)),
+    );
 }
+
+/**
+ * « The fork this line names is still there » — or it named none to begin with.
+ *
+ * The other half of the `left` join above. A row with a `fork_id` whose sprite
+ * the join has just refused is a sentence missing its subject, so it leaves the
+ * list rather than being printed short.
+ */
+const forkStillThere = or(
+  isNull(notification.forkId),
+  isNotNull(forkSprite.id),
+);
 
 /** Inferred from the query above rather than restated: the joins decide which of these are nullable. */
 type NotificationRow = Awaited<ReturnType<typeof selectNotifications>>[number];
@@ -116,6 +164,7 @@ export async function listNotifications({
     .where(
       and(
         eq(notification.recipientId, recipientId),
+        forkStillThere,
         cursor === undefined ? undefined : lt(notification.id, cursor),
       ),
     )
@@ -165,11 +214,28 @@ export async function listNotificationsSince({
 /** What the bell counts: everything the reader has not opened the panel over. */
 export async function countUnopened({ recipientId }: { recipientId: string }) {
   const [row] = await db
+    // Through the same joins the panel reads, and not over `notification`
+    // alone: the badge counts what the panel will show, or a reader opens it on
+    // fewer lines than the number promised and the bell has lied. The same rule
+    // `sprite.count` keeps against `sprite.list`, for the same reason.
     .select({ count: count() })
     .from(notification)
+    .innerJoin(
+      user,
+      and(eq(notification.actorId, user.id), isNull(user.bannedAt)),
+    )
+    .innerJoin(
+      sprite,
+      and(eq(notification.spriteId, sprite.id), isNull(sprite.bannedAt)),
+    )
+    .leftJoin(
+      forkSprite,
+      and(eq(notification.forkId, forkSprite.id), isNull(forkSprite.bannedAt)),
+    )
     .where(
       and(
         eq(notification.recipientId, recipientId),
+        forkStillThere,
         isNull(notification.openedAt),
       ),
     );

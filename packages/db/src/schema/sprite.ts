@@ -177,6 +177,31 @@ export const sprite = sqliteTable(
     // keyset, and neither works on a `count(*)` computed per page. `spriteLike`
     // stays the source of truth — every write moves both, in one transaction.
     likeCount: integer('like_count').notNull().default(0),
+    /**
+     * When a moderator took this drawing out of the world, or null.
+     *
+     * A column of its own rather than a third `status`, and the partial index
+     * below is the reason: `sprite_pixels_unique` is scoped to
+     * `status = 'published'`, so a banned sprite that stopped being published
+     * would hand its drawing back to the pool — and « redraw it exactly » is
+     * the first thing a ban has to refuse. Orthogonal, the row keeps its
+     * status, and the 8×8 stays claimed.
+     *
+     * Two more reasons, both about the author. `listSpritesByAuthor` opens
+     * drafts to whoever wrote them, so a third status would show a banned
+     * sprite to the one person it is being hidden from; and `publishSprite`
+     * has no guard against moving backwards into `published`.
+     *
+     * A timestamp rather than a flag, and nobody's name beside it: it costs
+     * the same to store, and « when » is the one thing anyone reading this
+     * table later wishes they had. It is not a register — see
+     * `@repo/api`'s `visibility.ts` for what the column is actually read for.
+     *
+     * No index, for the reason `status` gives further down: two values of which
+     * one is nearly every row is nothing to walk. The ordering indexes carry it
+     * as a row-by-row filter, exactly as they carry the status.
+     */
+    bannedAt: integer('banned_at', FEED_TIMESTAMP),
     // When the sprite appeared, which is not always when its row was written:
     // `publishSprite` stamps it again, a drawing set aside having appeared
     // nowhere until then. The three ordering indexes below are built on it, so
