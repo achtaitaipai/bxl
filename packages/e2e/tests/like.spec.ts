@@ -74,8 +74,33 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   // The number and the list behind it have to agree. Counted rather than
   // named: who else the seed had like this sprite is its business.
   const total = Number(await count.textContent());
+
+  // Waited for by the request rather than by anything on screen, because the
+  // screen has nothing to say while it happens. `useToggleSpriteLike`
+  // invalidates this list rather than patching it, and an invalidation leaves a
+  // *closed* dialog's query stale rather than refetching it — so reopening
+  // renders the pages it already held, from before the vote, and asks again
+  // underneath. React Query says nothing about a refetch behind data it already
+  // has, so there is no loading state to wait on and no row to watch for: the
+  // list is simply one short until the answer lands.
+  //
+  // Every count below is taken in that window otherwise, and one short reads as
+  // « there must be another page » — which sends the loop after a foot that is
+  // not there and hangs on it for the length of the timeout. It is a race, so
+  // it only bites when the refetch is slow enough, which is exactly the kind of
+  // failure a suite reports as a flake in something else.
+  //
+  // The method rather than the URL alone: these two ports are cross-origin, so
+  // a preflight carries the same address and would resolve this before the
+  // request it is asking permission for has even left.
+  const refetched = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().includes('sprite.likers'),
+  );
   await count.click();
   await expect(dialog).toBeVisible();
+  await refetched;
 
   // Agreeing about the whole list, not about its first page: the dialog is
   // paginated, so a sprite with more likes than one page holds would have made
