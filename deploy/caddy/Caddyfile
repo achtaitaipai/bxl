@@ -1,0 +1,46 @@
+# The public edge, at /srv/caddy/Caddyfile on the droplet. Caddy obtains and
+# renews a certificate for every name it finds here, so a name added below has
+# to resolve to this machine before the config is reloaded.
+#
+# Reload without dropping a connection:
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+
+{
+	# So Let's Encrypt can warn about a renewal that has started failing.
+	# Without it the ACME account is anonymous, and the first notice anyone gets
+	# is the site going down sixty days later.
+	email charles.cailleteau@gmail.com
+}
+
+# The browser app. `baxel-web` is the container on the shared network; it serves
+# the static bundle and answers the SPA fallback.
+baxel.art {
+	encode zstd gzip
+
+	reverse_proxy baxel-web:80
+
+	# No `includeSubDomains` and no `preload`: api.baxel.art commits to HTTPS on
+	# its own, below, and a subdomain that does not exist yet should not be
+	# promised on this one's behalf.
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+# The API. A sibling of the app rather than a path under it, which is what keeps
+# `AUTH_COOKIE_SAME_SITE=lax` correct: one registrable domain, one site to the
+# browser, so the cookie survives the Google callback's top-level navigation.
+api.baxel.art {
+	# No `encode`: tRPC responses are small, and /trpc/* carries SSE, which a
+	# compressor buffers — the subscription would arrive in chunks or not at all.
+	#
+	# No HSTS header either. The server sets its own, deliberately without
+	# `includeSubDomains` — see apps/server/src/index.ts.
+	reverse_proxy baxel-server:3001
+}
+
+# The address people type out of habit. Caddy has a certificate for a name only
+# if that name appears here, so without this block www.baxel.art greets them
+# with a certificate error rather than a redirect. The apex is canonical: it is
+# the origin the session cookies are set on.
+www.baxel.art {
+	redir https://baxel.art{uri} permanent
+}

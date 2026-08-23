@@ -186,16 +186,32 @@ tier falls back to a file inside the checkout.
 
 ## Deployment
 
+Baxel runs at [baxel.art](https://baxel.art), with the API on `api.baxel.art`,
+on one DigitalOcean droplet behind Caddy. **The droplet compiles nothing**: it
+has 1 GB of memory, so CI builds both images, pushes them to `ghcr.io`, and the
+machine pulls. Every push to `main` that passes deploys itself.
+
+Two images, because the server is transport for the API and does not serve the
+browser app:
+
 ```sh
 docker build -f apps/server/Dockerfile -t baxel-server .
-docker compose --profile app up --build   # on its own sqlite-data volume
+docker build -f apps/web/Dockerfile \
+  --build-arg PUBLIC_SERVER_URL=https://api.baxel.art -t baxel-web .
+
+docker compose --profile app up --build   # the API, on its own sqlite-data volume
 ```
 
-The image holds the API alone — it builds from the repo root because the bundle
-inlines every `@repo/*` package, and `apps/web` is a static build deployed
-wherever static files go. Read the Deployment section of
-[`apps/server/README.md`](apps/server/README.md) before the first one:
-migrations run either at boot or as a release step, and `TRUSTED_PROXY_HOPS` /
+Both build from the repo root: the server bundle inlines every `@repo/*`
+package, and the browser one imports several. `PUBLIC_SERVER_URL` is an
+argument rather than a variable because Vite substitutes it into the bundle —
+that image belongs to one environment and cannot be promoted to another.
+
+[`deploy/README.md`](deploy/README.md) is the operational half: what lives
+where, provisioning a droplet from nothing, the day-to-day commands, rolling
+back, and backing up. Read the Deployment section of
+[`apps/server/README.md`](apps/server/README.md) alongside it — migrations run
+either at boot or as a release step, and `TRUSTED_PROXY_HOPS` /
 `AUTH_COOKIE_SAME_SITE` both want settling. A shutdown requested during a boot
 migration waits for that migration to finish, then exits without opening the
 server port.

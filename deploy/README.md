@@ -1,0 +1,280 @@
+# Deployment
+
+Baxel runs on one DigitalOcean droplet with 1 GB of memory. That number decides
+the shape of everything here: **the droplet compiles nothing.** GitHub Actions
+builds both images and pushes them to the registry; the machine only pulls and
+runs. `pnpm install` over the workspace and `vite build` do not fit in 1 GB, and
+a deployment that needs them would fail on the day the app grew, not on the day
+someone chose the droplet.
+
+## What lives where
+
+|                    |                                                    |
+| ------------------ | -------------------------------------------------- |
+| Source             | GitHub, `achtaitaipai/bxl`                         |
+| Images             | `ghcr.io/achtaitaipai/bxl/{server,web}`, private   |
+| Production secrets | `/srv/baxel/.env` on the droplet, nowhere else     |
+| SQLite database    | Docker volume `baxel_data`, mounted at `/app/data` |
+| TLS certificates   | Docker volume `caddy_data`                         |
+
+Two compose stacks, joined by a Docker network named `web`:
+
+```
+/srv/caddy/   the shared proxy — holds 80/443 and the certificates
+/srv/baxel/   the application — publishes no port, reachable through Caddy alone
+```
+
+**The app publishes no ports at all.** `apps/server` calls `serve()` without a
+hostname, so it listens on every interface; a port mapping would put it on the
+internet past ufw, because Docker writes its own iptables rules upstream of the
+firewall's. The proxy is the only way in.
+
+Two images rather than one: `apps/server` is the API, `apps/web` is the static
+bundle, and the server does not serve the bundle. They share one `IMAGE_TAG`,
+because a browser app and the API it calls have to be the same commit.
+
+## Addresses
+
+|                 |                                |
+| --------------- | ------------------------------ |
+| `baxel.art`     | the app — `baxel-web:80`       |
+| `api.baxel.art` | the API — `baxel-server:3001`  |
+| `www.baxel.art` | permanent redirect to the apex |
+
+Siblings under one registrable domain, which is what keeps
+`AUTH_COOKIE_SAME_SITE=lax` correct: the browser calls them one site, so the
+session cookie survives the Google callback's top-level navigation. Anything
+else there and every request arrives signed out, silently.
+
+## First install
+
+Everything below is once per droplet. Steps 1 to 6 are the machine, 7 to 11 are
+this app, and step 12 is the first deployment.
+
+### 1. The droplet
+
+Basic Regular, 1 GB / 1 vCPU / 25 GB, Ubuntu 24.04 LTS, region `fra1` or
+`ams3`, your SSH key, hostname `baxel`, monitoring on.
+
+### 2. Swap
+
+Not optional on 1 GB. `docker compose pull` decompresses layers, and Node at
+~200 MB beside two Caddys leaves little room for a spike.
+
+```sh
+fallocate -l 2G /swapfile && chmod 600 /swapfile
+mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+sysctl -w vm.swappiness=10 && echo 'vm.swappiness=10' >> /etc/sysctl.conf
+```
+
+### 3. The deploy user
+
+```sh
+adduser --disabled-password --gecos '' deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+```
+
+Put the CI key's **public** half in `/home/deploy/.ssh/authorized_keys`
+(`chmod 600`, owned by `deploy`). Generate the pair on your machine with
+`ssh-keygen -t ed25519 -C baxel-ci -f baxel-ci` and keep the private half for
+the `VPS_SSH_KEY` secret in step 11. Then disable root login and passwords in
+`/etc/ssh/sshd_config` (`PermitRootLogin no`, `PasswordAuthentication no`) and
+`systemctl restart ssh`.
+
+### 4. Firewall
+
+```sh
+ufw default deny incoming && ufw default allow outgoing
+ufw allow 22 && ufw allow 80 && ufw allow 443
+ufw enable
+```
+
+This protects the host. It does **not** protect a port Docker publishes, which
+is why the app stack publishes none.
+
+### 5. Docker
+
+The official repository, not the distribution's package — `docker-compose-plugin`
+is what provides `docker compose`. Then `usermod -aG docker deploy`.
+
+### 6. The shared network
+
+```sh
+docker network create web
+```
+
+Both stacks declare it `external`, so neither creates it and `docker compose
+down` in either leaves the other's connection standing.
+
+### 7. DNS, before Caddy
+
+Three A records — `baxel.art`, `api.baxel.art`, `www.baxel.art` — pointing at
+the droplet's IPv4. Caddy asks for a certificate per name the moment it starts,
+and a name that does not resolve yet spends a Let's Encrypt failure (five per
+hour, per account). Check all three first:
+
+```sh
+dig +short baxel.art api.baxel.art www.baxel.art
+```
+
+### 8. The files
+
+From a checkout on your machine:
+
+`/srv` is `root:root` on a fresh Ubuntu, so the two directories are made with
+`sudo` and handed to `deploy` — everything after that is an ordinary copy.
+`ssh -t` because `sudo` wants a terminal to ask for the password on.
+
+```sh
+ssh -t deploy@<ip> 'sudo mkdir -p /srv/caddy /srv/baxel && sudo chown deploy:deploy /srv/caddy /srv/baxel'
+scp deploy/caddy/docker-compose.yml deploy/caddy/Caddyfile deploy@<ip>:/srv/caddy/
+scp deploy/app/docker-compose.yml deploy@<ip>:/srv/baxel/
+scp deploy/app/.env.example deploy@<ip>:/srv/baxel/.env
+ssh deploy@<ip> 'chmod 600 /srv/baxel/.env'
+```
+
+### 9. Fill in the secrets
+
+In `/srv/baxel/.env`:
+
+- `BETTER_AUTH_SECRET` — `openssl rand -base64 32`. Rotating it later signs
+  every visitor out.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — from step 10.
+
+Everything else in the file is already right for these addresses.
+
+### 10. A Google OAuth client for production
+
+At [the credentials console](https://console.cloud.google.com/apis/credentials),
+one client per environment, with this authorised redirect URI:
+
+```
+https://api.baxel.art/api/auth/callback/google
+```
+
+It is `PUBLIC_SERVER_URL` plus that path — which is why `PUBLIC_SERVER_URL` has
+to be an address a browser can reach, not an origin internal to the machine.
+
+### 11. Start the proxy
+
+```sh
+cd /srv/caddy && docker compose up -d && docker compose logs -f caddy
+```
+
+Wait for `certificate obtained successfully`, once per name. The site answers
+502 until the app exists — that is the expected state at this point.
+
+### 12. GitHub secrets, then deploy
+
+In the repository settings:
+
+| Name                | Kind     | Value                                       |
+| ------------------- | -------- | ------------------------------------------- |
+| `VPS_HOST`          | secret   | the droplet's IPv4                          |
+| `VPS_SSH_KEY`       | secret   | the private key, `-----BEGIN` line included |
+| `PUBLIC_SERVER_URL` | variable | `https://api.baxel.art`                     |
+| `PUBLIC_WEB_URL`    | variable | `https://baxel.art`                         |
+
+`PUBLIC_SERVER_URL` is what the web image is built against — it ends up inside
+the bundle — and `PUBLIC_WEB_URL` is only there for the deploy job to probe.
+Both are _variables_ rather than secrets: they are served to every visitor
+anyway, and marking them secret would only redact them from the logs that are
+meant to show which addresses a build was pointed at. Moving the app to another
+domain means changing these two and `deploy/caddy/Caddyfile`.
+
+Left unset, `PUBLIC_SERVER_URL` fails the web image build on `@repo/env/server`
+rather than shipping a bundle that throws in the browser.
+
+Nothing is needed for registry access — the workflow authenticates with the
+run's own ephemeral `GITHUB_TOKEN`, so no durable token sits on the droplet.
+
+Then push to `main`, or run the workflow by hand.
+
+## Day to day
+
+```sh
+cd /srv/baxel
+docker compose logs -f server
+docker compose ps                 # health comes from /ready
+docker compose up -d              # after editing .env
+docker compose restart server
+
+cd /srv/caddy
+docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+The Caddy reload is hot: no dropped connection, and nothing else on the machine
+is touched.
+
+Migrations apply themselves each time the server container starts, before it
+listens — `RUN_MIGRATIONS_ON_BOOT=true`, which is safe here because there is
+exactly one container and Drizzle takes no advisory lock. A migration that
+fails keeps the app down, deliberately: better stopped than serving a schema
+older than the code.
+
+**Naming a moderator** — the same script `pnpm moderator` runs locally is in the
+image:
+
+```sh
+docker compose exec server node dist/moderator.mjs someone@example.com
+```
+
+The role reaches them on their next sign-in: sessions are cached for five
+minutes.
+
+**Do not seed production.** `@repo/seed` is not in the image, and the demo
+accounts exist to fill a local feed.
+
+## Rolling back
+
+Put the commit's SHA in `/srv/baxel/.env` and bring the stack up again:
+
+```sh
+echo 'IMAGE_TAG=<sha>' >> /srv/baxel/.env
+docker compose up -d
+```
+
+No rebuild — CI tags every image with its commit as well as `latest`. Note that
+this rolls back the code and not the database: migrations already applied stay
+applied. The workflow's digest check fails on purpose while a tag is pinned, so
+clear the line when you are done.
+
+Recent commits roll back without touching the network: the deploy job pulls each
+sha tag to compare digests, and `docker image prune -f` only removes untagged
+layers, so those images stay on the machine. Reaching for an older one needs a
+registry login of your own — the token CI logs in with expires with the job:
+
+```sh
+echo <a personal access token with read:packages> | docker login ghcr.io -u <you> --password-stdin
+```
+
+## Backing up
+
+There is **no automated backup**. The recipe, run from `/srv/baxel`:
+
+```sh
+docker compose exec -T server node -e "
+  const { createClient } = require('@libsql/client');
+  const c = createClient({ url: 'file:/app/data/baxel.db' });
+  c.execute(\"vacuum into '/app/data/backup.db'\").then(() => c.close());
+"
+docker compose cp server:/app/data/backup.db ./baxel-$(date +%F).db
+docker compose exec -T server rm /app/data/backup.db
+```
+
+`vacuum into` rather than copying the file: the database runs in WAL mode, so
+`baxel.db`, `baxel.db-wal` and `baxel.db-shm` are one thing and a copy of the
+first alone is a copy of an older, possibly inconsistent database. `sqlite3` is
+not in the image; the driver is.
+
+## What is not in place
+
+- **Automated backups.** The volume survives a redeploy, not the droplet's
+  destruction. DigitalOcean's weekly snapshots are worth turning on, but a
+  snapshot of a live SQLite file is not a consistent copy — the recipe above is.
+- **Monitoring and alerting.** `/health` and `/ready` are there for an uptime
+  check to poll; nothing polls them.
+- **More than one instance.** One SQLite file, migrations at boot, and both tRPC
+  rate limiters holding their counters in process memory all assume a single
+  writer.

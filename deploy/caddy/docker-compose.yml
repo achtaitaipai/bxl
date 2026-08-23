@@ -1,0 +1,44 @@
+# The shared reverse proxy, at /srv/caddy/ on the droplet.
+#
+#   docker compose up -d
+#
+# Its own stack rather than a service beside the app, because the two have
+# different lifetimes: the app is replaced on every push to main, and the
+# certificates behind it are the one thing on the machine that a redeploy must
+# never touch. Caddy holds 80 and 443 and nothing else on the host does.
+
+# Named here rather than after the directory, so `caddy_data` — the volume
+# holding the certificates — is called that wherever this is checked out.
+name: caddy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      # HTTP/3. UDP is a separate mapping, and a missing one degrades silently:
+      # browsers simply never take the Alt-Svc offer Caddy advertises.
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Where the certificates and the ACME account key live. Losing this volume
+      # means re-issuing every certificate, which Let's Encrypt rate limits.
+      - data:/data
+      - config:/config
+    networks:
+      - web
+
+volumes:
+  data:
+  config:
+
+networks:
+  # Created by hand once, with `docker network create web`, and shared with the
+  # app stack. External so neither stack owns it: `docker compose down` in
+  # either one leaves the other's connection to it standing.
+  web:
+    name: web
+    external: true

@@ -1,0 +1,54 @@
+# The application, at /srv/baxel/ on the droplet.
+#
+#   docker compose pull && docker compose up -d
+#
+# Both images are built by CI and pulled from the registry — the droplet has
+# 1 GB of memory and compiles nothing. See deploy/README.md.
+
+# Spelled out rather than taken from the directory name, which is what
+# compose does by default — and what the volume is named after. The backup
+# and rollback recipes in the README name `baxel_data`; a stack started from
+# a directory called anything else would quietly build a second, empty one.
+name: baxel
+
+services:
+  server:
+    image: ghcr.io/achtaitaipai/bxl/server:${IMAGE_TAG:-latest}
+    # Suffixed, and it has to be: the droplet's hostname is `baxel`, and
+    # /etc/hosts maps that to 127.0.1.1. Docker's resolver forwards names it
+    # does not know to the host, so a container named `baxel` would only mask
+    # that answer while it runs — and the proxy would reach the host's loopback
+    # the moment it stopped, which is the failure that looks like a working
+    # deployment.
+    container_name: baxel-server
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      # The database. The one thing here that does not rebuild from the repo.
+      - data:/app/data
+    networks:
+      - web
+
+  web:
+    image: ghcr.io/achtaitaipai/bxl/web:${IMAGE_TAG:-latest}
+    container_name: baxel-web
+    restart: unless-stopped
+    # No env_file: the API address this bundle calls was substituted into it at
+    # build time. Pointing it somewhere else means building it again.
+    networks:
+      - web
+
+volumes:
+  data:
+
+networks:
+  # Caddy's, created by hand with `docker network create web`. Nothing here
+  # publishes a port: the server listens on every interface, so a mapping would
+  # put it on the internet past ufw — Docker writes its own iptables rules,
+  # upstream of the firewall's. The proxy is the only way in.
+  web:
+    name: web
+    external: true
+# One IMAGE_TAG for both, on purpose. The bundle knows which procedures the API
+# has; rolling back one and not the other serves a browser app that calls a
+# server that has never heard of it.

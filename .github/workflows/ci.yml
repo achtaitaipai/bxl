@@ -5,10 +5,12 @@ on:
     branches: [main]
   pull_request:
 
-# A new push on a branch makes the previous run obsolete.
+# A new push on a branch makes the previous run obsolete — but not on main,
+# where the run also deploys. Cancelling one halfway through leaves the droplet
+# in whatever state the interrupted ssh session reached.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   ci:
@@ -144,15 +146,80 @@ jobs:
   # it into apps/server's own dependencies yields a bundle that imports something
   # the production image does not have — green everywhere, broken on deploy.
   # Booting the real image is the only check that catches it.
+  #
+  # `apps/web` has a gap of its own, and a worse one: `vite.config.ts` bakes
+  # PUBLIC_SERVER_URL into the bundle through `define`, and skips it when the
+  # variable is absent. A build waved through without it succeeds, emits an
+  # artifact, and throws in the browser on the first line that reads it. Only
+  # serving the files and looking for the address inside them catches that.
   image:
-    name: docker (@repo/server)
+    name: docker (server + web)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Distinctive, and deliberately not the production address: this proves the
+    # substitution happened at all, whatever the repository is configured with.
+    env:
+      CI_SERVER_URL: https://api.ci-only.invalid
     steps:
       - uses: actions/checkout@v5
 
-      - name: Build the image
-        run: docker build -f apps/server/Dockerfile -t baxel-server .
+      - uses: docker/setup-buildx-action@v3
+
+      # Loaded into the local daemon rather than pushed — this job proves the
+      # images run, and `publish` below is what ships them. The gha cache is the
+      # seam between the two: on main the push reuses these layers instead of
+      # compiling everything a second time.
+      - name: Build the server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          tags: baxel-server
+          load: true
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+
+      - name: Build the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          tags: baxel-web
+          load: true
+          build-args: PUBLIC_SERVER_URL=${{ env.CI_SERVER_URL }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      # No database, no environment: it is a web server holding files. What is
+      # worth asserting is that the two things nothing else checks are true —
+      # the API address reached the bundle, and a route with no file behind it
+      # still answers, which is what makes a shared sprite link work.
+      - name: Serve the bundle and probe it
+        run: |
+          docker run -d --name web -p 8080:80 baxel-web
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:8080/ > /dev/null && break
+            [ "$i" = 15 ] && { docker logs web; exit 1; }
+            sleep 2
+          done
+
+          curl -sf http://localhost:8080/ | grep -q 'id="app"'
+
+          # The SPA fallback. `/s/<slug>` is a TanStack Router path.
+          curl -sf http://localhost:8080/s/probe | grep -q 'id="app"'
+
+          # And its limit. A hashed asset that is gone has to 404: widening the
+          # fallback over /assets/* would answer HTML at a .js address, carrying
+          # that block's immutable header, and the browser would hold it there
+          # for a year.
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/nope.js)
+          [ "$code" = 404 ] || { echo "missing asset answered $code, expected 404" >&2; exit 1; }
+
+          # The baked API address, in whichever chunk the bundler put it.
+          docker exec web sh -c 'cat /srv/assets/*.js' | grep -q "$CI_SERVER_URL" \
+            || { echo 'PUBLIC_SERVER_URL never reached the bundle' >&2; exit 1; }
+
+          docker rm -f web
 
       # No database to start: the image opens a file on its own volume. The
       # `docker run` below spells its environment out, the way a deployment does.
@@ -266,3 +333,155 @@ jobs:
           name: playwright-report
           path: packages/e2e/playwright-report
           retention-days: 7
+
+  # Everything above runs on every pull request and proves the commit is sound.
+  # These two run on main alone, and are the only jobs that touch anything
+  # outside the runner.
+  #
+  # The droplet has 1 GB of memory: `pnpm install` over the workspace and
+  # `vite build` do not fit in it. So the images are built here and pulled
+  # there, and the machine compiles nothing.
+  publish:
+    name: publish (ghcr.io)
+    needs: [ci, test, image, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      # The run's own ephemeral token. Nothing durable to store, and nothing on
+      # the droplet that outlives the deployment it was minted for.
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # `linux/amd64` spelled out because the droplet is x86: a runner that ever
+      # moves to arm64 would otherwise publish an image it cannot run.
+      #
+      # Two tags on every image. `latest` is what the stack pulls; the commit sha
+      # is what makes a rollback possible and what the deploy job compares
+      # against — `latest` alone cannot tell "up to date" from "consistent with
+      # itself".
+      - name: Publish the server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}/server:latest
+            ghcr.io/${{ github.repository }}/server:${{ github.sha }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+
+      # A variable rather than a secret: this address is substituted into the
+      # bundle and served to every visitor, so hiding it from the log would only
+      # obscure which API a build was pointed at. Left unset, the build fails on
+      # `@repo/env/server` rather than shipping a bundle that throws.
+      - name: Publish the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: PUBLIC_SERVER_URL=${{ vars.PUBLIC_SERVER_URL }}
+          tags: |
+            ghcr.io/${{ github.repository }}/web:latest
+            ghcr.io/${{ github.repository }}/web:${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    name: deploy (droplet)
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The same token is handed to the droplet to `docker login` with, and what
+    # it pulls is private. Spelled out because the repository default may be
+    # contents-only, and a token without this reaches the registry as an
+    # anonymous caller — which a private package answers with a 401 that reads
+    # like a missing image.
+    permissions:
+      contents: read
+      packages: read
+    # Its own group, and never cancelled: two deployments would fight over the
+    # same containers and the same database. The one in flight finishes and the
+    # next waits.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Pull and restart the stack
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          # The registry token goes in over stdin, never on the command line,
+          # where it would be readable in the droplet's process list.
+          printf '%s' "$TOKEN" | ssh -i ~/.ssh/id_ed25519 "deploy@$HOST" '
+            set -eu
+            docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            cd /srv/baxel
+            docker compose pull
+            docker compose up -d
+
+            # What each container is actually running, against what this commit
+            # published. Both sides of a stale deployment stay consistent with
+            # each other — the container Running, the pull reporting no change —
+            # so nothing but the digest tells them apart.
+            check() {
+              docker pull -q "$1" > /dev/null
+              expected=$(docker image inspect --format "{{.Id}}" "$1")
+              running=$(docker inspect --format "{{.Image}}" "$2")
+              if [ "$expected" != "$running" ]; then
+                echo "$2 is not running the image built for this commit" >&2
+                echo "  expected $expected" >&2
+                echo "  running  $running" >&2
+                exit 1
+              fi
+            }
+            check ghcr.io/${{ github.repository }}/server:${{ github.sha }} baxel-server
+            check ghcr.io/${{ github.repository }}/web:${{ github.sha }} baxel-web
+
+            docker image prune -f
+          '
+
+      # From outside the machine, over the real addresses. This is the step that
+      # proves the whole path — container, shared network, proxy, DNS,
+      # certificate — rather than that `docker compose up` returned 0.
+      - name: Probe the public addresses
+        env:
+          API: ${{ vars.PUBLIC_SERVER_URL }}
+          APP: ${{ vars.PUBLIC_WEB_URL }}
+        run: |
+          set -euo pipefail
+
+          # Readiness, not liveness: it only answers once the boot migration has
+          # run and the database replies.
+          for i in $(seq 1 20); do
+            curl -sf "$API/ready" > /dev/null && break
+            [ "$i" = 20 ] && { echo "$API/ready never answered" >&2; exit 1; }
+            sleep 3
+          done
+
+          curl -sf "$APP/" | grep -q 'id="app"'
+          # A path with no file behind it, which is every sprite's own address.
+          curl -sf "$APP/s/probe" | grep -q 'id="app"'

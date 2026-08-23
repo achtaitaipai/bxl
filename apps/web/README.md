@@ -434,3 +434,23 @@ its `<html lang>` and boot `<title>` are injected by the `htmlWording` plugin in
 
 A single `.env` at the repo root, read through `@repo/env/web`. Only
 `PUBLIC_`-prefixed variables reach the browser.
+
+`PUBLIC_SERVER_URL` is **substituted into the bundle at build time**, not read
+at run time: `vite.config.ts` injects whatever `@repo/env/server` resolved
+through `define`. A build therefore belongs to one API origin and cannot be
+pointed at another without being built again — which is why `apps/web/Dockerfile`
+takes it as a `--build-arg` and why there is one web image per environment.
+A build waved through with `SKIP_ENV_VALIDATION` and no value leaves `define`
+empty; `@repo/env/web` then throws in the browser rather than shipping the wrong
+address.
+
+## Serving the build
+
+`vite build` writes `dist/`, and whatever serves it has to answer `index.html`
+for **any path with no file behind it**. The routes below live in the bundle and
+nowhere on disk: `/s/<slug>` and `/u/<handle>` are the addresses the app hands
+people to share, and a static server without a fallback answers 404 to everyone
+who opens one rather than navigating to it.
+
+`apps/web/Caddyfile` is that fallback — `try_files {path} /index.html` — and
+ships inside the image with the files it serves.
