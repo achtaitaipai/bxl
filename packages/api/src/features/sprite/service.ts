@@ -13,11 +13,10 @@ import {
   exists,
   isNull,
   like,
-  lt,
   or,
   sql,
 } from 'drizzle-orm';
-import type { SQL, SQLWrapper } from 'drizzle-orm';
+import type { SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import {
   DEFAULT_SPRITE_SORT,
@@ -27,6 +26,12 @@ import {
   spriteId,
 } from '@repo/contract/sprite';
 import { fold } from '@repo/contract/slug';
+import {
+  afterCursor,
+  decodeCursor,
+  encodeCursor,
+  type CursorField,
+} from '#lib/cursor';
 import { toProfileAvatar } from '#features/profile/avatar';
 // A like and a fork are things done to somebody's sprite, and this is where
 // the app learns of them — so this is where the person they were done to is
@@ -61,43 +66,14 @@ import type {
 /** The handle drizzle hands to a `db.transaction` callback. */
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-// None of the ordering columns is unique on its own, so a cursor carries the
-// whole key of the row it was cut from — one field per column, in the order the
-// feed reads them.
-const CURSOR_SEPARATOR = '|';
-
 /**
- * One column of an ordering key, as the *reading* half of pagination sees it:
- * the WHERE clause of the next page compares `column` against what `decode`
- * read back out of the cursor it was handed.
+ * The feed's own row, as the cursor fields below read it.
  *
- * Split from the half below because the two lists a fiche opens — who liked the
- * sprite, and what was drawn out of it — paginate over rows of another shape
- * entirely, and everything except cutting the cursor is the same code.
+ * `CursorField` in `#lib/cursor` is generic with no default, so every field
+ * here names the row it cuts from — this one for the feed, `LikerRow` further
+ * down for a like.
  */
-type CursorKey = {
-  /** What the list is ordered by, and what the next page's WHERE compares. */
-  column: SQLWrapper;
-  /** The cursor's value, on its way back out. `undefined` when it is not one. */
-  decode: (raw: string) => unknown;
-};
-
-/**
- * …plus the direction that cuts a cursor from the last row of a page.
- *
- * A sort is nothing but a list of these: the ORDER BY reads their `column`, the
- * cursor is their `encode` joined, and the WHERE clause of the next page is
- * their `decode` compared back against the same columns.
- *
- * Generic in the row, defaulting to the feed's: every field below reads a
- * sprite, and `likedAtField` further down reads a like.
- */
-type CursorField<Row = CursorRow> = CursorKey & {
-  /** The row's value, on its way into the cursor. */
-  encode: (row: Row) => string;
-};
-
-const likeCountField: CursorField = {
+const likeCountField: CursorField<CursorRow> = {
   column: sprite.likeCount,
   encode: (row) => String(row.likeCount),
   decode: (raw) => {
@@ -107,7 +83,7 @@ const likeCountField: CursorField = {
   },
 };
 
-const createdAtField: CursorField = {
+const createdAtField: CursorField<CursorRow> = {
   column: sprite.createdAt,
   encode: (row) => row.createdAt.toISOString(),
   decode: (raw) => {
@@ -122,7 +98,7 @@ const createdAtField: CursorField = {
  * The rank of the colour a sprite is mostly made of — `@repo/db` generates the
  * column from `SPRITE_COLOR_SPECTRUM`, and this reads it back.
  */
-const colorKeyField: CursorField = {
+const colorKeyField: CursorField<CursorRow> = {
   column: sprite.colorKey,
   // Off the ordering key the SELECT brought back rather than off the sprite:
   // the column is not one of the fields a reader is shown — see `sortKeyColumn`.
@@ -135,7 +111,7 @@ const colorKeyField: CursorField = {
   },
 };
 
-const idField: CursorField = {
+const idField: CursorField<CursorRow> = {
   column: sprite.id,
   encode: (row) => row.id,
   decode: (raw) => (spriteId.safeParse(raw).success ? raw : undefined),
@@ -191,7 +167,7 @@ function shuffleKey(seed: number): SQL<number> {
   return sql<number>`((${spread} * ${spread}) % ${SHUFFLE_MODULUS})`;
 }
 
-function shuffleField(seed: number): CursorField {
+function shuffleField(seed: number): CursorField<CursorRow> {
   return {
     column: shuffleKey(seed),
     // The key itself, not the id it was computed from. Carrying the id instead
@@ -230,7 +206,10 @@ function sortKeyColumn(sort: SpriteSort, seed: number): SQL<number | null> {
 }
 
 /** The ordering key of each sort, most significant column first. */
-function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
+function cursorFields(
+  sort: SpriteSort,
+  seed: number,
+): CursorField<CursorRow>[] {
   switch (sort) {
     case 'likes':
       return [likeCountField, createdAtField, idField];
@@ -247,56 +226,6 @@ function cursorFields(sort: SpriteSort, seed: number): CursorField[] {
       // Nothing to close: `rowid` is unique and the shuffle keeps it so.
       return [shuffleField(seed)];
   }
-}
-
-function encodeCursor<Row>(row: Row, fields: CursorField<Row>[]) {
-  return fields.map((field) => field.encode(row)).join(CURSOR_SEPARATOR);
-}
-
-function decodeCursor(cursor: string, fields: CursorKey[], t: TranslateFn) {
-  const parts = cursor.split(CURSOR_SEPARATOR);
-  const values = fields.map((field, index) =>
-    field.decode(
-      // Split from the left, one part per field: the last takes the remainder,
-      // so a stray separator inside it cannot silently truncate the value.
-      index === fields.length - 1
-        ? parts.slice(index).join(CURSOR_SEPARATOR)
-        : (parts[index] ?? ''),
-    ),
-  );
-
-  // Every field is checked against what the WHERE clause will do with it, not
-  // merely for being present. SQLite compares whatever it is handed and rejects
-  // nothing, so a cursor of the wrong shape would not fail — it would silently
-  // match a different page. This is the only place that shape is enforced.
-  if (values.some((value) => value === undefined)) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: t('error.sprite.malformedCursor'),
-    });
-  }
-
-  return values;
-}
-
-/**
- * « Strictly after the cursor », lexicographically over the ordering key: the
- * first column that differs decides, and every column before it has to match.
- *
- * One branch per field, which is what makes a two-column key and a
- * three-column one the same code.
- */
-function afterCursor(fields: CursorKey[], values: unknown[]) {
-  return or(
-    ...fields.map((field, index) =>
-      and(
-        ...fields
-          .slice(0, index)
-          .map((previous, position) => eq(previous.column, values[position])),
-        lt(field.column, values[index]),
-      ),
-    ),
-  );
 }
 
 /**
@@ -630,7 +559,10 @@ async function querySprites({
 }) {
   const fields = cursorFields(sort, seed);
   const after = cursor
-    ? afterCursor(fields, decodeCursor(cursor, fields, t))
+    ? afterCursor(
+        fields,
+        decodeCursor(cursor, fields, t('error.sprite.malformedCursor')),
+      )
     : undefined;
 
   const rows = await db
@@ -902,7 +834,10 @@ export async function listSpriteLikers({
 
   const fields = [likedAtField, likerIdField];
   const after = cursor
-    ? afterCursor(fields, decodeCursor(cursor, fields, t))
+    ? afterCursor(
+        fields,
+        decodeCursor(cursor, fields, t('error.sprite.malformedCursor')),
+      )
     : undefined;
 
   const rows = await db
