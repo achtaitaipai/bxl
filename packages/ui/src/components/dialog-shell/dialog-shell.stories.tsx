@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { INITIAL_VIEWPORTS } from 'storybook/viewport';
 
 import { Button } from '#components/button';
 import { DialogShell } from '#components/dialog-shell';
@@ -8,7 +9,10 @@ import { DialogTitle } from '#components/dialog';
 const meta = {
   title: 'Components/DialogShell',
   component: DialogShell,
-  parameters: { layout: 'centered' },
+  parameters: {
+    layout: 'centered',
+    viewport: { options: INITIAL_VIEWPORTS },
+  },
   tags: ['autodocs'],
   args: {
     open: true,
@@ -73,10 +77,31 @@ export const Scrolling: Story = {
 
 /**
  * `align="top"` for a dialog whose content grows downward — a field with
- * suggestions under it walks up the screen if the box is centred on it.
+ * suggestions under it walks up the screen if the box is centred on it. On a
+ * phone it is the same statement: the sheet is hung from the top edge, and
+ * swiped up rather than down.
  */
 export const TopAligned: Story = {
   args: { align: 'top', size: 'xl', height: 'auto', title: 'Search' },
+};
+
+/**
+ * The same shell under `sm`, where it is a sheet up from the bottom edge rather
+ * than a plate in the middle of the screen — Ark's drawer, so it follows the
+ * thumb and can be pushed back down. `size` and `height` are dropped: it is as
+ * wide as the phone, and capped at a height of its own.
+ *
+ * The shape is chosen when the box opens, and left alone while it is up, so a
+ * rotation cannot swap the machine under a half-filled form.
+ */
+export const OnAPhone: Story = {
+  globals: { viewport: { value: 'iphonex' } },
+};
+
+/** …and the sheet that is hung from the top edge instead. */
+export const OnAPhoneFromTheTop: Story = {
+  args: { align: 'top', size: 'xl', height: 'auto', title: 'Search' },
+  globals: { viewport: { value: 'iphonex' } },
 };
 
 /**
