@@ -20,6 +20,7 @@
     "db:migrate": "turbo run db:migrate",
     "db:push": "turbo run db:push",
     "db:seed": "turbo run db:seed",
+    "db:import": "pnpm --filter @repo/import db:import",
     "db:studio": "turbo run db:studio"
   },
   "devDependencies": {
