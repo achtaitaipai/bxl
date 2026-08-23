@@ -179,18 +179,22 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   // Still on the draft's own page, which is where an author's controls live
   // now: the gallery behind it is a wall of drawings and nothing else, so this
   // is the one screen that offers to release the drawing or to destroy it.
+  // Releasing it is the one gesture that kept a button of its own; the rest are
+  // behind « ⋯ » — see `SpriteMenu`.
   await expect(
     page.getByRole('button', { name: t('sprite.detail.publish') }),
   ).toBeVisible();
+  await page.getByRole('button', { name: t('common.more') }).click();
   await expect(
-    page.getByRole('button', { name: t('common.delete') }),
+    page.getByRole('menuitem', { name: t('common.delete') }),
   ).toBeVisible();
 
   // That button publishes in one press and a confirmation; the edit screen
   // takes it further, and this spec goes through the latter — the failure mode
   // worth a browser is an edit that lands published without carrying what was
-  // just typed.
-  await page.getByRole('link', { name: t('common.edit') }).click();
+  // just typed. On a draft « Edit » is an item that is a link: the drawing is
+  // still open, so it leads to the studio rather than to a dialog.
+  await page.getByRole('menuitem', { name: t('common.edit') }).click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
   const editedTitle = `${title} (corrected)`;
@@ -298,10 +302,11 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   await page.getByRole('link', { name: editedTitle }).click();
   const spriteUrl = page.url();
 
-  // « Edit » is a button here and not a link: past publication the drawing
-  // is final, so what is left to edit is two fields, and they open over the
-  // sprite rather than on a screen of their own.
-  await page.getByRole('button', { name: t('common.edit') }).click();
+  // « Edit » opens a dialog here rather than leading anywhere: past publication
+  // the drawing is final, so what is left to edit is two fields, and they open
+  // over the sprite rather than on a screen of their own.
+  await page.getByRole('button', { name: t('common.more') }).click();
+  await page.getByRole('menuitem', { name: t('common.edit') }).click();
   const editDialog = page.getByRole('dialog', { name: t('editSprite.title') });
   await expect(editDialog).toBeVisible();
   await expect(
@@ -332,9 +337,12 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   await expect(page).toHaveURL(spriteUrl);
 
   // And deleted from the same page, which is the one place a published sprite's
-  // author acts on it.
-  await page.getByRole('button', { name: t('common.delete') }).click();
+  // author acts on it. Two gestures still, but the second is a dialog now: an
+  // item of a menu cannot arm itself the way the button it replaces did.
+  await page.getByRole('button', { name: t('common.more') }).click();
+  await page.getByRole('menuitem', { name: t('common.delete') }).click();
   await page
+    .getByRole('alertdialog', { name: t('sprite.detail.deleteTitle') })
     .getByRole('button', { name: t('sprite.form.deleteConfirm') })
     .click();
 

@@ -279,8 +279,13 @@ test.describe('a sprite at its own address', () => {
     await page.getByRole('article').first().getByRole('link').click();
 
     // Behind « ⋯ » now rather than behind its own button: download shares one
-    // menu with share, copy link and report — see `SpriteMenu`.
+    // menu with share, copy link and report — see `SpriteMenu`. And behind one
+    // word inside it, since four sizes of the same file are one verb rather
+    // than four things to do.
     await page.getByRole('button', { name: t('common.more') }).click();
+    await page
+      .getByRole('menuitem', { name: t('sprite.detail.download') })
+      .click();
 
     // The native size is the one worth pinning: it is the file nothing else in
     // the app offers, and the one a menu of a single « download » never

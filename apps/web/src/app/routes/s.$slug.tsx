@@ -19,8 +19,7 @@ import {
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { ReportsDialog } from '#/features/report/components/reports-dialog';
 import { SpriteMenu } from '#/app/components/sprite-menu';
-import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
-import { SpriteModerationActions } from '#/features/sprite/components/sprite-moderation-actions';
+import { PublishSpriteButton } from '#/features/sprite/components/publish-sprite-button';
 import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { SetAvatarButton } from '#/features/profile/components/set-avatar-button';
 import { BACK_TO_HOME } from '#/hooks/use-back-to';
@@ -89,6 +88,13 @@ function SpritePage() {
   const goToMyProfile = useGoToMyProfile();
   const sprite = useSpriteBySlugQuery(slug);
 
+  // Both read here rather than in the components below, for the reason the
+  // session's own line gives: `features/` never touches it.
+  const isOwner = Boolean(
+    session && sprite.data && session.user.id === sprite.data.author.id,
+  );
+  const isModerator = session?.user.role === USER_ROLE_MODERATOR;
+
   // The loader resolved this entry before the route rendered, so both branches
   // below are for what happens afterwards: an invalidation whose refetch fails,
   // or one still in flight.
@@ -136,63 +142,63 @@ function SpritePage() {
           // not. It is what puts « Edit » on the page — and since « my
           // sprites » was replaced by a public gallery, this fiche is the only
           // way an author reaches the editor for a sprite already published.
-          isOwner={session?.user.id === sprite.data.author.id}
-          // Everything an author may do to their own drawing that is not
-          // « Edit ». Assembled here rather than in the component for the
-          // reason the line above gives, and for one more: `SetAvatarButton`
-          // writes to a profile, `features/sprite` may not read
-          // `features/profile`, and the route may read both — which is also
-          // where the way out after a deletion comes from.
+          // The two things a fiche is read for, when it is the author reading
+          // it. Assembled here rather than in the component for the reason the
+          // line above gives, and for one more: `SetAvatarButton` writes to a
+          // profile, `features/sprite` may not read `features/profile`, and
+          // the route may read both.
           ownerActions={
-            <>
-              <SetAvatarButton
-                spriteId={sprite.data.id}
-                status={sprite.data.status}
-              />
-              <SpriteOwnerActions
-                spriteId={sprite.data.id}
-                title={sprite.data.title}
-                category={sprite.data.category}
-                status={sprite.data.status}
-                onDeleted={goToMyProfile}
-              />
-            </>
-          }
-          // Read here for the reason everything else on this line is: the
-          // shell reads the session, `features/sprite` does not. Off the
-          // session rather than asked for, so it costs no request — and it is
-          // up to five minutes stale, `session.cookieCache` being what answers
-          // it. A freshly promoted moderator sees the control after a reload;
-          // the server would refuse the mutation anyway if they were not one.
-          moderationActions={
-            session?.user.role === USER_ROLE_MODERATOR ? (
-              <SpriteModerationActions
-                spriteId={sprite.data.id}
-                banned={sprite.data.banned}
-              />
+            isOwner ? (
+              <>
+                <SetAvatarButton
+                  spriteId={sprite.data.id}
+                  status={sprite.data.status}
+                />
+                <PublishSpriteButton
+                  spriteId={sprite.data.id}
+                  title={sprite.data.title}
+                  category={sprite.data.category}
+                  status={sprite.data.status}
+                />
+              </>
             ) : undefined
           }
-          // Download, share, copy the link, report. Composed here rather than
-          // in the specimen because the last of those belongs to
-          // `features/report`, and one feature never imports another.
+          // Download, share, copy the link, edit, delete, report, ban.
+          // Composed here rather than in the specimen because it crosses
+          // `features/sprite` and `features/report`, and one feature never
+          // imports another — and because everything it is told about the
+          // reader comes off the session, which only the shell may read.
           menu={
             <SpriteMenu
               spriteId={sprite.data.id}
               slug={sprite.data.slug}
               title={sprite.data.title}
+              category={sprite.data.category}
               pixels={normalizeSprite(sprite.data.pixels)}
+              isDraft={sprite.data.status === SPRITE_DRAFT}
+              // What puts « Edit » and « Delete » in the menu. It matters more
+              // than it sounds: the author's own list is a public gallery, with
+              // no controls beside a tile, so without this line a published
+              // sprite could be read by everyone and edited by nobody.
+              isOwner={isOwner}
+              // Off the session rather than asked for, so it costs no request —
+              // and it is up to five minutes stale, `session.cookieCache` being
+              // what answers it. A freshly promoted moderator sees the item
+              // after a reload; the server would refuse the mutation anyway if
+              // they were not one.
+              canModerate={isModerator}
+              banned={sprite.data.banned}
               // Not one's own drawing — the author can simply delete it — and
               // not a draft, which the server refuses to be told about anyway.
-              canReport={
-                session?.user.id !== sprite.data.author.id &&
-                sprite.data.status !== SPRITE_DRAFT
-              }
-              isDraft={sprite.data.status === SPRITE_DRAFT}
+              canReport={!isOwner && sprite.data.status !== SPRITE_DRAFT}
+              // Where a deletion leaves the author: the page they were reading
+              // is the page that has just stopped existing.
+              onDeleted={goToMyProfile}
               ensureSession={ensureSession}
             />
           }
           reportCount={
-            session?.user.role === USER_ROLE_MODERATOR ? (
+            isModerator ? (
               <ReportsDialog target={{ kind: 'sprite', id: sprite.data.id }} />
             ) : undefined
           }

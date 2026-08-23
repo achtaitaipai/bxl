@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import {
   Button,
@@ -29,6 +28,14 @@ type EditSpriteDialogProps = {
   spriteId: string;
   title: string;
   category: SpriteCategory;
+  /**
+   * Controlled, and mandatory: « Edit » is an item of the fiche's « ⋯ » now,
+   * and Ark dismisses that menu on select — a dialog mounted inside it would be
+   * torn down by the very click meant to open it. See `ReportDialog`, which
+   * takes the same prop for the same reason.
+   */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 /**
@@ -50,30 +57,23 @@ export function EditSpriteDialog({
   spriteId,
   title,
   category,
+  open,
+  onOpenChange,
 }: EditSpriteDialogProps) {
   const { t } = useTranslations();
-  const [open, setOpen] = useState(false);
 
   return (
     <DialogShell
       open={open}
-      onOpenChange={(details) => setOpen(details.open)}
+      onOpenChange={(details) => onOpenChange(details.open)}
       title={t('editSprite.title')}
       closeLabel={t('common.close')}
-      trigger={
-        /* Named and sized like the link it replaces, and like the controls it
-           sits between: what changed is where the gesture leads, not what the
-           author is being offered. */
-        <Button variant="ghost" size="sm">
-          {t('common.edit')}
-        </Button>
-      }
     >
       {open && (
         <SpriteDetailsForm
           spriteId={spriteId}
           defaultValues={{ title, category }}
-          onDone={() => setOpen(false)}
+          onDone={() => onOpenChange(false)}
         />
       )}
     </DialogShell>

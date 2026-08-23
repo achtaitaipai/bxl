@@ -84,10 +84,16 @@ test('a moderator can ban a sprite, and only they still see it', async ({
 
   await modPage.goto(address);
 
-  const ban = modPage.getByRole('button', { name: t('moderation.banSprite') });
+  // Behind « ⋯ » with everything else the fiche can do — see `SpriteMenu` — and
+  // the act is confirmed in a dialog, an item of a menu having nowhere to arm.
+  await modPage.getByRole('button', { name: t('common.more') }).click();
+  const ban = modPage.getByRole('menuitem', {
+    name: t('moderation.banSprite'),
+  });
   await expect(ban).toBeVisible();
   await ban.click();
   await modPage
+    .getByRole('alertdialog', { name: t('moderation.banSprite') })
     .getByRole('button', { name: t('moderation.banSpriteConfirm') })
     .click();
 
@@ -115,8 +121,13 @@ test('a moderator can ban a sprite, and only they still see it', async ({
   );
 
   // ---- and unbanning gives it back ----------------------------------------
+  await modPage.getByRole('button', { name: t('common.more') }).click();
   await modPage
-    .getByRole('button', { name: t('moderation.unbanSprite') })
+    .getByRole('menuitem', { name: t('moderation.unbanSprite') })
+    .click();
+  await modPage
+    .getByRole('alertdialog', { name: t('moderation.unbanSprite') })
+    .getByRole('button', { name: t('moderation.unbanSpriteConfirm') })
     .click();
   await expect(modPage.getByText(t('sprite.status.banned'))).toHaveCount(0);
 

@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { SpriteDetail } from '@repo/api';
-import { AvatarView, Button, normalizeSprite, SpriteView } from '@repo/ui';
+import { AvatarView, normalizeSprite, SpriteView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
-import { EditSpriteDialog } from '#/features/sprite/components/edit-sprite-dialog';
 import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
 import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeButton } from '#/features/sprite/components/like-button';
@@ -24,37 +23,20 @@ type SpriteSpecimenProps = {
    */
   ensureSession: () => Promise<string | null>;
   /**
-   * Whether the reader drew this. Decided by the route, which is the only tier
-   * allowed to read the session.
-   *
-   * All it adds is a way into the editor. It matters more than it sounds: the
-   * author's own list is a public gallery now, with no controls beside a tile,
-   * so without this line a published sprite could be read by everyone and
-   * edited by nobody.
-   */
-  isOwner: boolean;
-  /**
-   * What else the author may do with this drawing, rendered beside « Edit ».
+   * What the author may do to this drawing from the row itself: release it,
+   * wear it as a face. Everything else of theirs — editing it, destroying it —
+   * is in the menu, where it sits beside the moderator's own verbs.
    *
    * A slot rather than a component, because what goes in it belongs to another
    * feature: wearing a sprite as an avatar is a profile write, and one feature
    * never imports another — see `apps/web/README.md`. The route owns both and
-   * hands the control down.
+   * hands the controls down, and it is the route that decides the reader is the
+   * author: only the shell may read the session.
    */
   ownerActions?: ReactNode;
   /**
-   * What a moderator may do to this drawing, whoever drew it.
-   *
-   * A slot of its own rather than a flag, for the reason `ownerActions` gives
-   * — and rendered outside the `isOwner` branch, which is the whole difference:
-   * these controls are about the drawing rather than about the person holding
-   * it, so they have to appear on a page the reader does not own. Absent, not
-   * disabled, for everybody else: a reader who is not a moderator is offered
-   * nothing to press and told nothing about what could be pressed.
-   */
-  moderationActions?: ReactNode;
-  /**
-   * What else can be done with this drawing: download it, pass it on, report it.
+   * Everything else that can be done with this drawing, behind one « ⋯ »:
+   * download it, pass it on, edit it, delete it, report it, ban it.
    *
    * A slot for the reason `ownerActions` is one — the menu composes
    * `features/report` into this page, and one feature never imports another.
@@ -67,8 +49,8 @@ type SpriteSpecimenProps = {
    * Only ever supplied on a page a moderator is reading — the route decides
    * that, being the only tier allowed to read the session. Absent for everybody
    * else rather than empty: a reader who is not a moderator is offered nothing
-   * to press and told nothing about what could be pressed, the same rule
-   * `moderationActions` follows.
+   * to press and told nothing about what could be pressed, the same rule the
+   * menu's own moderation item follows.
    */
   reportCount?: ReactNode;
   /**
@@ -98,9 +80,7 @@ type SpriteSpecimenProps = {
 export function SpriteSpecimen({
   sprite,
   ensureSession,
-  isOwner,
   ownerActions,
-  moderationActions,
   menu,
   reportCount,
   backTo,
@@ -147,9 +127,8 @@ export function SpriteSpecimen({
       <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
         {/* Only ever true on a page a moderator is reading — for everyone else
             this address answers a 404, its own author included. One word for
-            both bans; which of the two it was is what the control at the foot
-            of the page reads, since that is what decides whether there is
-            anything to undo here. */}
+            both bans; which of the two it was is what the menu reads, since
+            that is what decides whether there is anything to undo here. */}
         {sprite.banned && (
           <>
             <span className="text-destructive">
@@ -283,52 +262,19 @@ export function SpriteSpecimen({
         {/* What the reader takes away, at the other end of the row: the left of
             it is what the sprite has been given, this is what it gives back. */}
         {/* Wrapping, and right-aligned when it does: the author's controls are
-            the longest thing in this row — « publish », « delete » and what
-            either of them has to report when it fails. */}
+            the longest thing in this row — « publish », « make it my avatar »
+            and what either of them has to report when it fails. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-          {/* First in the row, and outside the branch below: a moderator is
-              usually not the author, and what they may do here does not depend
-              on being one. */}
-          {moderationActions}
-          {/* The author's way back to their own drawing. Only theirs — the
-              server scopes the edit form to the owner anyway, so this is the
-              affordance rather than the rule. Beside « download » rather
-              than among the votes: it is something done *to* the sprite, not a
-              reading of it. */}
-          {isOwner && (
-            <>
-              {/* « Make it my avatar », « publish », « delete » — whatever
-                  the route supplies. Here rather than on the profile because
-                  this is where the drawing is shown at full size, which is the
-                  moment somebody decides what to do with it. */}
-              {ownerActions}
-              {/* One word, two gestures, because there are two things left to
-                  edit and they are not the same size. A draft is still whole —
-                  the drawing included — and that is a screen. A published
-                  sprite is a title and a category, and that is a dialog: the
-                  drawing is final, and it is already on the page behind it. */}
-              {isDraft ? (
-                <Button variant="ghost" size="sm" asChild>
-                  <Link
-                    to="/sprites/$spriteId/edit"
-                    params={{ spriteId: sprite.id }}
-                  >
-                    {t('common.edit')}
-                  </Link>
-                </Button>
-              ) : (
-                <EditSpriteDialog
-                  spriteId={sprite.id}
-                  title={sprite.title}
-                  category={sprite.category}
-                />
-              )}
-            </>
-          )}
-          {/* One control where there were two. « Download » had its own menu
-              and « share » its own button, on a page that does not scroll and
-              has one row for all of it — so they are gathered behind a single
-              « ⋯ », with « copy link » and « report » beside them. */}
+          {/* « Publish » and « make it my avatar » — whatever the route
+              supplies. Here rather than on the profile because this is where
+              the drawing is shown at full size, which is the moment somebody
+              decides what to do with it, and here rather than in the menu
+              because they are what a fiche is read for. */}
+          {ownerActions}
+          {/* One control where there were six. Every other verb the page has —
+              download, share, copy the link, edit, delete, report, ban — is
+              behind these three dots, on a page that does not scroll and has
+              one row for all of it. */}
           {menu}
         </div>
       </div>

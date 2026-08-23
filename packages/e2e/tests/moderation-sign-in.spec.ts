@@ -44,8 +44,13 @@ test('a closed account cannot sign in again', async ({ page, browser }) => {
 
   await modPage.goto(profileAddress);
 
-  await modPage.getByRole('button', { name: t('moderation.banUser') }).click();
+  // Behind the profile's « ⋯ », with the dialog that asks — see `ProfileMenu`.
+  await modPage.getByRole('button', { name: t('common.more') }).click();
   await modPage
+    .getByRole('menuitem', { name: t('moderation.banUser') })
+    .click();
+  await modPage
+    .getByRole('alertdialog', { name: t('moderation.banUser') })
     .getByRole('button', { name: t('moderation.banUserConfirm') })
     .click();
   await expect(modPage.getByText(t('profile.status.banned'))).toBeVisible();
@@ -78,8 +83,13 @@ test('a closed account cannot sign in again', async ({ page, browser }) => {
   ).toBeVisible();
 
   // Put back, so the run leaves the database as it found it.
+  await modPage.getByRole('button', { name: t('common.more') }).click();
   await modPage
-    .getByRole('button', { name: t('moderation.unbanUser') })
+    .getByRole('menuitem', { name: t('moderation.unbanUser') })
+    .click();
+  await modPage
+    .getByRole('alertdialog', { name: t('moderation.unbanUser') })
+    .getByRole('button', { name: t('moderation.unbanUserConfirm') })
     .click();
 
   await modPage.context().close();

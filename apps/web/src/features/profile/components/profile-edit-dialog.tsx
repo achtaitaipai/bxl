@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
 import type { ProfileDetail } from '@repo/api';
@@ -27,6 +26,13 @@ import { zodValidator } from '#/utils/form-validation';
 
 type ProfileEditDialogProps = {
   profile: ProfileDetail;
+  /**
+   * Controlled, and mandatory: « Edit » is an item of the profile's « ⋯ » now,
+   * and Ark dismisses that menu on select — see `ReportDialog`, which takes the
+   * same prop for the same reason.
+   */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 };
 
 /**
@@ -41,23 +47,23 @@ type ProfileEditDialogProps = {
  * mount, so closing and reopening after a save shows what was saved rather than
  * what was typed the time before.
  */
-export function ProfileEditDialog({ profile }: ProfileEditDialogProps) {
+export function ProfileEditDialog({
+  profile,
+  open,
+  onOpenChange,
+}: ProfileEditDialogProps) {
   const { t } = useTranslations();
-  const [open, setOpen] = useState(false);
 
   return (
     <DialogShell
       open={open}
-      onOpenChange={(details) => setOpen(details.open)}
+      onOpenChange={(details) => onOpenChange(details.open)}
       title={t('profile.editTitle')}
       closeLabel={t('common.close')}
-      trigger={
-        <Button variant="outline" size="sm">
-          {t('profile.edit')}
-        </Button>
-      }
     >
-      {open && <ProfileForm profile={profile} onDone={() => setOpen(false)} />}
+      {open && (
+        <ProfileForm profile={profile} onDone={() => onOpenChange(false)} />
+      )}
     </DialogShell>
   );
 }

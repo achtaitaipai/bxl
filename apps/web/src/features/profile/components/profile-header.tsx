@@ -3,21 +3,14 @@ import type { ProfileDetail } from '@repo/api';
 import { AvatarView } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
-import { ProfileEditDialog } from '#/features/profile/components/profile-edit-dialog';
-
 type ProfileHeaderProps = {
   profile: ProfileDetail;
   /**
-   * What a moderator may do to this account, beside what its owner may do to
-   * it. A slot rather than a flag, for the reason the sprite's own page gives:
-   * only a route may read the session, and only a route may compose two
-   * features.
-   */
-  moderationActions?: ReactNode;
-  /**
-   * Passing this profile on, and objecting to it. A slot for the reason
-   * `moderationActions` is one: the menu composes `features/report` into this
-   * page, and only a route may put two features together.
+   * Everything this page can do, behind one « ⋯ »: editing the profile, passing
+   * its address on, objecting to it, closing it. A slot rather than a
+   * component, because the menu composes `features/report` into a page that
+   * belongs to `features/profile` — and because only a route may read the
+   * session that decides which of those items are on offer.
    */
   menu?: ReactNode;
   /**
@@ -37,7 +30,6 @@ type ProfileHeaderProps = {
  */
 export function ProfileHeader({
   profile,
-  moderationActions,
   menu,
   reportCount,
 }: ProfileHeaderProps) {
@@ -125,16 +117,12 @@ export function ProfileHeader({
         </div>
       </div>
 
-      {/* One box for all of them, so a moderator reading their own page does not
-          get two columns of controls: a person is at most one of these things in
-          almost every case, and the layout should not depend on it.
-          No longer conditional — the menu is offered to every reader, including
-          one with no session, since passing an address on needs no account. */}
-      <div className="flex shrink-0 flex-col items-end gap-2">
-        {menu}
-        {moderationActions}
-        {profile.isMe && <ProfileEditDialog profile={profile} />}
-      </div>
+      {/* One control where there were three: « Edit the profile » and the
+          moderator's « Close this account » are items of the menu now, the way
+          a sprite's page gathers its own verbs. Nothing is conditional here —
+          the menu is offered to every reader, including one with no session,
+          since passing an address on needs no account. */}
+      <div className="flex shrink-0 flex-col items-end gap-2">{menu}</div>
     </header>
   );
 }

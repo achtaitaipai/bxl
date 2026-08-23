@@ -19,7 +19,6 @@ import {
   useProfileSpritesQuery,
 } from '#/features/profile/api/get-profile';
 import { ProfileHeader } from '#/features/profile/components/profile-header';
-import { ProfileModerationActions } from '#/features/profile/components/profile-moderation-actions';
 import { ReportsDialog } from '#/features/report/components/reports-dialog';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
 import type { SpriteTileSize } from '#/features/sprite/tile-size';
@@ -113,18 +112,15 @@ function Profile() {
           {profile.data ? (
             <ProfileHeader
               profile={profile.data}
-              moderationActions={
-                isModerator ? (
-                  <ProfileModerationActions
-                    handle={profile.data.handle}
-                    banned={profile.data.banned}
-                  />
-                ) : undefined
-              }
               menu={
                 <ProfileMenu
-                  handle={profile.data.handle}
-                  name={profile.data.name}
+                  profile={profile.data}
+                  // Off the session rather than asked for, so it costs no
+                  // request — and up to five minutes stale, `session.cookieCache`
+                  // being what answers it. A freshly promoted moderator sees the
+                  // item after a reload; the server would refuse the mutation
+                  // anyway if they were not one.
+                  canModerate={isModerator}
                   // Nothing to tell a moderator about one's own account, and the
                   // server refuses it anyway — this is the affordance, not the
                   // rule.

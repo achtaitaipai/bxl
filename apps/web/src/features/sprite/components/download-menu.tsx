@@ -1,6 +1,14 @@
 import {
+  ChevronDownIcon,
+  DownloadIcon,
+  Menu,
+  MenuContent,
   MenuItem,
+  MenuPortal,
+  MenuPositioner,
+  MenuTriggerItem,
   PIXEL_GRID_SIZE,
+  menuContentVariants,
   menuItemVariants,
   spritePngBlob,
   type Sprite,
@@ -28,7 +36,7 @@ const REVOKE_DELAY_MS = 60_000;
  */
 const DOWNLOAD_SCALES = [1, 16, 64, 128];
 
-type DownloadMenuItemsProps = {
+type DownloadMenuProps = {
   pixels: Sprite;
   /** Names the file — the address is what the reader knows the sprite by. */
   slug: string;
@@ -53,16 +61,12 @@ type DownloadMenuItemsProps = {
  * is already here as sixty-four characters, so the file is made where it is
  * asked for. `spritePngBlob` builds and drops its canvas inside the call.
  *
- * A fragment of `MenuItem`s rather than a menu of its own: these now share one
- * with « share », « copy link » and « report », and Ark wants its items as
- * direct children of the content — a wrapper between the two takes them out of
- * the keyboard order.
+ * A submenu rather than four items lying loose in the page's « ⋯ ». That menu
+ * now holds every verb the fiche has — edit, delete, ban, share, report — and
+ * four sizes of the same file among them read as four separate things to do.
+ * Behind one word they are what they are: one verb, asked at what size.
  */
-export function DownloadMenuItems({
-  pixels,
-  slug,
-  onFailed,
-}: DownloadMenuItemsProps) {
+export function DownloadMenu({ pixels, slug, onFailed }: DownloadMenuProps) {
   const { t } = useTranslations();
 
   const download = async (scale: number) => {
@@ -95,29 +99,50 @@ export function DownloadMenuItems({
   };
 
   return (
-    <>
-      {DOWNLOAD_SCALES.map((scale) => (
-        <MenuItem
-          key={scale}
-          value={`download-${scale}`}
-          onSelect={() => void download(scale)}
-          className={menuItemVariants({ align: 'split' })}
-        >
-          <span>
-            {t('sprite.detail.downloadSize', {
-              size: PIXEL_GRID_SIZE * scale,
-            })}
-          </span>
-          {/* Said of the first alone: every other step is this one multiplied,
-              and naming them all « ×16 » would be arithmetic rather than a
-              choice. */}
-          {scale === 1 && (
-            <span className="font-mono text-label tracking-[0.12em] uppercase opacity-60">
-              {t('sprite.detail.downloadNative')}
-            </span>
-          )}
-        </MenuItem>
-      ))}
-    </>
+    // A `Menu` inside the page's own, which is what makes it a submenu: Ark
+    // wires the two through context, opens this one on hover and on the right
+    // arrow, and keeps « Download » highlighted while it is open. Nothing here
+    // says where it goes — a submenu's placement is Ark's own and cannot be
+    // overridden (`right-start`, flipped to `left-start` in a right-to-left
+    // reading, and flipped again when the screen has no room on that side).
+    <Menu>
+      <MenuTriggerItem className={menuItemVariants()}>
+        <DownloadIcon className="size-4 shrink-0 opacity-70" />
+        <span>{t('sprite.detail.download')}</span>
+        {/* The app's one caret, turned a quarter: the rotation belongs to the
+            caller — see the icon's own note — and « there is more this way »
+            is the same word as « there is more below ». */}
+        <ChevronDownIcon className="ml-auto size-3.5 -rotate-90 opacity-60" />
+      </MenuTriggerItem>
+
+      <MenuPortal>
+        <MenuPositioner>
+          <MenuContent className={menuContentVariants()}>
+            {DOWNLOAD_SCALES.map((scale) => (
+              <MenuItem
+                key={scale}
+                value={`download-${scale}`}
+                onSelect={() => void download(scale)}
+                className={menuItemVariants({ align: 'split' })}
+              >
+                <span>
+                  {t('sprite.detail.downloadSize', {
+                    size: PIXEL_GRID_SIZE * scale,
+                  })}
+                </span>
+                {/* Said of the first alone: every other step is this one
+                    multiplied, and naming them all « ×16 » would be arithmetic
+                    rather than a choice. */}
+                {scale === 1 && (
+                  <span className="font-mono text-label tracking-[0.12em] uppercase opacity-60">
+                    {t('sprite.detail.downloadNative')}
+                  </span>
+                )}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </MenuPositioner>
+      </MenuPortal>
+    </Menu>
   );
 }

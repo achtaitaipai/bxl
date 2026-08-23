@@ -215,6 +215,12 @@ export const en = {
   'sprite.detail.publish': 'Publish',
   'sprite.detail.publishError': 'Could not publish: {{message}}',
   'sprite.detail.deleteError': 'Could not delete: {{message}}',
+  // The question deleting asks, now that it is asked from a menu: the two
+  // clicks a button could arm itself with are gone, so the dialog says what the
+  // gesture costs before it names it again on its own button.
+  'sprite.detail.deleteTitle': 'Delete this drawing',
+  'sprite.detail.deleteWarning':
+    'It goes for good, and its address stops answering. Nothing puts it back.',
   // The word on a drawing nobody but its author can reach — on its page, and
   // read out for whoever cannot see the tile it fades on the gallery.
   'sprite.status.draft': 'Draft',
@@ -466,10 +472,16 @@ export const en = {
   // Moderation. Every one of these is on a page a moderator is already reading,
   // so none of them names what it is about — « this sprite », not the title.
   //
-  // The two bans are two clicks and the two unbans are one, which is the
-  // asymmetry the wording has to carry: `banSpriteConfirm` names the act rather
-  // than answering « yes », the way `ConfirmButton` asks for, and there is no
-  // confirmation to word for undoing one.
+  // Each act is named twice: once on the item of the « ⋯ » menu it is reached
+  // from, and once on the button of the dialog that item opens. Both name the
+  // act rather than answering « yes », the way `ConfirmDialog` asks for — the
+  // second label is what a moderator who has stopped to think reads.
+  //
+  // The two unbans ask as well, which they did not when they were buttons: an
+  // item of a menu has nowhere to say « working… » and nowhere to report a
+  // refusal, and the dialog is what carries both. What is left of the old
+  // asymmetry is the wording — undoing a ban is offered as putting something
+  // back, not as a second ban.
   //
   // « Close this account » rather than « Ban this user »: it is what happens —
   // the drawings go, the profile goes, the door shuts — and `terms.moderation`
@@ -477,9 +489,11 @@ export const en = {
   'moderation.banSprite': 'Ban this sprite',
   'moderation.banSpriteConfirm': 'Really ban it',
   'moderation.unbanSprite': 'Unban this sprite',
+  'moderation.unbanSpriteConfirm': 'Put it back',
   'moderation.banUser': 'Close this account',
   'moderation.banUserConfirm': 'Really close it',
   'moderation.unbanUser': 'Reopen this account',
+  'moderation.unbanUserConfirm': 'Open it again',
   'moderation.cancel': 'Keep it',
   'moderation.pending': 'Working…',
   'moderation.error': 'Could not do that: {{message}}',
