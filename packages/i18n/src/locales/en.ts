@@ -46,6 +46,11 @@ export const en = {
   'common.back': 'Back',
   'common.nameAddressable':
     'This name must contain at least three letters or digits.',
+  'common.more': 'More',
+  'common.share': 'Share',
+  'common.copyLink': 'Copy link',
+  'common.copied': 'Copied',
+  'common.copyError': 'Could not copy the link.',
 
   // Sign in — one door, so signing in and opening an account are the same
   // gesture, and the screen says so by having one button rather than by having
@@ -417,6 +422,11 @@ export const en = {
   // offered it.
   'error.moderation.moderatorAccount':
     "A moderator's account cannot be closed from here.",
+  'error.report.self': 'You cannot report your own work.',
+  'error.report.duplicate': 'You have already reported this.',
+  'error.report.tooMany':
+    'You have reported a lot of things lately. Try again in a while.',
+  'error.report.malformedCursor': 'Invalid pagination cursor.',
   'profile.title': '{{name}}’s profile',
   'profile.tabSprites': 'Sprites',
   'profile.tabLikes': 'Likes',
@@ -444,8 +454,7 @@ export const en = {
   'profile.status.banned': 'Banned',
   'notification.title': 'Notifications',
   'notification.bell': 'Notifications',
-  'notification.empty':
-    'Nothing yet. Likes and forks of your sprites land here.',
+  'notification.empty': 'Nothing yet. This is where what concerns you lands.',
   'notification.error': 'Could not load your notifications: {{message}}',
   'notification.seeAll': 'See all notifications',
   'notification.unread': 'Unread',
@@ -453,6 +462,7 @@ export const en = {
   'notification.fork': '{{actor}} drew {{fork}} from your {{sprite}}',
   'notification.badge': '{{count}} unread notifications',
   'notification.badgeOne': '{{count}} unread notification',
+  'notification.report': '{{actor}} reported {{target}}',
   // Moderation. Every one of these is on a page a moderator is already reading,
   // so none of them names what it is about — « this sprite », not the title.
   //
@@ -473,4 +483,19 @@ export const en = {
   'moderation.cancel': 'Keep it',
   'moderation.pending': 'Working…',
   'moderation.error': 'Could not do that: {{message}}',
+  'report.action': 'Report',
+  'report.sprite': 'Report this sprite',
+  'report.user': 'Report this profile',
+  'report.description':
+    'Say in a few words what is wrong. A moderator will read it.',
+  'report.field': 'What is wrong',
+  'report.fieldPlaceholder': 'A few words about what is wrong.',
+  'report.submit': 'Send the report',
+  'report.sent': 'Thank you — a moderator will look at it.',
+  'report.error': 'Could not send the report: {{message}}',
+  'report.count': '{{count}} reports',
+  'report.countOne': '{{count}} report',
+  'report.see': 'See the reports',
+  'report.empty': 'Nothing has been reported here.',
+  'report.listError': 'Could not load the reports: {{message}}',
 } as const;

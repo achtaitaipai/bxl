@@ -278,9 +278,9 @@ test.describe('a sprite at its own address', () => {
     await page.goto('/');
     await page.getByRole('article').first().getByRole('link').click();
 
-    await page
-      .getByRole('button', { name: t('sprite.detail.download') })
-      .click();
+    // Behind « ⋯ » now rather than behind its own button: download shares one
+    // menu with share, copy link and report — see `SpriteMenu`.
+    await page.getByRole('button', { name: t('common.more') }).click();
 
     // The native size is the one worth pinning: it is the file nothing else in
     // the app offers, and the one a menu of a single « download » never
@@ -289,7 +289,15 @@ test.describe('a sprite at its own address', () => {
     await expect(
       page.getByRole('menuitem', { name: t('sprite.detail.downloadNative') }),
     ).toBeVisible();
-    await expect(page.getByRole('menuitem')).toHaveCount(4);
+    // The four sizes, counted by the unit they share rather than by the whole
+    // menu: the items beside them are not downloads, and a total would have to
+    // be revised every time the menu gains a verb. The unit comes off `t()`
+    // like every other selector here, so a copy change breaks this at the
+    // commit that makes it.
+    const sizeUnit = t('sprite.detail.downloadSize', { size: '' }).trim();
+    await expect(
+      page.getByRole('menuitem', { name: new RegExp(`\\d+\\s*${sizeUnit}`) }),
+    ).toHaveCount(4);
   });
 
   test('is the app’s own 404 when nobody claimed the address', async ({

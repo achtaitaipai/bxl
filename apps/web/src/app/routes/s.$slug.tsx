@@ -4,10 +4,11 @@ import {
   notFound,
   useLocation,
 } from '@tanstack/react-router';
-import { Button, MessageScreen } from '@repo/ui';
+import { Button, MessageScreen, normalizeSprite } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
+import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { useEnsureSession } from '#/features/auth/api/ensure-session';
 import { useSession } from '#/features/auth/api/session';
@@ -16,6 +17,8 @@ import {
   useSpriteBySlugQuery,
 } from '#/features/sprite/api/get-sprite-by-slug';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
+import { ReportsDialog } from '#/features/report/components/reports-dialog';
+import { SpriteMenu } from '#/app/components/sprite-menu';
 import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
 import { SpriteModerationActions } from '#/features/sprite/components/sprite-moderation-actions';
 import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
@@ -167,6 +170,30 @@ function SpritePage() {
                 spriteId={sprite.data.id}
                 banned={sprite.data.banned}
               />
+            ) : undefined
+          }
+          // Download, share, copy the link, report. Composed here rather than
+          // in the specimen because the last of those belongs to
+          // `features/report`, and one feature never imports another.
+          menu={
+            <SpriteMenu
+              spriteId={sprite.data.id}
+              slug={sprite.data.slug}
+              title={sprite.data.title}
+              pixels={normalizeSprite(sprite.data.pixels)}
+              // Not one's own drawing — the author can simply delete it — and
+              // not a draft, which the server refuses to be told about anyway.
+              canReport={
+                session?.user.id !== sprite.data.author.id &&
+                sprite.data.status !== SPRITE_DRAFT
+              }
+              isDraft={sprite.data.status === SPRITE_DRAFT}
+              ensureSession={ensureSession}
+            />
+          }
+          reportCount={
+            session?.user.role === USER_ROLE_MODERATOR ? (
+              <ReportsDialog target={{ kind: 'sprite', id: sprite.data.id }} />
             ) : undefined
           }
           backTo={from ?? BACK_TO_HOME}

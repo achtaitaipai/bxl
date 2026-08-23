@@ -7,13 +7,11 @@ import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
-import { DownloadSpriteMenu } from '#/features/sprite/components/download-sprite-menu';
 import { EditSpriteDialog } from '#/features/sprite/components/edit-sprite-dialog';
 import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
 import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeButton } from '#/features/sprite/components/like-button';
 import { LikersDialog } from '#/features/sprite/components/likers-dialog';
-import { ShareSpriteButton } from '#/features/sprite/components/share-sprite-button';
 import { useBackTo } from '#/hooks/use-back-to';
 import type { BackTo } from '#/hooks/use-back-to';
 
@@ -56,6 +54,24 @@ type SpriteSpecimenProps = {
    */
   moderationActions?: ReactNode;
   /**
+   * What else can be done with this drawing: download it, pass it on, report it.
+   *
+   * A slot for the reason `ownerActions` is one — the menu composes
+   * `features/report` into this page, and one feature never imports another.
+   * The route owns it, as it owns everything that crosses two features.
+   */
+  menu?: ReactNode;
+  /**
+   * How many people reported this drawing, and what they said.
+   *
+   * Only ever supplied on a page a moderator is reading — the route decides
+   * that, being the only tier allowed to read the session. Absent for everybody
+   * else rather than empty: a reader who is not a moderator is offered nothing
+   * to press and told nothing about what could be pressed, the same rule
+   * `moderationActions` follows.
+   */
+  reportCount?: ReactNode;
+  /**
    * Where the way out leads: the page the reader followed the sprite from, or
    * the home when they arrived by the address itself. Decided by the route,
    * which is where the history entry carrying it is read.
@@ -85,6 +101,8 @@ export function SpriteSpecimen({
   isOwner,
   ownerActions,
   moderationActions,
+  menu,
+  reportCount,
   backTo,
 }: SpriteSpecimenProps) {
   const { t } = useTranslations();
@@ -256,6 +274,12 @@ export function SpriteSpecimen({
           )}
         </div>
 
+        {/* Third in the row of counts, and the only one that is not a
+            compliment. Beside the other two rather than off with the
+            moderator's controls: it is a reading of the drawing, like the
+            likes and the forks, and what it leads to is the same kind of list. */}
+        {reportCount}
+
         {/* What the reader takes away, at the other end of the row: the left of
             it is what the sprite has been given, this is what it gives back. */}
         {/* Wrapping, and right-aligned when it does: the author's controls are
@@ -301,12 +325,11 @@ export function SpriteSpecimen({
               )}
             </>
           )}
-          {/* The normalised pixels, like the link beside it: what is downloaded
-              is what is on the page, not the row as it was stored. */}
-          <DownloadSpriteMenu pixels={pixels} slug={sprite.slug} />
-          {/* Nothing to share while the address answers a 404 to everyone but
-              the one person looking at it. */}
-          {!isDraft && <ShareSpriteButton title={title} slug={sprite.slug} />}
+          {/* One control where there were two. « Download » had its own menu
+              and « share » its own button, on a page that does not scroll and
+              has one row for all of it — so they are gathered behind a single
+              « ⋯ », with « copy link » and « report » beside them. */}
+          {menu}
         </div>
       </div>
     </article>

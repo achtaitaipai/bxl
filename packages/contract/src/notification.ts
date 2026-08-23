@@ -1,14 +1,23 @@
 import { z } from 'zod';
 
-// What a notification can be about. Two so far, and both are things done to a
-// sprite by someone who is not its author — which is what makes one worth
-// telling the author about.
-export const NOTIFICATION_TYPES = ['like', 'fork'] as const;
+/**
+ * What a notification can be about.
+ *
+ * The first two are things done to a sprite by someone who is not its author,
+ * which is what makes one worth telling the author about. The third is not
+ * addressed to an author at all: a report goes to every moderator, and the
+ * thing it is about may be an account rather than a drawing. So this list is no
+ * longer « what happened to your sprites » — it is « what you are being told »,
+ * and the two readers it has want different things from it. See the table in
+ * `@repo/db` for what that costs the columns.
+ */
+export const NOTIFICATION_TYPES = ['like', 'fork', 'report'] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const NOTIFICATION_LIKE = 'like' satisfies NotificationType;
 export const NOTIFICATION_FORK = 'fork' satisfies NotificationType;
+export const NOTIFICATION_REPORT = 'report' satisfies NotificationType;
 
 // One page, for both sides: the server default and the size the client asks for.
 export const NOTIFICATION_PAGE_SIZE = 20;

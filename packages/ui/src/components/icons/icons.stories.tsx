@@ -5,9 +5,12 @@ import {
   ChevronDownIcon,
   CloseIcon,
   DownloadIcon,
+  FlagIcon,
   ForkIcon,
   GridIcon,
   HeartIcon,
+  LinkIcon,
+  MoreIcon,
   PlusIcon,
   SearchIcon,
   ShareIcon,
@@ -41,6 +44,9 @@ const SET: { name: string; icon: React.ReactNode }[] = [
   { name: 'PlusIcon', icon: <PlusIcon className="size-5" /> },
   { name: 'ChevronDownIcon', icon: <ChevronDownIcon className="size-5" /> },
   { name: 'GridIcon', icon: <GridIcon tracks={3} className="size-5" /> },
+  { name: 'MoreIcon', icon: <MoreIcon className="size-5" /> },
+  { name: 'LinkIcon', icon: <LinkIcon className="size-5" /> },
+  { name: 'FlagIcon', icon: <FlagIcon className="size-5" /> },
 ];
 
 /** The whole set, at one size, named. */

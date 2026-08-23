@@ -209,3 +209,47 @@ export function GridIcon({ tracks, ...props }: IconProps & { tracks: number }) {
     </svg>
   );
 }
+
+/**
+ * « There is more here » — the trigger of a menu that gathers what a page can do
+ * with a thing: download it, pass it on, report it.
+ *
+ * Three squares rather than three circles, and square caps with them: this is
+ * chrome, and at 20px a round dot on a screen that draws everything else on a
+ * grid is the one shape that looks imported.
+ */
+export function MoreIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" />
+    </Icon>
+  );
+}
+
+/**
+ * A link, as the thing that gets copied. Rounded, like the share sheet beside
+ * it: two interlocking links is a shape the reader knows from every other site,
+ * and squaring it would make it a different word.
+ */
+export function LinkIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+      <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </Icon>
+  );
+}
+
+/**
+ * The report. A flag on a mast, square-capped — this one is chrome rather than a
+ * borrowed shape, and it is deliberately plain: the glyph a reader is looking
+ * for when something is wrong should not be decorated.
+ */
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" strokeLinejoin="miter" {...props}>
+      <path d="M5 21V4" />
+      <path d="M5 4h13l-2.5 4L18 12H5" />
+    </Icon>
+  );
+}

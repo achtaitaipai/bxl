@@ -48,6 +48,7 @@ src/
 │   ├── routeTree.gen.ts    # generated — never edited by hand
 │   ├── routes/             # file-based routes; thin, they only wire things up
 │   └── session-expiry.ts   # a 401 anywhere sends the visitor back to sign-in
+├── components/             # shared presentational parts two features both need
 ├── features/               # one folder per domain, named after its server feature
 │   ├── auth/
 │   │   ├── api/            # session, sign-in, sign-out, the way back across a redirect
@@ -59,6 +60,10 @@ src/
 │   ├── profile/
 │   │   ├── api/            # the profile itself, its avatar, and the way back to one's own
 │   │   └── components/
+│   ├── report/
+│   │   ├── api/            # filing one, and the count and list only a moderator reads
+│   │   ├── components/     # the dialog that asks why, and the moderator's list
+│   │   └── format.ts       # a report's date, to the minute — a queue is read by time
 │   └── sprite/
 │       ├── api/            # one file per operation
 │       ├── components/
@@ -74,16 +79,26 @@ src/
 ```
 
 Folders bulletproof-react prescribes but this app does not have yet —
-`components/`, `config/`, `types/`, `stores/`, `testing/` — are omitted on
-purpose. Add one when there is something real to put in it. In particular, a
-shared _presentational_ component usually belongs in `@repo/ui`, where it gets a
-story and a design-system home; `src/components/` is for the app-specific
-leftovers, and there are none yet.
+`config/`, `types/`, `stores/`, `testing/` — are omitted on purpose. Add one when
+there is something real to put in it.
+
+`src/components/` is the one that has earned its place, and only just: a shared
+_presentational_ component usually belongs in `@repo/ui`, where it gets a story
+and a design-system home. What lives here is what cannot — the parts that know
+about this app's routes and wording but not about any one feature.
+
+- `share-menu.tsx` — the « ⋯ » a page hangs its secondary verbs off, and the two
+  ways of passing an address on. It could not be in `@repo/ui`: it reads the
+  app's own wording and is filled by its caller.
+- `list-dialog.tsx` — the shell behind every « who / what is behind this number »
+  list: who liked a sprite, what was drawn out of it, who reported it. It grew in
+  `features/sprite` and was lifted when `features/report` needed it, which is
+  exactly what the lint rule's message asks for rather than a second copy.
 
 ### Rules
 
-**Dependency direction.** `app/` → `features/` → shared tier (`hooks/`, `lib/`,
-`utils/`) → `@repo/*`. Never the other way, and **one feature never imports
+**Dependency direction.** `app/` → `features/` → shared tier (`components/`,
+`hooks/`, `lib/`, `utils/`) → `@repo/*`. Never the other way, and **one feature never imports
 another**. `eslint.config.mjs` enforces all of it (plus the type-only rule on
 `@repo/api`) through `no-restricted-imports`, matching on the `#/` specifiers;
 the feature list is read from the tree, so a new feature is covered without

@@ -7,6 +7,8 @@ import { UnderlineTab } from '@repo/ui';
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
+import { ProfileMenu } from '#/app/components/profile-menu';
+import { useEnsureSession } from '#/features/auth/api/ensure-session';
 import { useSession } from '#/features/auth/api/session';
 import {
   profileLikesQueryOptions,
@@ -18,6 +20,7 @@ import {
 } from '#/features/profile/api/get-profile';
 import { ProfileHeader } from '#/features/profile/components/profile-header';
 import { ProfileModerationActions } from '#/features/profile/components/profile-moderation-actions';
+import { ReportsDialog } from '#/features/report/components/reports-dialog';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
 import type { SpriteTileSize } from '#/features/sprite/tile-size';
 import { apiErrorMessage } from '#/utils/api-error';
@@ -79,6 +82,10 @@ function Profile() {
   // session deliberately does not carry.
   const { data: session } = useSession();
   const isModerator = session?.user.role === USER_ROLE_MODERATOR;
+  // Reporting opens a session for a reader who has none, so this route needs it
+  // now — the fiche has needed it for the like button all along. Read here
+  // because `features/auth` is the shell's alone to read.
+  const { ensure } = useEnsureSession();
 
   const profile = useProfileQuery(handle);
 
@@ -111,6 +118,24 @@ function Profile() {
                   <ProfileModerationActions
                     handle={profile.data.handle}
                     banned={profile.data.banned}
+                  />
+                ) : undefined
+              }
+              menu={
+                <ProfileMenu
+                  handle={profile.data.handle}
+                  name={profile.data.name}
+                  // Nothing to tell a moderator about one's own account, and the
+                  // server refuses it anyway — this is the affordance, not the
+                  // rule.
+                  canReport={!profile.data.isMe}
+                  ensureSession={ensure}
+                />
+              }
+              reportCount={
+                isModerator ? (
+                  <ReportsDialog
+                    target={{ kind: 'user', handle: profile.data.handle }}
                   />
                 ) : undefined
               }

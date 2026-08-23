@@ -3,6 +3,7 @@ import { healthRouter } from '#features/health/router';
 import { moderationRouter } from '#features/moderation/router';
 import { notificationRouter } from '#features/notification/router';
 import { profileRouter } from '#features/profile/router';
+import { reportRouter } from '#features/report/router';
 import { spriteRouter } from '#features/sprite/router';
 
 export const appRouter = router({
@@ -10,6 +11,7 @@ export const appRouter = router({
   moderation: moderationRouter,
   notification: notificationRouter,
   profile: profileRouter,
+  report: reportRouter,
   sprite: spriteRouter,
 });
 

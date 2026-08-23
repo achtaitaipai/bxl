@@ -1,10 +1,14 @@
 import { transferGuestContent } from '@repo/auth';
 import { db } from '@repo/db';
-import { notification, sprite, spriteLike } from '@repo/db/schema';
+import { notification, report, sprite, spriteLike } from '@repo/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { caller, sessionFor } from '#tests/helpers/caller';
-import { createSpriteRow, createUser } from '#tests/helpers/db';
+import {
+  createModerator,
+  createSpriteRow,
+  createUser,
+} from '#tests/helpers/db';
 
 /**
  * `transferGuestContent` lives in `@repo/auth` — Better Auth calls it from
@@ -197,5 +201,134 @@ describe('transferGuestContent', () => {
     await transferGuestContent({ guestId: guest.id, accountId: account.id });
 
     expect(await notificationsFor(account.id)).toHaveLength(0);
+  });
+});
+
+describe('reports, when a guest opens an account', () => {
+  const MESSAGE = 'This drawing does not belong in the gallery.';
+
+  /** Every report row, so a test can assert on what moved and what was dropped. */
+  function allReports() {
+    return db.select().from(report);
+  }
+
+  it('moves what the guest reported onto the account, notification and all', async () => {
+    const author = await createUser();
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const moderator = await createModerator();
+    const target = await createSpriteRow({ authorId: author.id });
+
+    await caller(sessionFor(guest)).report.sprite({
+      id: target.id,
+      message: MESSAGE,
+    });
+
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    const rows = await allReports();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      reporterId: account.id,
+      spriteId: target.id,
+      message: MESSAGE,
+    });
+
+    // And the line the moderator was shown is still there — the report it names
+    // was moved rather than left for the cascade.
+    expect(await notificationsFor(moderator.id)).toHaveLength(1);
+  });
+
+  /**
+   * The failure this pass exists for. Without it the re-pointing collides with
+   * `report_sprite_reporter_unique` and takes the whole sign-up transaction with
+   * it — surfacing to the reader as « could not open an account », nowhere near
+   * anything about reports.
+   */
+  it('drops the guest row rather than failing the sign-up, when both reported the same drawing', async () => {
+    const author = await createUser();
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+    const target = await createSpriteRow({ authorId: author.id });
+
+    await caller(sessionFor(guest)).report.sprite({
+      id: target.id,
+      message: 'Said as a guest.',
+    });
+    await caller(sessionFor(account)).report.sprite({
+      id: target.id,
+      message: 'Said as an account.',
+    });
+
+    await expect(
+      transferGuestContent({ guestId: guest.id, accountId: account.id }),
+    ).resolves.toBeUndefined();
+
+    const rows = await allReports();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      reporterId: account.id,
+      message: 'Said as an account.',
+    });
+  });
+
+  it('carries a report about the guest onto the account they became', async () => {
+    const reader = await createUser();
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+
+    await caller(sessionFor(reader)).report.user({
+      handle: guest.handle,
+      message: MESSAGE,
+    });
+
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    const rows = await allReports();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      targetUserId: account.id,
+      reporterId: reader.id,
+    });
+  });
+
+  it('merges a reporter who had reported both the guest and the account', async () => {
+    const reader = await createUser();
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+
+    await caller(sessionFor(reader)).report.user({
+      handle: guest.handle,
+      message: 'About the guest.',
+    });
+    await caller(sessionFor(reader)).report.user({
+      handle: account.handle,
+      message: 'About the account.',
+    });
+
+    await expect(
+      transferGuestContent({ guestId: guest.id, accountId: account.id }),
+    ).resolves.toBeUndefined();
+
+    const rows = await allReports();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.message).toBe('About the account.');
+  });
+
+  it('drops a report that would end up being about its own reporter', async () => {
+    const guest = await createUser({ isAnonymous: true });
+    const account = await createUser();
+
+    // The account reported the guest they are about to absorb — after the move
+    // that is a report about oneself, which no procedure would ever write and no
+    // moderator could act on.
+    await caller(sessionFor(account)).report.user({
+      handle: guest.handle,
+      message: MESSAGE,
+    });
+
+    await transferGuestContent({ guestId: guest.id, accountId: account.id });
+
+    expect(await allReports()).toHaveLength(0);
   });
 });

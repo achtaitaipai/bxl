@@ -14,6 +14,17 @@ type ProfileHeaderProps = {
    * features.
    */
   moderationActions?: ReactNode;
+  /**
+   * Passing this profile on, and objecting to it. A slot for the reason
+   * `moderationActions` is one: the menu composes `features/report` into this
+   * page, and only a route may put two features together.
+   */
+  menu?: ReactNode;
+  /**
+   * How many people reported this account, and what they said. Only ever
+   * supplied on a page a moderator is reading.
+   */
+  reportCount?: ReactNode;
 };
 
 /**
@@ -27,6 +38,8 @@ type ProfileHeaderProps = {
 export function ProfileHeader({
   profile,
   moderationActions,
+  menu,
+  reportCount,
 }: ProfileHeaderProps) {
   const { t } = useTranslations();
 
@@ -89,26 +102,39 @@ export function ProfileHeader({
           </ul>
         )}
 
-        <p className="mt-3 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
-          {profile.spriteCount === 1
-            ? t('profile.countSpritesOne', { count: profile.spriteCount })
-            : t('profile.countSprites', { count: profile.spriteCount })}{' '}
-          ·{' '}
-          {profile.likeCount === 1
-            ? t('profile.countLikesOne', { count: profile.likeCount })
-            : t('profile.countLikes', { count: profile.likeCount })}
-        </p>
+        {/* The two counts are text and the third is a control, so the line is a
+            flex row rather than a paragraph with a number in it: the reports
+            open a list, and a button inside a `<p>` of uppercase mono would
+            inherit a baseline it does not want. */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 font-mono text-label tracking-[0.16em] text-muted-foreground uppercase">
+          <span>
+            {profile.spriteCount === 1
+              ? t('profile.countSpritesOne', { count: profile.spriteCount })
+              : t('profile.countSprites', { count: profile.spriteCount })}{' '}
+            ·{' '}
+            {profile.likeCount === 1
+              ? t('profile.countLikesOne', { count: profile.likeCount })
+              : t('profile.countLikes', { count: profile.likeCount })}
+          </span>
+          {reportCount && (
+            <>
+              <span aria-hidden>·</span>
+              {reportCount}
+            </>
+          )}
+        </div>
       </div>
 
-      {/* One box for both, so a moderator reading their own page does not get
-          two columns of controls: a person is at most one of these two things
-          in almost every case, and the layout should not depend on it. */}
-      {(profile.isMe || moderationActions) && (
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          {moderationActions}
-          {profile.isMe && <ProfileEditDialog profile={profile} />}
-        </div>
-      )}
+      {/* One box for all of them, so a moderator reading their own page does not
+          get two columns of controls: a person is at most one of these things in
+          almost every case, and the layout should not depend on it.
+          No longer conditional — the menu is offered to every reader, including
+          one with no session, since passing an address on needs no account. */}
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        {menu}
+        {moderationActions}
+        {profile.isMe && <ProfileEditDialog profile={profile} />}
+      </div>
     </header>
   );
 }
