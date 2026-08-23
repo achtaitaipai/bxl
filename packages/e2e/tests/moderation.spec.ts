@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { signInAsModerator } from '#moderator';
 import { openAccount } from '#sign-in';
+import { saves } from '#studio';
 
 /**
  * A moderator takes a drawing out of the world, and puts it back.
@@ -36,11 +37,6 @@ test('a moderator can ban a sprite, and only they still see it', async ({
     .getByRole('banner')
     .getByRole('link', { name: t('header.newSprite') })
     .click();
-  await page.getByLabel(t('sprite.form.title')).fill(title);
-  await page
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: t('sprite.category.objects') });
-
   // A drawing of its own: `sprite_pixels_unique` refuses a second copy of any
   // other, so the pixels are what make this spec repeatable. The stamp is not
   // available to the canvas, so the shape is drawn from the clock instead —
@@ -57,11 +53,14 @@ test('a moderator can ban a sprite, and only they still see it', async ({
   }
 
   // Published outright rather than set aside: this spec is about a drawing out
-  // in the world being taken back out of it.
-  await page.getByRole('button', { name: t('newSprite.submit') }).click();
-  await page
-    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
-    .click();
+  // in the world being taken back out of it. The title and the category go in
+  // the dialog the press opens — see `saves`.
+  await saves(page, {
+    press: t('newSprite.submit'),
+    title,
+    category: t('sprite.category.objects'),
+    publishes: true,
+  });
 
   // Publishing lands on the author's own gallery rather than on the drawing —
   // the same place setting one aside lands — so the sprite's address is reached

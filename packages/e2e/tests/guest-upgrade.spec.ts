@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
+import { saves } from '#studio';
 
 test('a guest keeps their sprites when they open an account', async ({
   page,
@@ -27,13 +28,6 @@ test('a guest keeps their sprites when they open an account', async ({
     .getByRole('banner')
     .getByRole('link', { name: t('header.newSprite') })
     .click();
-  await page.getByLabel(t('sprite.form.title')).fill(title);
-  // The category is asked rather than defaulted — the studio opens on an empty
-  // select — so it is answered here or nothing publishes.
-  await page
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: t('sprite.category.people') });
-
   // The same two clicks publish.spec.ts explains, addressed by coordinates for
   // the same reason: a cell's accessible name changes under the click.
   //
@@ -46,12 +40,16 @@ test('a guest keeps their sprites when they open an account', async ({
   await row.getByRole('gridcell').nth(2).click();
   await row.getByRole('gridcell').nth(3).click();
 
-  // The create screen asks before it publishes — publish.spec.ts is where that
-  // confirmation is checked; here it is only on the way to the account.
-  await page.getByRole('button', { name: t('newSprite.submit') }).click();
-  await page
-    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
-    .click();
+  // The two fields are asked for by the press rather than typed before it —
+  // publish.spec.ts is where that dialog is checked; here it is only on the way
+  // to the account. The category is asked rather than defaulted, so it is
+  // answered there or nothing publishes.
+  await saves(page, {
+    press: t('newSprite.submit'),
+    title,
+    category: t('sprite.category.people'),
+    publishes: true,
+  });
   // A published sprite lands on its author's own profile, which is a public
   // address built from their handle — a guest's is derived from « Guest ».
   await expect(page).toHaveURL(/\/u\//);

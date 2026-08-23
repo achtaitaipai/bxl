@@ -186,14 +186,14 @@ function EditSprite() {
         onSubmit: (values) => save(values, false),
       }}
       // Only while there is something to publish: a sprite already out there
-      // has no second gesture, publishing being one-way. And it asks first,
-      // like the create screen's own publishing button — this one saves on the
-      // way, but what it costs is the same.
+      // has no second gesture, publishing being one-way. And it says what it
+      // costs, like the create screen's own publishing button — this one saves
+      // on the way, but what it costs is the same.
       secondarySubmit={
         isDraft
           ? {
               label: t('editSprite.publish'),
-              confirm: true,
+              publishes: true,
               onSubmit: (values) => save(values, true),
             }
           : undefined

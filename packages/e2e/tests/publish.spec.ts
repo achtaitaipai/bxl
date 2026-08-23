@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
+import { ficheDialog } from '#studio';
 
 // The whole lifecycle rides on one account rather than signing in again: the
 // sprite it draws is the only one this account owns, so publishing, editing and
@@ -60,21 +61,10 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
     .click();
   await expect(page).toHaveURL(/\/sprites\/new$/);
 
-  // The screen opens on a name rather than on an empty line — two words of the
-  // Glitch list and a hyphen. Asserted as a shape and not as a value, it being
-  // random by design.
-  const titleField = page.getByLabel(t('sprite.form.title'));
-  await expect(titleField).toHaveValue(/^[a-z]+-[a-z]+$/);
-
-  await titleField.fill(title);
-  // The studio opens on an empty select, so this is the answer the whole run
-  // hangs on: everything downstream that reads the category back — the
-  // confirmation before publishing, and the artboard a fork of this drawing
-  // opens on — is asserting the value chosen here.
+  // The answer the whole run hangs on: everything downstream that reads the
+  // category back — the dialog that publishes, and the artboard a fork of this
+  // drawing opens on — is asserting the value chosen below.
   const category = t('sprite.category.objects');
-  await page
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: category });
 
   // The drawing. Nothing refuses an untouched canvas any more, but publishing
   // one claims it: `sprite_pixels_unique` would let the first run of this spec
@@ -128,8 +118,27 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
 
   // Set aside rather than published, so the whole lifecycle starts where an
   // author's does. Which of the two buttons was pressed is the whole choice —
-  // there is no field to fill in for it.
-  await page.getByRole('button', { name: t('newSprite.submitDraft') }).click();
+  // there is no field to fill in for it — and the press is what asks for the
+  // two that are: the studio itself is the artboard and nothing else.
+  await page
+    .getByRole('button', { name: t('newSprite.submitDraft'), exact: true })
+    .click();
+
+  const saveDialog = ficheDialog(page);
+  await expect(saveDialog).toBeVisible();
+  // It opens on a name rather than on an empty line — two words of the Glitch
+  // list and a hyphen. Asserted as a shape and not as a value, it being random
+  // by design.
+  const titleField = saveDialog.getByLabel(t('sprite.form.title'));
+  await expect(titleField).toHaveValue(/^[a-z]+-[a-z]+$/);
+
+  await titleField.fill(title);
+  await saveDialog
+    .getByLabel(t('sprite.form.category'))
+    .selectOption({ label: category });
+  await saveDialog
+    .getByRole('button', { name: t('newSprite.submitDraft'), exact: true })
+    .click();
 
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -197,22 +206,30 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   await page.getByRole('menuitem', { name: t('common.edit') }).click();
   await expect(page).toHaveURL(/\/sprites\/[^/]+\/edit$/);
 
-  const editedTitle = `${title} (corrected)`;
-  await page.getByLabel(t('sprite.form.title')).fill(editedTitle);
-  // Publishing asks first here too, and over the title as it has just been
-  // edited — which is the assertion this whole detour exists for: what the
-  // confirmation names is what the save is about to carry.
-  await page.getByRole('button', { name: t('editSprite.publish') }).click();
-  const confirmDialog = page.getByRole('dialog', {
-    name: t('sprite.publish.confirmTitle', { title: editedTitle }),
-  });
-  await expect(confirmDialog).toBeVisible();
-  // Both facts publishing fixes, read back over the backdrop that has just
-  // covered the two controls they were typed and picked in.
-  await expect(
-    confirmDialog.getByText(t('sprite.publish.confirmCategory', { category })),
-  ).toBeVisible();
+  // Publishing says what it costs here too, and it says it over the two fields
+  // themselves — which is the assertion this whole detour exists for: the
+  // dialog opens on what the draft was saved under, and what is edited in it is
+  // what the save carries.
   await page
+    .getByRole('button', { name: t('editSprite.publish'), exact: true })
+    .click();
+  const confirmDialog = ficheDialog(page, true);
+  await expect(confirmDialog).toBeVisible();
+
+  const editedTitle = `${title} (corrected)`;
+  const confirmTitle = confirmDialog.getByLabel(t('sprite.form.title'));
+  await expect(confirmTitle).toHaveValue(title);
+  // The category the draft was put on, read back off the option the select is
+  // resting on — its value is an enum this tier cannot import, so the wording
+  // is what it has.
+  await expect(
+    confirmDialog
+      .getByLabel(t('sprite.form.category'))
+      .locator('option:checked'),
+  ).toHaveText(category);
+
+  await confirmTitle.fill(editedTitle);
+  await confirmDialog
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
     .click();
 
@@ -254,38 +271,47 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
       color: t('sprite.color.red'),
     }),
   );
-  // The title and the category come over with the drawing: a fork is a version
-  // of something, so the form opens on what its parent said rather than on
-  // nothing, and the author edits from there.
-  await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue(
-    editedTitle,
-  );
-  // The category is read back off the confirmation below rather than off the
-  // select, whose value is an enum this tier cannot import — the wording is
-  // what it has, and the dialog prints it.
-
   // …and renaming it is all this would do: the drawing is the one published
   // above, which `sprite_pixels_unique` allows exactly one sprite to hold. The
   // refusal is worded rather than a driver message, which is the whole point of
   // the check that precedes the insert.
-  await page.getByLabel(t('sprite.form.title')).fill(`${title} (copie)`);
-  // Two presses, not one: the create screen asks before it publishes, over the
-  // title it is about to publish. Nothing leaves the browser until the second.
-  await page.getByRole('button', { name: t('newSprite.submit') }).click();
-  const copyDialog = page.getByRole('dialog', {
-    name: t('sprite.publish.confirmTitle', { title: `${title} (copie)` }),
-  });
-  await expect(copyDialog).toBeVisible();
-  await expect(
-    copyDialog.getByText(t('sprite.publish.confirmCategory', { category })),
-  ).toBeVisible();
+  //
+  // Two presses, not one: the page's button opens the dialog and the dialog's
+  // publishes. Nothing leaves the browser until the second.
   await page
+    .getByRole('button', { name: t('newSprite.submit'), exact: true })
+    .click();
+  const copyDialog = ficheDialog(page, true);
+  await expect(copyDialog).toBeVisible();
+
+  // The title and the category came over with the drawing: a fork is a version
+  // of something, so the dialog opens on what its parent said rather than on
+  // nothing, and the author edits from there. The category is read off the
+  // option the select rests on, its value being an enum this tier cannot
+  // import.
+  const copyTitle = copyDialog.getByLabel(t('sprite.form.title'));
+  await expect(copyTitle).toHaveValue(editedTitle);
+  await expect(
+    copyDialog.getByLabel(t('sprite.form.category')).locator('option:checked'),
+  ).toHaveText(category);
+
+  await copyTitle.fill(`${title} (copie)`);
+  await copyDialog
     .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
     .click();
-  await expect(page.getByRole('alert')).toHaveText(
+  // Refused, and said in the dialog: it stays open on a failure, the values it
+  // was refused still in it to be fixed and sent again.
+  await expect(copyDialog.getByRole('alert')).toHaveText(
     t('error.sprite.duplicatePixels'),
   );
   await expect(page).toHaveURL(/\/sprites\/new\?sprite=/);
+
+  // Back to the drawing, so the way out below is reachable: the plate is modal,
+  // and the page behind it takes no clicks while it is up.
+  await copyDialog
+    .getByRole('button', { name: t('sprite.publish.confirmCancel') })
+    .click();
+  await expect(copyDialog).toBeHidden();
 
   // A button rather than a link: leaving the studio goes to an address built
   // from the author's handle, which the form has no way to look up on its own.

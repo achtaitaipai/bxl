@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { saves } from '#studio';
 
 /**
  * The door, where it now stands: behind the gesture rather than in front of it.
@@ -64,16 +65,17 @@ test('a signed-out visitor draws and sets a sprite aside', async ({ page }) => {
 
   // The artboard, and not the door in front of it.
   await expect(page).toHaveURL(/\/sprites\/new$/);
-  await page.getByLabel(t('sprite.form.title')).fill(title);
-  await page
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: t('sprite.category.objects') });
 
   // Set aside rather than published: an untouched canvas is refused nothing
   // here — `sprite_pixels_unique` holds published drawings only — so this spec
   // needs no drawing of its own to stay repeatable. What it is about is which
-  // press opens the session.
-  await page.getByRole('button', { name: t('newSprite.submitDraft') }).click();
+  // press opens the session, and the press is the button on the page — the two
+  // fields are asked for after it, in the dialog it opens.
+  await saves(page, {
+    press: t('newSprite.submitDraft'),
+    title,
+    category: t('sprite.category.objects'),
+  });
 
   // Saved, and landed on the page of the account the save just opened: the
   // whole of what the session cost the visitor is this button.

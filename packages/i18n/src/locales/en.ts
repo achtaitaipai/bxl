@@ -177,6 +177,8 @@ export const en = {
   'sprite.form.category': 'Category',
   'sprite.form.deleteConfirm': 'Confirm the deletion',
   'sprite.form.deletePending': 'Deleting…',
+  'sprite.form.saveTitle': 'Name this drawing',
+  'sprite.form.publishTitle': 'Publish this drawing',
   'sprite.like.add': 'Like',
   'sprite.like.remove': 'Unlike',
   // Two keys for the count rather than a plural rule, as on the feed below:

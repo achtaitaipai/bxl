@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
+import { saves } from '#studio';
 
 /**
  * A drawing of one's own, published.
@@ -23,23 +24,21 @@ async function publish(
     .getByRole('banner')
     .getByRole('link', { name: t('header.newSprite') })
     .click();
-  await page.getByLabel(t('sprite.form.title')).fill(title);
-  // The category is asked rather than defaulted — the studio opens on an empty
-  // select — so it is answered here or nothing publishes.
-  await page
-    .getByLabel(t('sprite.form.category'))
-    .selectOption({ label: t('sprite.category.people') });
-
   await page.getByRole('radio', { name: color }).click();
   const canvas = page.getByRole('grid', { name: t('sprite.form.canvas') });
   const painted = canvas.getByRole('row').nth(row);
   await painted.getByRole('gridcell').nth(1).click();
   await painted.getByRole('gridcell').nth(5).click();
 
-  await page.getByRole('button', { name: t('newSprite.submit') }).click();
-  await page
-    .getByRole('button', { name: t('sprite.publish.confirmSubmit') })
-    .click();
+  // The title and the category are asked for by the press rather than typed
+  // before it. The category is asked rather than defaulted — the dialog opens
+  // on an empty select — so it is answered there or nothing publishes.
+  await saves(page, {
+    press: t('newSprite.submit'),
+    title,
+    category: t('sprite.category.people'),
+    publishes: true,
+  });
   // A published sprite lands on its author's own profile.
   await expect(page).toHaveURL(/\/u\//);
 }

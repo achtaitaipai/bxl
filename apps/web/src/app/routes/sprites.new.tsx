@@ -167,11 +167,12 @@ function NewSprite() {
         null
       }
       // Two buttons rather than a field: where the sprite goes is what pressing
-      // one of them does. Publishing asks first — it is the gesture nothing
-      // takes back, and the only one on this screen that does.
+      // one of them does. Both open the dialog that asks for the title and the
+      // category; publishing is the one that says what it costs there, being
+      // the gesture nothing takes back.
       submit={{
         label: t('newSprite.submit'),
-        confirm: true,
+        publishes: true,
         onSubmit: (values) => save(values, SPRITE_PUBLISHED),
       }}
       secondarySubmit={{

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { ficheDialog } from '#studio';
 
 /**
  * What a save says when the door does not open.
@@ -63,14 +64,22 @@ const stub =
  * An untouched canvas under the suggested title is a sprite the server takes —
  * `sprite_pixels_unique` covers published drawings only — so what the press has
  * to get past is the session and nothing else. The category is the one field an
- * empty form leaves unchosen.
+ * empty form leaves unchosen, and it is answered in the dialog the press opens
+ * along with the title the studio suggested.
  */
 const setAside = async (page: Page) => {
   await page.goto('/sprites/new');
   await page
+    .getByRole('button', { name: t('newSprite.submitDraft'), exact: true })
+    .click();
+
+  const dialog = ficheDialog(page);
+  await dialog
     .getByLabel(t('sprite.form.category'))
     .selectOption({ label: t('sprite.category.objects') });
-  await page.getByRole('button', { name: t('newSprite.submitDraft') }).click();
+  await dialog
+    .getByRole('button', { name: t('newSprite.submitDraft'), exact: true })
+    .click();
 };
 
 /** Nothing was written: the author is still on the artboard, drawing in hand. */

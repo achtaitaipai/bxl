@@ -11,9 +11,9 @@ import { tv, type VariantProps } from '#lib/tv';
  * conditional — an `ErrorText` is only ever *mounted with* its error, which is
  * exactly what makes the role fire.
  *
- * A container that stays mounted and toggles its content instead — the studio's
- * reserved message line — must keep carrying its own `role="alert"`, and must
- * not put an `ErrorText` inside it: two nested alerts announce twice.
+ * A container that stays mounted and toggles its content instead must keep
+ * carrying its own `role="alert"`, and must not put an `ErrorText` inside it:
+ * two nested alerts announce twice.
  */
 export const errorTextVariants = tv({
   base: 'text-destructive',

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { ficheDialog } from '#studio';
 
 // The like and fork counts are the seed's, so their controls are found by the
 // shape of their accessible name rather than by its value — the same regex
@@ -180,10 +181,18 @@ test.describe('a sprite at its own address', () => {
     // title it was given nothing for with a suggestion of its own, so a blank
     // canvas passes that test too. What is asserted is that this one came off
     // the fiche. Present for certain — the `href` above says `title=[^&]+`.
+    //
+    // Read in the dialog a press opens rather than on the page: the studio is
+    // the artboard and nothing else, and the title is asked for at the moment
+    // a save is gestured. Opened and left — this spec ends here, and the
+    // gesture is not the one under test.
     const handedOver = new URL(page.url()).searchParams.get('title');
-    await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue(
-      handedOver ?? '',
-    );
+    await page
+      .getByRole('button', { name: t('newSprite.submitDraft'), exact: true })
+      .click();
+    await expect(
+      ficheDialog(page).getByLabel(t('sprite.form.title')),
+    ).toHaveValue(handedOver ?? '');
   });
 
   test('opens the list of who liked it, signed out', async ({ page }) => {

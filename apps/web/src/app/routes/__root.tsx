@@ -40,8 +40,13 @@ function RootComponent() {
 
   // A column that always fills the viewport, so a page can claim the space left
   // under the header — the fallback screens center themselves in it.
+  //
+  // `dvh` rather than `vh`, and it is the studio that pays for the difference:
+  // that screen sizes itself in `dvh` so it fits without scrolling, and a column
+  // measured in `vh` around it is taller than the phone by whatever the URL bar
+  // takes — a page that scrolls by exactly that much, over a screen built not to.
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Writes the matched routes' `head` into the document head. */}
       <HeadContent />
       <AppHeader />
