@@ -12,7 +12,21 @@ node_modules
 # name at any depth, which is how `packages/seed/src/data/` — source, not a
 # database — went uncommitted for a day. Both defaults resolve to
 # `<workspaceRoot>/data/`, so the leading slash costs nothing.
-/data/
+#
+# The contents rather than the directory, and `.gitkeep` back out of them: the
+# folder itself has to exist on a fresh clone. libSQL creates the database file
+# and not the path to it, so `pnpm db:migrate` on a checkout without `data/`
+# fails at the connection — `ConnectionFailed(... 14)`, before the first
+# migration — and an empty directory is not something a clone carries by
+# itself. Hence the `.gitkeep`, and hence `/data/*` rather than `/data/`: git
+# does not descend into an excluded directory, which would leave the negation
+# below unreachable.
+#
+# The whole of the contents, rather than the one file this named for a day: the
+# driver writes `-wal` and `-shm` beside each database, and `TEST_DATABASE_URL`
+# puts a second set of all three there.
+/data/*
+!/data/.gitkeep
 
 # Local env files
 .env
