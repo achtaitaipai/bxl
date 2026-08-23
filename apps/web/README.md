@@ -43,6 +43,7 @@ src/
 ├── styles.css
 ├── app/                    # the application shell
 │   ├── components/         # chrome rendered by the shell, e.g. app-header
+│   ├── guest-notice.ts     # how long the guest notice stays closed, per browser
 │   ├── provider.tsx        # QueryClientProvider
 │   ├── router.tsx          # createRouter + the `declare module` registration
 │   ├── routeTree.gen.ts    # generated — never edited by hand

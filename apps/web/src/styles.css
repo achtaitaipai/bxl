@@ -182,3 +182,35 @@ html[data-chrome-still] [data-app-chrome] {
     animation: none;
   }
 }
+
+/*
+ * The guest notice coming up from the bottom edge.
+ *
+ * It arrives on a page the reader did not ask it for — usually the one they
+ * land on after publishing — so it announces itself by moving rather than by
+ * appearing, which at that size reads as a repaint. Short, and only the once:
+ * it is a bar that then stays until it is closed.
+ *
+ * In `rem` rather than in `%`: the box is a paragraph or two tall depending on
+ * how the wording wraps, and a slide measured against its own height travels
+ * further on a narrow screen, where it has the least room to.
+ */
+@keyframes guest-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility guest-notice-in {
+  animation: guest-notice-in 200ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

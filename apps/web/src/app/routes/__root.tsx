@@ -11,6 +11,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 
 import { AppHeader } from '#/app/components/app-header';
+import { GuestNotice } from '#/app/components/guest-notice';
 import { useRestoreBackTo } from '#/features/auth/api/pending-back-to';
 import { useAutoHideChrome } from '#/hooks/use-auto-hide-chrome';
 
@@ -51,6 +52,10 @@ function RootComponent() {
       <HeadContent />
       <AppHeader />
       <Outlet />
+      {/* Mounted here and nowhere else, for the reason the notification stream
+          is mounted in the header: the shell renders on every page, so one
+          call covers all of them. It draws nothing for anybody but a guest. */}
+      <GuestNotice />
       <TanStackDevtools
         config={{
           position: 'bottom-right',

@@ -109,6 +109,14 @@ export const en = {
   'auth.rateLimit.retryIn':
     'Too many attempts. Try again in {{seconds}} seconds.',
   'auth.guest.name': 'Guest',
+  // The one thing a guest is never told anywhere else, and the fact
+  // `packages/auth/README.md` states about them: the cookie in this browser is
+  // the whole of their account. Worded as what is true rather than as a threat
+  // — the way out is one button away, and `auth.signIn.upgradeDescription` is
+  // what greets them once they take it.
+  'auth.guest.notice.title': 'You are drawing as a guest',
+  'auth.guest.notice.body':
+    'This browser is the only thing tying you to what you have drawn. Open an account and it comes with you.',
   // What `useEnsureSession` says when it could not read the session at all,
   // which is neither « you are signed in » nor « you are not » — so it refuses
   // to act rather than opening a guest over whoever is already there. Worded as
