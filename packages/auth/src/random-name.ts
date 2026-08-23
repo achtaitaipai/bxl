@@ -1,12 +1,15 @@
 /**
  * The name an account is born under.
  *
- * Nobody types a name any more: Google is the only door, and the name it offers
- * is a civil one. Writing that to `user.name` would make this a site of real
- * names by default, which is not what it has ever been — everyone here has
+ * Nobody types a name any more: Google is the only door, and the name it would
+ * offer is a civil one. Writing that to `user.name` would make this a site of
+ * real names by default, which is not what it has ever been — everyone here has
  * always chosen what they are called. So an account is born under a pseudonym,
  * and `/welcome` is where it can be traded for a chosen one. Somebody who never
  * gets round to it is not carrying a placeholder: « Cobalt Newt » is a name.
+ *
+ * Which is why the scopes in `#auth` stop at `openid email`: a name this file
+ * always overwrites is one there was never any reason to ask a reader for.
  *
  * Here rather than in `@repo/contract` even though the profile rules live
  * there, because a name is only ever minted by the hook in `#auth` and the

@@ -28,7 +28,7 @@ const searchInput = z.object({
  * reader who finds their way back later just gets a rename form, which is what
  * this is.
  *
- * What it asks is the one thing Google could not tell us: what to call somebody.
+ * What it asks is the one thing Google was never asked: what to call somebody.
  * The account already has a name — `randomName()` drew one so that the byline
  * under their first sprite would read as a person either way — so this is an
  * offer, not a gate. « Skip » is a real answer.

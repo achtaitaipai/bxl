@@ -11,6 +11,15 @@ a mailer, and a mailer was the one piece this project did not want to own before
 going live. Recovering an account is Google's problem now, and the address it
 returns arrives already verified.
 
+**And the address is all that is asked for.** Better Auth's default scopes for
+this provider are `email profile openid`; `auth.ts` turns the defaults off with
+`disableDefaultScope` and asks for `openid email` instead. `openid` is what
+makes Google return an id token, and the id token is the only thing the provider
+reads; `email` is the account key. `profile` would buy a display name and a
+picture URL, and this package writes neither — see **The name an account is born
+with** below, and `avatarSeed` for the face. A consent screen should list what
+crosses the boundary and nothing else.
+
 The guest session is what keeps a single provider from being a locked door:
 anyone can draw and publish without an account at all, and keeps everything they
 drew when they later open one. See **Guests** below.
@@ -138,10 +147,12 @@ second anonymous sign-in with a 400, so the page hides it from them.
 
 ## The name an account is born with
 
-Google offers a display name, and this package throws it away. Writing it to
-`user.name` would put civil names on every byline by default, on a site where
-everyone has always chosen what they are called — so `src/random-name.ts` draws
-a pseudonym instead (« Cobalt Newt »), and the sign-up hook writes that.
+Google is never asked for a display name, and would not be believed if it sent
+one. Writing it to `user.name` would put civil names on every byline by default,
+on a site where everyone has always chosen what they are called — so
+`src/random-name.ts` draws a pseudonym instead (« Cobalt Newt »), and the sign-up
+hook writes that, unconditionally. The hook is the rule; the narrowed scope is
+what stops the site from collecting a name it was always going to discard.
 
 Two consequences worth knowing:
 

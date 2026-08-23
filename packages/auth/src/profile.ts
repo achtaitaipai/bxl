@@ -113,11 +113,11 @@ function numberableStem(name: string): string {
  * to ask. Somebody signing up was refused in the field, with a sentence, because
  * the name was theirs and it was the one thing they had chosen.
  *
- * Nobody chooses a name at creation any more. Google is the only door and its
- * display name is discarded on the way through — see `randomName` in
- * `#random-name` for why — so every name arriving here is one this code drew,
- * guest or not, and there is nothing to refuse. « Cobalt Newt » and
- * « Guest » are numbered by the same loop, from different seeds.
+ * Nobody chooses a name at creation any more. Google is the only door and it is
+ * not asked for a display name at all — see `randomName` in `#random-name` for
+ * why — so every name arriving here is one this code drew, guest or not, and
+ * there is nothing to refuse. « Cobalt Newt » and « Guest » are numbered by the
+ * same loop, from different seeds.
  *
  * The refusal did not disappear; it moved to where it still means something.
  * `updateProfile` in `@repo/api` throws `CONFLICT` on a rename, synchronously,

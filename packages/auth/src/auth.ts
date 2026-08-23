@@ -81,6 +81,22 @@ export const auth = betterAuth({
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
+      // What the consent screen actually asks for, and it asks for one thing.
+      //
+      // Better Auth's default for this provider is `email profile openid`, and
+      // `scope` only ever *adds* to that — taking one away means turning the
+      // defaults off first, which is all `disableDefaultScope` does.
+      //
+      // `openid` is what makes Google return an id token at all, and the id
+      // token is the only thing the provider's `getUserInfo` reads. `email` is
+      // the account key: a returning reader is looked up by address, and a
+      // callback without one is refused as `email_not_found`. `profile` bought
+      // a display name and a picture URL, and this app writes neither — the
+      // sign-up hook below draws its own name, and the face comes from
+      // `avatarSeed` in `#profile`. Asking for them anyway would put two things
+      // on the consent screen that never cross the boundary.
+      disableDefaultScope: true,
+      scope: ['openid', 'email'],
     },
   },
   // Where Better Auth sends a browser it cannot finish a sign-in for.
@@ -128,6 +144,13 @@ export const auth = betterAuth({
     // What it buys is that everything past the click is the one code path —
     // `/callback/:id`, the guest linking, the hook that draws a name, the
     // redirect to `/welcome`. Only the name of the provider differs.
+    //
+    // The scopes match Google's above, but the stub still answers `/userinfo`
+    // with a name: this plugin refuses a profile that has none — the callback
+    // redirects with `name_is_missing` — where the Google provider falls back
+    // to an empty string and lets the hook fill it in. So the name is there for
+    // the plugin's sake, and every spec that reads a byline is proving it was
+    // thrown away.
     ...(env.E2E_OAUTH_ISSUER_URL
       ? [
           genericOAuth({
@@ -139,7 +162,7 @@ export const auth = betterAuth({
                 authorizationUrl: `${env.E2E_OAUTH_ISSUER_URL}/authorize`,
                 tokenUrl: `${env.E2E_OAUTH_ISSUER_URL}/token`,
                 userInfoUrl: `${env.E2E_OAUTH_ISSUER_URL}/userinfo`,
-                scopes: ['openid', 'email', 'profile'],
+                scopes: ['openid', 'email'],
               },
             ],
           }),
@@ -154,13 +177,19 @@ export const auth = betterAuth({
          * row is written — `before` can still amend, `after` could only
          * apologise. A name that is taken is numbered; see `resolveName`.
          *
-         * This is also where **Google's display name is discarded**, on the
-         * `randomName()` line below. It arrives in `data.name` and is never
+         * This is also where the **name an account is born under** is drawn,
+         * on the `randomName()` line below. Nothing a provider offers is
          * written: putting a civil name on every byline is not a decision this
-         * site has ever made, and the account gets a drawn pseudonym instead
-         * — see `randomName` in `#random-name`, which is in this package and
-         * not in `@repo/contract` for a reason it states. `/welcome` is where
-         * somebody trades it for a name of their own.
+         * site has ever made, and the account gets a pseudonym instead — see
+         * `randomName` in `#random-name`, which is in this package and not in
+         * `@repo/contract` for a reason it states. `/welcome` is where somebody
+         * trades it for a name of their own.
+         *
+         * Google is no longer even asked for one — the scopes above stop at
+         * `openid email` — so what arrives in `data.name` is the empty string
+         * the callback falls back to. The overwrite stays unconditional
+         * regardless: it is what makes the rule hold for the provider that has
+         * not been mounted yet.
          *
          * Returning `{ data }` is how Better Auth takes an amended row: the
          * name that comes back is the one written, and the one `after` folds

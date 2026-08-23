@@ -59,7 +59,8 @@ type WelcomeFormProps = {
  * The name is refused here on the same rule and by the same schema as anywhere
  * else, including « that one is taken » — which is a sentence that can only be
  * said to somebody who typed a name, and is exactly why the account was given a
- * drawn one instead of Google's. See `resolveName` in `@repo/auth`.
+ * drawn one rather than one Google was asked for. See `resolveName` in
+ * `@repo/auth`.
  */
 export function WelcomeForm({ handle, onDone }: WelcomeFormProps) {
   const { t } = useTranslations();
