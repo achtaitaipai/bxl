@@ -207,7 +207,18 @@ function SpriteSearchForm({
         portalContainer={portalContainer}
         // No gutter, so the list's top edge falls on the dialog's bottom border
         // and the two share one rule. `inset` draws none of its own for it.
-        positioning={{ placement: 'bottom-start', gutter: 0 }}
+        //
+        // …and no overflow padding either. Ark keeps eight pixels of the
+        // viewport clear by default, which a list exactly as wide as its field
+        // cannot honour — on a phone the panel is the whole width of the
+        // screen, and a popup that cannot fit inside that margin is pushed
+        // sideways until it hangs off the other edge instead. Here the two
+        // edges are the same edges, so there is nothing to keep clear.
+        positioning={{
+          placement: 'bottom-start',
+          gutter: 0,
+          overflowPadding: 0,
+        }}
         // What the contract already refuses, refused before the trip.
         maxLength={SEARCH_MAX_LENGTH}
         inputValue={typed}
