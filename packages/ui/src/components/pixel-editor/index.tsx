@@ -216,14 +216,27 @@ export const pixelEditorVariants = tv({
          * 26rem is what the tool deck standing on its side actually measures:
          * nine controls and three rules. Any less and a deck centred on the
          * room overflows it at both ends, and the top of it lands in whatever
-         * the page put above the editor.
+         * the page put above the editor. Below `sm` no deck stands on its side,
+         * so the floor is lower — see it on `root`.
          *
          * It is also what a caller laying the stage out as a flex item needs
          * instead of a `min-h-0` of its own: a definite minimum is what lifts
          * `min-height: auto` off a flex item, so this floor is what lets the
          * stage shrink at all. A caller adding one would merge this one away.
          */
-        root: 'relative flex h-full min-h-[26rem] w-full flex-col items-center gap-2 p-2',
+        root: [
+          'relative flex h-full w-full flex-col items-center',
+          // The gutter is the drawing's on a phone: every millimetre of air
+          // around the decks is one the artboard does not get, and the decks
+          // are a bar the width of the screen either way.
+          'gap-1 p-1 sm:gap-2 sm:p-2',
+          // 20rem rather than 26rem below `sm`, because the number is what the
+          // decks measure and they no longer stand on their side there: one row
+          // of controls and one of swatches, some 6rem together. The floor is
+          // still an artboard nobody can aim at — 14rem of it — rather than a
+          // guess at the screen.
+          'min-h-[20rem] sm:min-h-[26rem]',
+        ],
         // `container-type: size` rather than the usual inline one: the artboard
         // is square and has to be capped by whichever of the two runs out
         // first, so the height has to be queryable too. It is a definite height
@@ -245,7 +258,7 @@ export const pixelEditorVariants = tv({
          * one that disappears.
          */
         decks:
-          'flex w-full flex-wrap items-center justify-center border border-border bg-surface sm:contents',
+          'flex w-full items-center justify-center border border-border bg-surface sm:contents',
         /*
          * The three decks below are pinned by opposite insets and centred with
          * an auto margin, rather than by `left-1/2` and a translate: an
@@ -264,9 +277,24 @@ export const pixelEditorVariants = tv({
           'sm:absolute sm:inset-y-0 sm:right-4 sm:my-auto sm:flex sm:h-fit sm:w-10 sm:flex-col sm:items-center sm:justify-center',
           'sm:border sm:border-border sm:bg-surface',
         ],
-        action: 'h-10',
-        toolGroup: 'h-10 sm:h-auto sm:w-10 sm:flex-col',
-        divider: 'mx-1 h-5 w-px sm:mx-auto sm:my-1 sm:h-px sm:w-5',
+        // A share of the row rather than a fixed square, below `sm`: eleven
+        // 40px controls and three rules want 467px and the phone has 375. They
+        // keep their height — a 40px target is what a thumb aims at — and give
+        // up the width they were only padding with. `basis-0` and `grow` rather
+        // than `flex-1`, whose shorthand would fight `Button`'s own `shrink-0`
+        // for which of the two the browser applies last.
+        action: 'h-10 min-w-0 shrink grow basis-0 sm:grow-0 sm:basis-auto',
+        toolAction: 'min-w-0 shrink grow basis-0 sm:grow-0 sm:basis-auto',
+        toolButton: 'min-w-0 shrink grow basis-0 sm:grow-0 sm:basis-auto',
+        /*
+         * `contents` on a phone, so the four groups stop being boxes and their
+         * controls become items of the deck itself. That is what lets the row
+         * divide the width evenly between eleven controls instead of between
+         * four groups of one, two and three — and what stops it wrapping onto
+         * a second row, which is a row the drawing was paying for.
+         */
+        toolGroup: 'contents sm:flex sm:h-auto sm:w-10 sm:flex-col',
+        divider: 'mx-1 h-5 w-px shrink-0 sm:mx-auto sm:my-1 sm:h-px sm:w-5',
         /*
          * The width is stated rather than left to the four characters that are
          * always in there: this deck is centred on the stage rather than pinned
@@ -279,14 +307,28 @@ export const pixelEditorVariants = tv({
          */
         readout: 'hidden w-[5ch] px-0 sm:inline-block',
         paletteDock: [
-          'flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2',
-          'border border-border bg-surface px-3 py-2',
+          'flex w-full max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-2',
+          'border border-border bg-surface px-1 py-1.5 sm:px-3 sm:py-2',
           'sm:absolute sm:inset-x-0 sm:bottom-4 sm:mx-auto sm:w-fit',
         ],
-        palette: 'flex flex-wrap justify-center gap-2',
-        // A fixed square rather than a track's share: the deck is as wide as
-        // its swatches, not the other way round.
-        swatch: 'size-8',
+        /*
+         * Eleven tracks on a phone, and the flex row of the wide screen from
+         * `sm` up.
+         *
+         * A grid there for the same reason the deck above dissolved its groups:
+         * eleven 32px swatches and their gaps want 472px, so a row that wraps
+         * is a row and a bit — two rows of height for eleven squares. Eleven
+         * tracks of an eleventh each is one row at any width, the swatches
+         * shrinking to whatever the phone has rather than falling off it.
+         */
+        palette:
+          'grid w-full grid-cols-11 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:justify-center sm:gap-2',
+        // A track's share below `sm`, capped at the fixed square the wide
+        // screen sets down: past 30rem or so the deck is as wide as its
+        // swatches again, not the other way round. Centred in the track it no
+        // longer fills, or the cap would leave every swatch against the left of
+        // its own and the row would read as unevenly spaced.
+        swatch: 'mx-auto aspect-square w-full max-w-8 sm:mx-0 sm:size-8',
       },
     },
     /*
