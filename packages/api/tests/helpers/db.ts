@@ -168,9 +168,9 @@ export function testPixels(): string {
  */
 /**
  * `authorId` is required and may be `null`, which is not the same as optional:
- * a sprite with nobody behind it is a real state — the drawings `@repo/import`
- * carries over — and a fixture has to say which of the two it is rather than
- * fall into one.
+ * a sprite with nobody behind it is a real state — the drawings this gallery
+ * inherited — and a fixture has to say which of the two it is rather than fall
+ * into one.
  */
 export async function createSpriteRow(
   values: Partial<typeof sprite.$inferInsert> & { authorId: string | null },

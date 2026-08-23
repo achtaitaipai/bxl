@@ -111,7 +111,6 @@ packages/
   e2e/        Playwright smoke tests, run by pnpm test:e2e
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
-  import/     Carries the previous version's sprites in, run by pnpm db:import
   logger/     Pino logs + request correlation context
   seed/       Demo accounts and demo sprites, run by pnpm db:seed
   ui/         Design system (Ark UI + tailwind-variants), the pixel editor included
@@ -119,8 +118,8 @@ packages/
 ```
 
 Dependencies form a strict DAG: `env` → `db` → `auth` → `api` → `apps/server`.
-`i18n` and `contract` are leaves and may be imported anywhere; `seed`, `import`
-and `e2e` are leaf consumers, imported by nothing.
+`i18n` and `contract` are leaves and may be imported anywhere; `seed` and `e2e`
+are leaf consumers, imported by nothing.
 
 Packages ship TypeScript source — there is no build step and no `tsc --watch`.
 Vite and tsx consume the source directly; `apps/server` bundles the `@repo/*`
@@ -156,7 +155,6 @@ pnpm test:e2e       # playwright smoke, @repo/e2e
 pnpm db:migrate     # creates data/baxel.db if it is not there
 pnpm db:generate    # a migration from the drizzle schema
 pnpm db:seed
-pnpm db:import <old.sqlite>   # the previous version's sprites; --dry-run reports
 pnpm db:studio
 pnpm auth:generate  # regenerates packages/db/src/schema/auth.ts
 ```

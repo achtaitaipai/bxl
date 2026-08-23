@@ -176,9 +176,9 @@ export const sprite = sqliteTable(
      * Nullable because of the drawings this gallery inherited: the sprites of
      * the version that came before it were made under a single shared account
      * nobody signed into, and carrying that account over would have been
-     * inventing an author rather than recording one. `@repo/import` writes them
-     * with no author at all, which is the honest shape — the drawing is here,
-     * the person who made it is not on file.
+     * inventing an author rather than recording one. They were carried over by
+     * a one-off script, since deleted, with no author at all — which is the
+     * honest shape: the drawing is here, the person who made it is not on file.
      *
      * The whole read path in `@repo/api` therefore reaches `user` through a
      * `left join` rather than an inner one, and `spriteColumns` hands the

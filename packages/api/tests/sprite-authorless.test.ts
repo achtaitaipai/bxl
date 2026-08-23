@@ -7,8 +7,8 @@ import { caller, sessionFor } from '#tests/helpers/caller';
 import { createSpriteRow, createUser, testPixels } from '#tests/helpers/db';
 
 /**
- * A sprite with nobody behind it — the shape `@repo/import` writes for the
- * drawings this gallery inherited from the version before it.
+ * A sprite with nobody behind it — the shape the drawings this gallery inherited
+ * from the version before it were carried in as.
  *
  * The whole read path used to reach `user` through an inner join, which would
  * have dropped every one of these out of the feed, the search, the count above

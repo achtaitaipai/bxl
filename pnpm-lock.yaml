@@ -550,46 +550,6 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
-  packages/import:
-    dependencies:
-      '@libsql/client':
-        specifier: 'catalog:'
-        version: 0.17.4
-      '@repo/contract':
-        specifier: workspace:*
-        version: link:../contract
-      '@repo/db':
-        specifier: workspace:*
-        version: link:../db
-      '@repo/env':
-        specifier: workspace:*
-        version: link:../env
-      '@repo/logger':
-        specifier: workspace:*
-        version: link:../logger
-      drizzle-orm:
-        specifier: 'catalog:'
-        version: 0.45.2(@libsql/client@0.17.4)(@prisma/client@5.22.0)(@types/pg@8.21.0)(better-sqlite3@12.11.1)(kysely@0.29.4)(pg@8.22.0)
-    devDependencies:
-      '@repo/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-      '@types/node':
-        specifier: 'catalog:'
-        version: 22.20.1
-      eslint:
-        specifier: 'catalog:'
-        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
-      tsx:
-        specifier: 'catalog:'
-        version: 4.23.11
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
   packages/logger:
     dependencies:
       '@repo/env':

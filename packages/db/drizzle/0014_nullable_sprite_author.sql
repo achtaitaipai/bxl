@@ -27,8 +27,8 @@ CREATE TABLE `__new_sprite` (
 --
 -- The rebuild itself is what `author_id` costs: SQLite has no way to drop a
 -- NOT NULL in place. Every row already there keeps the author it had, and the
--- column is only *allowed* to be null from here on — which is what
--- `@repo/import` writes into it.
+-- column is only *allowed* to be null from here on — which is the state the
+-- drawings inherited from the previous version of this site arrived in.
 INSERT INTO `__new_sprite`("id", "title", "slug", "pixels", "category", "status", "license", "forked_from_id", "author_id", "like_count", "banned_at", "created_at", "updated_at") SELECT "id", "title", "slug", "pixels", "category", "status", "license", "forked_from_id", "author_id", "like_count", "banned_at", "created_at", "updated_at" FROM `sprite`;--> statement-breakpoint
 DROP TABLE `sprite`;--> statement-breakpoint
 ALTER TABLE `__new_sprite` RENAME TO `sprite`;--> statement-breakpoint

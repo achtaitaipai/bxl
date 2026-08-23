@@ -151,7 +151,8 @@ the copying `INSERT`, `color_key` included — and `color_key` is generated, whi
 SQLite refuses to insert into. Take it out of both lists; there is nothing to
 carry over, the column being recomputed from `pixels` on the way out. What made
 `0014` a rebuild rather than an `ALTER` is that it drops a NOT NULL —
-`sprite.author_id` is nullable now, for the drawings `@repo/import` carries in —
+`sprite.author_id` is nullable now, for the drawings inherited from the previous
+version of this site —
 and SQLite has no way to do that in place.
 
 The rebuild is safe to run against a database with rows in it, which is not
