@@ -1,4 +1,4 @@
-import { Link, useLocation } from '@tanstack/react-router';
+import { useState } from 'react';
 import {
   Button,
   ErrorText,
@@ -17,10 +17,26 @@ type LikeButtonProps = {
   likeCount: number;
   likedByMe: boolean;
   /**
-   * Read by the shell and passed down: a feature must not reach into
-   * `features/auth` itself — see the dependency rules in the app README.
+   * Opens a session for whoever has none, and answers with `null` when there is
+   * one — or with the reason there is not, worded and ready to be shown.
+   *
+   * A function rather than the `isSignedIn` boolean this used to take, because
+   * the answer to « are you signed in » is no longer the question: a reader
+   * without a session is given one by the click, in place, and votes on the
+   * same press. What used to happen instead was a link to `/sign-in` with the
+   * intent folded into `?like=`, replayed by the fiche on the way back — a page,
+   * a round trip and a marker in the address, to arrive at the same vote.
+   *
+   * The reason comes from up there rather than being invented down here: the
+   * guest limiter answers a twenty-first sign-in with « try again in 43
+   * seconds », and that number is the only thing the reader can act on. This
+   * component would have had one sentence for every refusal.
+   *
+   * Handed down because a feature must not reach into `features/auth` itself —
+   * see the dependency rules in the app README. The route is the seam, as it is
+   * for `isOwner` and the moderator's controls beside it.
    */
-  isSignedIn: boolean;
+  ensureSession: () => Promise<string | null>;
   /**
    * Whether the number rides along inside the button.
    *
@@ -40,40 +56,39 @@ type LikeButtonProps = {
 };
 
 /**
- * The like control, and the sign-in gate that goes with it.
+ * The like control.
  *
- * Signed out it is a link rather than a disabled button: the visitor gets the
- * page they were trying to act on, and comes back to it once signed in.
+ * One shape in every state now: a toggle. Signed out it used to be a link to
+ * the sign-in page — the vote was a thing a visitor had to go and qualify for
+ * first — and what came back was the same vote, one page and one redirect
+ * later. The session is opened under the click instead, so there is nothing
+ * left for a second shape to say.
  */
 export function LikeButton({
   spriteId,
   likeCount,
   likedByMe,
-  isSignedIn,
+  ensureSession,
   showCount = true,
   variant = 'ghost',
   size = 'sm',
   className,
 }: LikeButtonProps) {
   const { t } = useTranslations();
-  // Where to return after signing in — the same contract `_authenticated`
-  // uses, plus the like itself: the click carries its intent through the
-  // sign-in round trip, and the page it came from pushes it once a session
-  // exists — the fiche, which is where this control lives.
-  // `set` rather than `append`, so a marker already in the URL — a shared
-  // link's, say — is replaced instead of doubled.
-  const href = useLocation({
-    select: (location) => {
-      const [path = '/', query] = location.href.split('?');
-      const params = new URLSearchParams(query);
-      params.set('like', spriteId);
-      return `${path}?${params.toString()}`;
-    },
-  });
-  // Not this page, but the one behind it — the entry's own way back, on its way
-  // through the sign-in round trip. Only the link below reads it.
-  const from = useLocation({ select: (location) => location.state.from });
   const toggle = useToggleSpriteLike();
+  // The stretch between the click and the vote, for a reader who arrived
+  // without a session: one request, but the button has to stop taking presses
+  // for the length of it — a second one would open a second guest, which the
+  // API refuses outright.
+  //
+  // Held here rather than read off `useEnsureSession`, which is the route's and
+  // would be shared with every other control it is handed to.
+  const [openingSession, setOpeningSession] = useState(false);
+  // …and why, when it did not work out. Held rather than read off the hook the
+  // function came from: this is the failure of the press the reader just made,
+  // and `useEnsureSession` is the route's — shared with every control it is
+  // handed to, and outliving any one of their gestures.
+  const [sessionFailure, setSessionFailure] = useState<string | null>(null);
 
   const count =
     likeCount === 1
@@ -91,39 +106,34 @@ export function LikeButton({
       ? t('sprite.like.remove')
       : t('sprite.like.add');
 
-  const face = (
-    <>
-      {/* Level with the other icons of whichever row it is in: a number beside
-          it is a card's compact face, alone it is one of the fiche's controls. */}
-      <HeartIcon
-        filled={isSignedIn && likedByMe}
-        className={showCount ? 'size-4' : 'size-5'}
-      />
-      {showCount && <span aria-hidden>{likeCount}</span>}
-    </>
-  );
+  // The session first, and it is not the order they happen in: a press clears
+  // this one before it starts, so what is here is always the current gesture's,
+  // where `toggle.error` is whatever the last mutation left behind — and a
+  // press that never reached the mutation has not touched it.
+  const failure =
+    sessionFailure ??
+    (toggle.error && apiErrorMessage(t, toggle.error)) ??
+    null;
 
-  if (!isSignedIn) {
-    return (
-      <Tooltip label={t('sprite.like.signIn')}>
-        <Button variant={variant} size={size} className={className} asChild>
-          <Link
-            to="/sign-in"
-            search={{ redirect: href }}
-            // The way out of the fiche, handed on so that it can be handed
-            // back: `?redirect=` brings the reader to this address again, but
-            // on a new history entry, and a new entry knows nothing. Sign-in
-            // and sign-up pass it along between them and back here — see
-            // `state: true` on both of them.
-            state={{ from }}
-            aria-label={label}
-          >
-            {face}
-          </Link>
-        </Button>
-      </Tooltip>
-    );
-  }
+  /**
+   * A session, then the vote — and nothing at all if the first half fails.
+   *
+   * The optimistic patch in `useToggleSpriteLike` is what makes the order
+   * matter: it moves the number on screen the moment the mutation starts, so
+   * starting one that is about to be refused for want of a session would show
+   * the reader a vote that is not going to happen.
+   */
+  const press = () => {
+    void (async () => {
+      setSessionFailure(null);
+      setOpeningSession(true);
+      const refused = await ensureSession();
+      setOpeningSession(false);
+
+      if (refused) setSessionFailure(refused);
+      else toggle.mutate({ id: spriteId, liked: !likedByMe });
+    })();
+  };
 
   return (
     <div className="flex items-center gap-2">
@@ -137,22 +147,32 @@ export function LikeButton({
           aria-pressed={likedByMe}
           aria-label={label}
           // One in-flight request at a time: the optimistic count is already
-          // showing, so a second click would only race it.
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ id: spriteId, liked: !likedByMe })}
+          // showing, so a second click would only race it — and before that,
+          // one guest at a time, which is this attribute's to hold and nothing
+          // else's. Better Auth refuses a second `/sign-in/anonymous` only when
+          // it finds a session that is already anonymous, and two presses from
+          // a reader who has none yet carry no cookie for it to find: both
+          // would be honoured, and the second guest would inherit the vote.
+          disabled={openingSession || toggle.isPending}
+          onClick={press}
           // The accent marks what the reader has acted on; `destructive` is
           // kept for the failure below.
           className={cn(likedByMe && 'text-accent', className)}
         >
-          {face}
+          {/* Level with the other icons of whichever row it is in: a number
+              beside it is a card's compact face, alone it is one of the fiche's
+              controls. */}
+          <HeartIcon
+            filled={likedByMe}
+            className={showCount ? 'size-4' : 'size-5'}
+          />
+          {showCount && <span aria-hidden>{likeCount}</span>}
         </Button>
       </Tooltip>
 
-      {toggle.error && (
+      {failure && (
         <ErrorText size="xs">
-          {t('sprite.like.error', {
-            message: apiErrorMessage(t, toggle.error),
-          })}
+          {t('sprite.like.error', { message: failure })}
         </ErrorText>
       )}
     </div>

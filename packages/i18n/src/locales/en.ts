@@ -104,6 +104,16 @@ export const en = {
   'auth.rateLimit.retryIn':
     'Too many attempts. Try again in {{seconds}} seconds.',
   'auth.guest.name': 'Guest',
+  // What `useEnsureSession` says when it could not read the session at all,
+  // which is neither « you are signed in » nor « you are not » — so it refuses
+  // to act rather than opening a guest over whoever is already there. Worded as
+  // the fact and not as a reassurance: the gesture did not go through, and the
+  // reader is the one who decides to press again.
+  //
+  // Passive, and that is what it is for: this is slotted into a sentence the
+  // button owns — « Could not vote: … » on the fiche — and « Could not check … »
+  // there would open the same two words twice.
+  'auth.session.unreadable': 'Your session could not be checked.',
 
   // Sprite categories — keyed by the `SPRITE_CATEGORIES` enum values
   'sprite.category.travel-places': 'Travel & places',
@@ -162,7 +172,6 @@ export const en = {
   // this wording is a flat map with no machinery behind it.
   'sprite.like.count': '{{count}} likes',
   'sprite.like.countOne': '{{count}} like',
-  'sprite.like.signIn': 'Sign in to like this sprite',
   'sprite.like.error': 'Could not vote: {{message}}',
   'sprite.like.see': 'See who liked it',
   'sprite.like.empty': 'Nobody has liked this sprite yet.',

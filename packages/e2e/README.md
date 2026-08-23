@@ -8,9 +8,10 @@ milliseconds instead of a browser. What lives here is the paths that span every
 tier at once, and whose breakage no unit test would catch: the feed renders, a
 sprite has its own address, validation and sign-in errors surface, an account can
 sign up and publish, a sprite set aside as a draft leaves the feed and its own
-address, a like round-trips and replays after signing in, an account that has
-been here before comes back without being welcomed again, and a guest keeps what
-they drew when they open an account.
+address, a signed-out reader votes and draws without ever meeting a sign-in
+screen — and is told why when the session behind that cannot be opened — an
+account that has been here before comes back without being welcomed again, and a
+guest keeps what they drew when they open an account.
 
 ```sh
 pnpm --filter @repo/e2e exec playwright install chromium   # once
@@ -82,17 +83,17 @@ assert on. Naming it buys one, and walks the screen every new account sees.
 The seeded accounts cannot be signed into at all — they have no credential
 behind them — so a spec that needs a session opens its own.
 
-## Two constraints on new specs
+## Three constraints on new specs
 
 **The rate limiter is a per-run budget, not a per-test one.** Better Auth counts
 per IP, and locally every client is the same loopback address, so every spec
 shares one bucket. The whole suite runs in well under a minute — inside a single
 window — so what it spends is what the limiter sees at once:
 
-| Endpoint             | Allowed | Spent | By                                                               |
-| -------------------- | ------: | ----: | ---------------------------------------------------------------- |
-| `/sign-in/oauth2`    |      60 |    10 | every spec that opens an account, plus `returning` a second time |
-| `/sign-in/anonymous` |      20 |     5 | `guest`, `like-replay`, `guest-upgrade`, `notification` (twice)  |
+| Endpoint             | Allowed | Spent | By                                                                       |
+| -------------------- | ------: | ----: | ------------------------------------------------------------------------ |
+| `/sign-in/oauth2`    |      60 |     9 | every spec that opens an account, plus `returning` a second time         |
+| `/sign-in/anonymous` |      20 |     6 | `guest`, `guest-intent` (twice), `guest-upgrade`, `notification` (twice) |
 
 Roomier than it was, and deliberately so on both rows: the sign-in path is the
 suite's own provider, which guards nothing, and the guest path was raised in
@@ -103,9 +104,36 @@ on `/sign-in/anonymous` there.
 a redirect through `oidc-server.ts` and a unique `sub`, since the account
 outlives the run.
 
+`session-refused.spec.ts` is the one file that asserts on the door without
+paying at it, and the reason it can is that every refusal it tests is stubbed
+with `page.route`: it never reaches Better Auth, so it appears in neither row.
+Two things go with stubbing that endpoint. The preflight lands on the same URL —
+answer it separately, or the POST under test never happens and what fails is
+CORS. And the response is cross-origin, 4300 to 4400, so a header the client
+reads back has to be named in `Access-Control-Expose-Headers`; `X-Retry-After`
+is one, and without it the rate-limit case silently loses its delay and passes
+for the wrong reason.
+
 The specs themselves say nothing about the budget on purpose. A count written
 next to a `test()` is a count that goes stale the day another spec is added, and
 it went stale here more than once before this table existed.
+
+**There is a second limiter, and the suite sits against it.** `trpcRateLimit` in
+`apps/server` allows **300 requests per minute per caller** on `/trpc/*`, which
+is generous for a reader and tight for thirty-odd specs driving one loopback
+address: a full run makes around 350, in something like half a minute. It passes
+because the window is fixed rather than sliding and resets partway through — so
+the headroom is real but small, and it is spent in page _loads_ rather than in
+sign-ins. A spec that walks in through the feed to reach a fiche pays for the
+grid, the count and the fiche; the same assertion made on a screen that fetches
+nothing until it is asked to pays for a header.
+
+That is why `session-refused.spec.ts` drives `/sprites/new` and not a sprite's
+own page, though the control it is about lives on both: the studio holds the
+drawing in the browser and makes no request until a button is pressed. When a
+run starts failing on `error.rateLimited` — an error screen where a page should
+be, anywhere in the suite — this is the reason, and the fix is a spec that asks
+for less rather than a limit that allows more. That limit is the real door.
 
 **Selectors come from `t()`, never from a literal.** The app has no
 `data-testid`; the wording lives in `@repo/i18n`, so importing it is what makes a

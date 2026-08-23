@@ -185,17 +185,17 @@ export function AppHeader() {
               shown to everyone on the home: drawing is not a thing one comes back
               to a particular screen to do.
 
-              Shown signed in or not, and at the same place either way — the guard
-              on `/sprites/new` turns a signed-out click into the sign-in page,
-              which offers « continue as a guest », rather than into a button that
-              was never there.
+              Shown signed in or not, and it now leads to the same place either
+              way: the studio is open to anybody, and the session is opened by
+              the save rather than by the click that gets there. It used to
+              land a signed-out reader on the sign-in page, which is a screen
+              between deciding to draw and drawing.
 
-              Every page but that sign-in page itself, which is the exception the
-              sentence above earns: a reader standing there was sent by the guard,
-              and the button would send them straight back to where they are. It
-              is also a second invitation over a screen whose whole job is one
-              choice between two doors — and the guest door is the same offer,
-              worded for somebody who has already been asked once.
+              Every page but that sign-in page itself. The reason is no longer
+              the guard — nothing sends a reader there against their will — but
+              what the page is: one choice, between opening an account and not,
+              and a second invitation printed over it is the header talking
+              across a question it just asked.
 
               The word steps aside on a narrow screen and the mark stands for it,
               named all the same: the account beside it is a name of unknown
@@ -215,7 +215,7 @@ export function AppHeader() {
           {/* Only for someone there is something to notify. The shell decides,
               because the shell is the one layer allowed to read the session —
               the feature below is handed the fact rather than looking it up,
-              the same way `LikeButton` is handed `isSignedIn`. */}
+              the same way `LikeButton` is handed its `ensureSession`. */}
           {account ? <NotificationBell /> : null}
 
           {session.isPending ? null : account ? (

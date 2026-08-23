@@ -51,7 +51,7 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Out of the header rather than off the page: drawing is now offered from the
+  // Out of the header rather than off the page: drawing is offered from the
   // chrome on every screen but the sign-in page, and a profile with nothing on
   // it offers it a second time in its own empty state.
   await page
@@ -226,11 +226,12 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   ).toBeVisible();
   await visitor.close();
 
-  // The detour through the public page: its « start from this drawing » hands the
-  // drawing to the editor through the URL, and the session in hand is what lets
-  // this spec assert the artboard on the other side rather than the sign-in it
-  // would otherwise be sent to. The two red pixels above are what identifies
-  // the drawing as this one and not an empty canvas.
+  // The detour through the public page: its « start from this drawing » hands
+  // the drawing to the editor through the URL, and the artboard on the other
+  // side is what this spec asserts. Nothing about the session is being tested
+  // here — the studio is open to anybody now, and `guest-intent.spec.ts` is
+  // where that is asserted. The two red pixels above are what identifies the
+  // drawing as this one and not an empty canvas.
   await page.getByRole('link', { name: editedTitle }).click();
   // Back, now that the drawing is somewhere a reader can meet it — the same
   // locator as above, so the pair says the vote follows the status.

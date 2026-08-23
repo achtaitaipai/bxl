@@ -19,8 +19,12 @@ import type { BackTo } from '#/hooks/use-back-to';
 
 type SpriteSpecimenProps = {
   sprite: SpriteDetail;
-  /** Drilled down to the like button — see the note on its own prop. */
-  isSignedIn: boolean;
+  /**
+   * Drilled down to the like button, which opens a session for a reader who has
+   * none and answers with the reason when it could not — see the note on its
+   * own prop. The route owns it: reading `features/auth` is the shell's alone.
+   */
+  ensureSession: () => Promise<string | null>;
   /**
    * Whether the reader drew this. Decided by the route, which is the only tier
    * allowed to read the session.
@@ -77,7 +81,7 @@ type SpriteSpecimenProps = {
  */
 export function SpriteSpecimen({
   sprite,
-  isSignedIn,
+  ensureSession,
   isOwner,
   ownerActions,
   moderationActions,
@@ -227,7 +231,7 @@ export function SpriteSpecimen({
               spriteId={sprite.id}
               likeCount={sprite.likeCount}
               likedByMe={sprite.likedByMe}
-              isSignedIn={isSignedIn}
+              ensureSession={ensureSession}
               size="md"
               showCount={false}
               className="px-2"

@@ -19,10 +19,13 @@ import type { BackTo } from '#/hooks/use-back-to';
  * signing in from two tabs do not overwrite each other. It is written on the way
  * out, read once on the way back, and removed by the read.
  *
- * The like the reader clicked is not here and does not need to be — it rides in
- * `?like=` and comes back inside `?redirect=`, which is what the address was for
- * in the first place. This is only the entry's own way back, which is the one
- * thing the address never carried.
+ * There is no intent parked alongside it, and there is no longer one to park:
+ * the gestures a session used to be demanded for — liking, drawing, taking a
+ * drawing up — open one where they stand, so nothing that was interrupted has
+ * to survive a trip to another origin. What still goes through Google is
+ * somebody deliberately signing in, and the only thing they are owed on the way
+ * back is where they were. Which address that is travels in `?redirect=`; this
+ * is the entry's own way back, the one thing the address never carried.
  */
 const KEY = 'baxel:pending-back-to';
 

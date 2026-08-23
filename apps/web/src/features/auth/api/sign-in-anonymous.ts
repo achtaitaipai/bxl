@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { authClient } from '@repo/auth/client';
 import { useTranslations } from '@repo/i18n/react';
 
-import { authErrorMessage } from '#/features/auth/api/auth-error';
+import { attemptAuth } from '#/features/auth/api/auth-error';
 import { invalidateSession } from '#/features/auth/api/session';
 
 export function useSignInAnonymous() {
@@ -10,19 +10,14 @@ export function useSignInAnonymous() {
   const { t } = useTranslations();
 
   return useMutation({
-    mutationFn: async () => {
-      // Same contract as `useSignIn`, but this endpoint takes no body, so the
-      // fetch hooks ride in the first argument instead of a second one.
-      let retryAfter: string | null = null;
-      const { error } = await authClient.signIn.anonymous({
-        fetchOptions: {
-          onError: ({ response }) => {
-            retryAfter = response.headers.get('X-Retry-After');
-          },
-        },
-      });
-      if (error) throw new Error(authErrorMessage(t, error, retryAfter));
-    },
+    mutationFn: () =>
+      // The one sign-in that takes no body, so the fetch hooks ride inside the
+      // first argument rather than as a second one — `useSignInGoogle` passes
+      // them the usual way. `attemptAuth` does not care which: it hands them to
+      // whatever this callback does with them.
+      attemptAuth(t, (fetchOptions) =>
+        authClient.signIn.anonymous({ fetchOptions }),
+      ),
     onSuccess: () => invalidateSession(queryClient),
   });
 }

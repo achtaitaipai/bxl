@@ -26,10 +26,13 @@ type ForkSpriteLinkProps = {
 /**
  * The drawing, handed to the editor as a starting point.
  *
- * A link rather than a button: it is a page, and a signed-out visitor follows it
- * through sign-in and lands on the same prefilled artboard. An icon rather than
- * the sentence it used to be — the fiche now has four controls in one row, and
- * « Started from 7 times » beside it is the wording that says what this does.
+ * A link rather than a button: it is a page, and everybody gets the same one.
+ * `/sprites/new` used to be behind the session guard, so a signed-out visitor
+ * followed this through the sign-in screen and landed on the prefilled artboard
+ * a page later; the studio is open now, and the session is opened by whichever
+ * of its two buttons the author presses. An icon rather than the sentence it
+ * used to be — the fiche now has four controls in one row, and « Started from
+ * 7 times » beside it is the wording that says what this does.
  */
 export function ForkSpriteLink({
   pixels,

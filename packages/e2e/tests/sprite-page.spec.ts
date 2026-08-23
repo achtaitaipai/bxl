@@ -52,8 +52,10 @@ test.describe('a sprite at its own address', () => {
     await page.goto(address);
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // Exact: « 0 likes » is the control beside this one — it opens the list of
+    // who liked — and Playwright matches a name as a substring.
     await expect(
-      page.getByRole('link', { name: t('sprite.like.add') }),
+      page.getByRole('button', { name: t('sprite.like.add'), exact: true }),
     ).toBeVisible();
   });
 
@@ -104,26 +106,32 @@ test.describe('a sprite at its own address', () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(left);
   });
 
-  test('sends a signed-out reader to sign-in, and back again', async ({
+  test('offers the vote to a signed-out reader, on the page', async ({
     page,
   }) => {
     await page.goto('/');
     await page.getByRole('article').first().getByRole('link').click();
 
-    // Signed out the like control is a link rather than a disabled button, and
-    // it carries the way back in `?redirect=` — the fiche is the only page that
-    // offers it, the grid showing a drawing and its title and nothing else.
-    await page.getByRole('link', { name: t('sprite.like.add') }).click();
-
-    await expect(page).toHaveURL(/\/sign-in\?.*redirect=/);
+    // One shape in every state: a toggle, pressed by nobody, and ready to be
+    // pressed. It used to be a link to `/sign-in` carrying the sprite's id in
+    // `?like=`, replayed on the way back — a page and a redirect to arrive at
+    // the same vote. The session is opened under the click now.
+    const like = page.locator('article button[aria-pressed]');
+    await expect(like).toBeEnabled();
+    await expect(like).toHaveAttribute('aria-pressed', 'false');
+    // …and the link it used to be is nowhere on the page. Scoped by the name
+    // of the gesture rather than by the destination: the header offers sign-in
+    // on every screen, and always did — what changed is that the heart no
+    // longer sends anybody there.
     await expect(
-      page.getByRole('button', { name: t('auth.signIn.google') }),
-    ).toBeVisible();
+      page.getByRole('link', { name: t('sprite.like.add'), exact: true }),
+    ).toHaveCount(0);
+    // Not pressed here: this describe is signed out throughout and spends
+    // nothing against the limiter. What the press does is
+    // `guest-intent.spec.ts`.
   });
 
-  test('hands its drawing to the editor, through sign-in if need be', async ({
-    page,
-  }) => {
+  test('hands its drawing to the editor', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('article').first().getByRole('link').click();
 
@@ -145,11 +153,23 @@ test.describe('a sprite at its own address', () => {
 
     await start.click();
 
-    // Signed out, so the guard on `_authenticated` steps in — and what it hands
-    // sign-in has to be the whole address, drawing included, or the visitor
-    // comes back to an empty artboard.
-    await expect(page).toHaveURL(
-      `/sign-in?redirect=${encodeURIComponent(address)}`,
+    // Straight onto the artboard, signed out. This used to land on
+    // `/sign-in?redirect=<the whole address>`: the studio was behind the guard,
+    // so taking a drawing up meant a page in between, and the drawing had to be
+    // smuggled through it or the visitor came back to an empty canvas. Nothing
+    // is in between now.
+    await expect(page).toHaveURL(address);
+    // Opened on what the fiche handed over, which is what says the artboard is
+    // the real one and not a screen that merely has the address: the title
+    // comes over with the drawing, a fork being a version of something.
+    //
+    // The value it was handed rather than « not empty »: the studio fills a
+    // title it was given nothing for with a suggestion of its own, so a blank
+    // canvas passes that test too. What is asserted is that this one came off
+    // the fiche. Present for certain — the `href` above says `title=[^&]+`.
+    const handedOver = new URL(page.url()).searchParams.get('title');
+    await expect(page.getByLabel(t('sprite.form.title'))).toHaveValue(
+      handedOver ?? '',
     );
   });
 

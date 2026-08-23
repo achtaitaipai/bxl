@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import {
   Link,
   createFileRoute,
@@ -8,16 +7,14 @@ import {
 import { Button, MessageScreen } from '@repo/ui';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
-import { spriteId } from '@repo/contract/sprite';
 import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
-import { z } from 'zod';
 
+import { useEnsureSession } from '#/features/auth/api/ensure-session';
 import { useSession } from '#/features/auth/api/session';
 import {
   spriteBySlugQueryOptions,
   useSpriteBySlugQuery,
 } from '#/features/sprite/api/get-sprite-by-slug';
-import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
 import { SpriteSpecimen } from '#/features/sprite/components/sprite-specimen';
 import { SpriteOwnerActions } from '#/features/sprite/components/sprite-owner-actions';
 import { SpriteModerationActions } from '#/features/sprite/components/sprite-moderation-actions';
@@ -44,25 +41,7 @@ import { pageTitle } from '#/utils/document-title';
  * all the same: it is the answer to a slug that is well-formed and belongs to
  * nobody, which is a different question from an address that is not a sprite's.
  */
-// One thing travels with the slug, and it is not about the sprite: what the
-// reader was in the middle of doing when they got here.
-//
-// A like clicked while signed out, taken through `/sign-in?redirect=` and
-// pushed on return — see the effect in `SpritePage`. It is in the address
-// because that is what survives the round trip: the sign-in is a page of its
-// own, and coming back from it is a new history entry with nothing on it.
-// Parsed rather than read raw, and as an id, so a forged value falls away here
-// rather than reaching the server; `.catch` drops it instead of throwing, since
-// a bad marker must not cost the reader the page.
-//
-// Where the reader came from is the other half of that sentence, and it is not
-// here: it rides on the history entry instead — see `useBackTo`.
-const searchInput = z.object({
-  like: spriteId.optional().catch(undefined),
-});
-
 export const Route = createFileRoute('/s/$slug')({
-  validateSearch: searchInput,
   loader: async ({ context: { queryClient }, params: { slug } }) => {
     try {
       // Awaited rather than prefetched: the title below is the tab's, and the
@@ -92,50 +71,20 @@ export const Route = createFileRoute('/s/$slug')({
 
 function SpritePage() {
   const { slug } = Route.useParams();
-  const { like } = Route.useSearch();
   // Written by whichever list the reader followed the sprite from, onto the
   // history entry that click created. Absent when they arrived by the address
   // itself.
   const from = useLocation({ select: (location) => location.state.from });
   const { t } = useTranslations();
-  const navigate = Route.useNavigate();
   // The shell reads the session; `features/sprite` is not allowed to.
   const { data: session } = useSession();
+  // …and the shell is the only tier that may open one, which is what the like
+  // control on this page needs from a reader who has none.
+  const { ensure: ensureSession } = useEnsureSession();
   // Where a deletion leaves the author: the page they were reading is the page
   // that has just stopped existing.
   const goToMyProfile = useGoToMyProfile();
   const sprite = useSpriteBySlugQuery(slug);
-  const toggle = useToggleSpriteLike();
-
-  // The like the visitor clicked before signing in, pushed now that they can.
-  // Here rather than on the home, which is where it used to live: the grid shows
-  // a drawing and its title, so this page is now the only one that offers the
-  // control — and a page's own search params are the page's to consume.
-  //
-  // Gated on `session`: right after sign-in the cache still holds the signed-out
-  // answer until its refetch lands, so the effect simply waits for it — and a
-  // visitor who arrives with the marker but never signs in pushes nothing.
-  const replayed = useRef(false);
-  const shownId = sprite.data?.id;
-  useEffect(() => {
-    if (!like || !session || !shownId || replayed.current) return;
-    // Once only: the mutation object changes identity every render, and the
-    // effect must not push again on the re-render its own mutation causes.
-    replayed.current = true;
-    // The sprite on the page, and no other. The marker rides in the address, so
-    // `/<n'importe quel slug>?like=<un autre id>` is a link anybody can hand
-    // out — and a signed-in reader opening it would be voting on a drawing they
-    // were never shown. Dropped rather than refused: there is nothing to tell
-    // them, and the page they asked for is the page they get.
-    if (like === shownId) toggle.mutate({ id: like, liked: true });
-    // The marker is consumed — a reload, or the URL passed around, must not
-    // re-like. `replace` keeps the back button on the page, not the marker.
-    //
-    // `state: true` carries the entry's own state over, which is the way back:
-    // a replace writes a whole new entry, and without this the reader would be
-    // liking their way out of the page they came from.
-    void navigate({ search: {}, state: true, replace: true });
-  }, [like, session, shownId, toggle, navigate]);
 
   // The loader resolved this entry before the route rendered, so both branches
   // below are for what happens afterwards: an invalidation whose refetch fails,
@@ -178,7 +127,7 @@ function SpritePage() {
       {sprite.data ? (
         <SpriteSpecimen
           sprite={sprite.data}
-          isSignedIn={Boolean(session)}
+          ensureSession={ensureSession}
           // Computed here rather than in the component, for the reason the line
           // above gives: the shell reads the session, `features/sprite` does
           // not. It is what puts « Edit » on the page — and since « my

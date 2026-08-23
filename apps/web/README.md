@@ -315,6 +315,37 @@ reconnect is how they come to disagree. `useInvalidateNotifications` says
 « something changed, ask again », which is the only claim the stream can make
 without duplicating the server's arithmetic.
 
+**The session is opened by the gesture, not asked for in front of it.**
+`useEnsureSession` (`features/auth/api/`) hands back the session there is, or
+opens an anonymous one and hands back that. Three controls call it — the
+studio's two save buttons and the like toggle — and they are exactly the three
+places a visitor used to be sent to `/sign-in` to qualify for something they
+were always going to be allowed to do. Three things follow:
+
+- **The page never leaves.** That is what makes this shape possible at all: an
+  anonymous sign-in is one request against our own API, so an unsaved artboard
+  is still there when it lands. Google is a round trip through another origin
+  and would lose it, which is why `/sign-in` keeps that job and only that job —
+  turning a guest into somebody who can come back on another machine.
+- **No row is opened by arriving.** The call sits in the click and not in a
+  `beforeLoad`, so a visitor who draws for ten minutes and closes the tab leaves
+  nothing behind.
+- **A session it could not read is not a session that is not there.** It reads
+  `sessionQueryOptions` itself rather than through `getSession`, which answers
+  `null` to a failed request — the right answer for a guard, whose worst case is
+  an unnecessary sign-in page, and the wrong one here, where the worst case is a
+  row. Better Auth refuses a second anonymous sign-in only over a session that
+  is already anonymous, so a real account whose `get-session` blipped would be
+  swapped for a guest by a click meant as a like. A read that throws is its own
+  answer, and it does not lead to a sign-in.
+
+Only the shell may call it, `features/auth` being the shell's to read. A feature
+that needs it takes a `() => Promise<string | null>` prop — `LikeButton` does,
+in place of the `isSignedIn` boolean it used to be handed. The reason rather
+than a boolean, because the guest limiter's refusal carries a delay the reader
+can act on; the caller holds it in state of its own, so it belongs to the press
+that produced it rather than to the hook two controls may share.
+
 **Forms validate with the server's own schema.** TanStack Form holds the state;
 the rule comes from `@repo/contract`, which is the object the tRPC procedure
 validates with. The client never restates a limit — it only spares the
@@ -349,13 +380,15 @@ hand.
 | `/s/$slug`                | `s.$slug.tsx`                               |
 | `/u/$handle`              | `u.$handle.tsx`                             |
 | `/welcome`                | `_authenticated/welcome.tsx`                |
-| `/sprites/new`            | `_authenticated/sprites.new.tsx`            |
+| `/sprites/new`            | `sprites.new.tsx`                           |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
 | `/notifications`          | `_authenticated/notifications.tsx`          |
 
 `_authenticated.tsx` is a pathless layout route: everything under
 `_authenticated/` inherits its guard, so a protected page never renders for a
-signed-out visitor.
+signed-out visitor. What is under it is every page that reads a row belonging to
+somebody — their drafts, their notifications, their own name. `/sprites/new` is
+not one of them and is deliberately outside: see the rule below.
 
 A sprite lives under `/s/`, and that prefix is load-bearing. The route used to
 be `/$slug` at the root, where a single dynamic segment matches _every_

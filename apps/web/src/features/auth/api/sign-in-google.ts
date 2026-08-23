@@ -3,7 +3,7 @@ import { authClient } from '@repo/auth/client';
 import { env } from '@repo/env/web';
 import { useTranslations } from '@repo/i18n/react';
 
-import { authErrorMessage } from '#/features/auth/api/auth-error';
+import { attemptAuth } from '#/features/auth/api/auth-error';
 import { rememberBackTo } from '#/features/auth/api/pending-back-to';
 import type { BackTo } from '#/hooks/use-back-to';
 
@@ -41,7 +41,6 @@ export function useSignInGoogle() {
       // Before the redirect rather than after it: there is no after.
       rememberBackTo(from);
 
-      let retryAfter: string | null = null;
       const urls = {
         // Where a returning reader lands: the page they were on, with the
         // action they were in the middle of still in its query string.
@@ -53,29 +52,24 @@ export function useSignInGoogle() {
         // Better Auth appends `?error=<code>` to this one.
         errorCallbackURL: absolute('/sign-in'),
       };
-      const fetchOptions = {
-        onError: ({ response }: { response: Response }) => {
-          retryAfter = response.headers.get('X-Retry-After');
-        },
-      };
-
       // The one line of this app that is not the same under test. Google's token
       // endpoint is hardcoded inside Better Auth, so a suite cannot stand a fake
       // Google up on localhost; it stands up a real OpenID provider and names it
       // here. Everything past this call — the callback, the guest linking, the
       // hook that draws a name, `/welcome` — is one code path either way.
       const provider = env.PUBLIC_E2E_OAUTH_PROVIDER;
-      const { error } = provider
-        ? await authClient.signIn.oauth2(
-            { providerId: provider, ...urls },
-            fetchOptions,
-          )
-        : await authClient.signIn.social(
-            { provider: 'google', ...urls },
-            fetchOptions,
-          );
 
-      if (error) throw new Error(authErrorMessage(t, error, retryAfter));
+      await attemptAuth(t, (fetchOptions) =>
+        provider
+          ? authClient.signIn.oauth2(
+              { providerId: provider, ...urls },
+              fetchOptions,
+            )
+          : authClient.signIn.social(
+              { provider: 'google', ...urls },
+              fetchOptions,
+            ),
+      );
     },
   });
 }
