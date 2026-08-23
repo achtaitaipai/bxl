@@ -189,7 +189,9 @@ tier falls back to a file inside the checkout.
 Baxel runs at [baxel.art](https://baxel.art), with the API on `api.baxel.art`,
 on one DigitalOcean droplet behind Caddy. **The droplet compiles nothing**: it
 has 1 GB of memory, so CI builds both images, pushes them to `ghcr.io`, and the
-machine pulls. Every push to `main` that passes deploys itself.
+machine pulls. Every green commit on `main` leaves a pair of images tagged with
+its sha; putting one live is a button in the Actions tab, which is also what
+makes rolling back a matter of naming an older tag.
 
 Two images, because the server is transport for the API and does not serve the
 browser app:

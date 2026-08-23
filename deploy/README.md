@@ -51,6 +51,9 @@ else there and every request arrives signed out, silently.
 Everything below is once per droplet. Steps 1 to 6 are the machine, 7 to 11 are
 this app, and step 12 is the first deployment.
 
+Do step 7 as soon as step 1 gives you an address: DNS takes its time, and
+nothing before step 11 depends on it.
+
 ### 1. The droplet
 
 Basic Regular, 1 GB / 1 vCPU / 25 GB, Ubuntu 24.04 LTS, region `fra1` or
@@ -65,22 +68,68 @@ Not optional on 1 GB. `docker compose pull` decompresses layers, and Node at
 fallocate -l 2G /swapfile && chmod 600 /swapfile
 mkswap /swapfile && swapon /swapfile
 echo '/swapfile none swap sw 0 0' >> /etc/fstab
-sysctl -w vm.swappiness=10 && echo 'vm.swappiness=10' >> /etc/sysctl.conf
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swap.conf
+sysctl -p /etc/sysctl.d/99-swap.conf
 ```
 
+The `fstab` line is what brings it back after a reboot; without it `swapon`
+does not survive one, and the net is gone without anyone noticing. `swappiness`
+at 10 rather than the default 60 makes the swap a cushion for a spike instead of
+an extension of the memory — at 60 the kernel moves live pages out by habit, and
+on a droplet's disk that is felt.
+
 ### 3. The deploy user
+
+Generate the pair CI will use, on your machine, with no passphrase — a
+non-interactive job cannot type one. Keep the private half for the `VPS_SSH_KEY`
+secret in step 12.
+
+```sh
+ssh-keygen -t ed25519 -C baxel-deploy -f ~/.ssh/baxel_deploy -N ''
+```
+
+Then, on the droplet:
 
 ```sh
 adduser --disabled-password --gecos '' deploy
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+usermod -aG sudo deploy
+passwd deploy
 ```
 
-Put the CI key's **public** half in `/home/deploy/.ssh/authorized_keys`
-(`chmod 600`, owned by `deploy`). Generate the pair on your machine with
-`ssh-keygen -t ed25519 -C baxel-ci -f baxel-ci` and keep the private half for
-the `VPS_SSH_KEY` secret in step 11. Then disable root login and passwords in
-`/etc/ssh/sshd_config` (`PermitRootLogin no`, `PasswordAuthentication no`) and
-`systemctl restart ssh`.
+Both public keys go in `/home/deploy/.ssh/authorized_keys` (`chmod 600`, owned
+by `deploy`): the CI one, and your own, so day-to-day commands do not need root.
+
+The password is not an SSH password — `PasswordAuthentication no` is already set
+on a DigitalOcean image, twice. It authenticates `sudo`, and it logs you in on
+the provider's console the day SSH stops answering. An account created
+`--disabled-password` has no secret to check, so without this `sudo` refuses it.
+
+Giving `deploy` sudo is less of a concession than it looks: step 5 puts it in
+the `docker` group, and that is already root-equivalent — `docker run -v /:/host
+--privileged` is all it takes. The fence would have had no field behind it.
+
+Verify both keys before going further, the CI one with `IdentitiesOnly` so ssh
+cannot quietly fall back to yours:
+
+```sh
+ssh deploy@<ip> whoami
+ssh -i ~/.ssh/baxel_deploy -o IdentitiesOnly=yes deploy@<ip> whoami
+```
+
+**Close root's door last, after step 6.** Everything between here and there
+needs root, and an open session is the only thing that survives the restart
+below — a fresh terminal will not get in:
+
+```sh
+printf 'PermitRootLogin no\n' > /etc/ssh/sshd_config.d/99-hardening.conf
+sshd -t && systemctl restart ssh
+```
+
+A drop-in rather than an edit of `/etc/ssh/sshd_config`: the image's own line
+stays readable, and what overrides it is in a file whose name says why. `sshd -t`
+checks the config before the restart — without it, a typo locks you out for
+good.
 
 ### 4. Firewall
 
@@ -95,8 +144,27 @@ is why the app stack publishes none.
 
 ### 5. Docker
 
-The official repository, not the distribution's package — `docker-compose-plugin`
-is what provides `docker compose`. Then `usermod -aG docker deploy`.
+The [official repository](https://docs.docker.com/engine/install/ubuntu/), not
+the distribution's package: that one is frozen at whatever the image shipped
+with, and does not carry `docker compose` as a plugin.
+
+Then bound the logs, before anything writes any. The default driver writes
+without a limit, and this disk is 25 GB — a chatty container fills it in weeks,
+and a full disk under SQLite is not a legible error, it is writes that fail:
+
+```sh
+cat > /etc/docker/daemon.json <<'JSON'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+JSON
+systemctl restart docker
+usermod -aG docker deploy
+```
+
+`deploy` has to reopen its session for the group to take: membership is read at
+login and does not join a shell already running.
 
 ### 6. The shared network
 
@@ -106,6 +174,10 @@ docker network create web
 
 Both stacks declare it `external`, so neither creates it and `docker compose
 down` in either leaves the other's connection standing.
+
+Run it as `deploy`, without `sudo`. That it works is the check on step 5's group
+— it is exactly what GitHub Actions will do, and a `permission denied` on the
+socket here is the same one a deployment would hit.
 
 ### 7. DNS, before Caddy
 
@@ -165,7 +237,7 @@ cd /srv/caddy && docker compose up -d && docker compose logs -f caddy
 Wait for `certificate obtained successfully`, once per name. The site answers
 502 until the app exists — that is the expected state at this point.
 
-### 12. GitHub secrets, then deploy
+### 12. GitHub secrets, then the button
 
 In the repository settings:
 
@@ -189,7 +261,13 @@ rather than shipping a bundle that throws in the browser.
 Nothing is needed for registry access — the workflow authenticates with the
 run's own ephemeral `GITHUB_TOKEN`, so no durable token sits on the droplet.
 
-Then push to `main`, or run the workflow by hand.
+Then push to `main`. That publishes a pair of images tagged with the commit, and
+stops there. **Publishing is not deploying**: what goes live is chosen by hand,
+from the Actions tab — workflow **Deploy**, _Run workflow_, `image_tag` left at
+`latest`.
+
+The split is what makes rolling back cheap, and it is the only reason a
+deployment is a button rather than a consequence of merging.
 
 ## Day to day
 
@@ -228,22 +306,24 @@ accounts exist to fill a local feed.
 
 ## Rolling back
 
-Put the commit's SHA in `/srv/baxel/.env` and bring the stack up again:
+The same button, with the sha of the commit you want back in `image_tag`. It
+takes a full 40-character sha or `latest`, and refuses anything else — the value
+reaches a shell on the droplet.
 
-```sh
-echo 'IMAGE_TAG=<sha>' >> /srv/baxel/.env
-docker compose up -d
-```
+No rebuild: CI tagged every green commit's images when it published them, so
+going back is a pull and a restart. The job writes the tag into
+`/srv/baxel/.env`, which is then the machine's own record of what is live —
+readable without asking the registry, and what a container the daemon restarts
+later comes back as.
 
-No rebuild — CI tags every image with its commit as well as `latest`. Note that
-this rolls back the code and not the database: migrations already applied stay
-applied. The workflow's digest check fails on purpose while a tag is pinned, so
-clear the line when you are done.
+What it does not undo is the database. Migrations already applied stay applied,
+so a rollback across one is a rollback of the code onto a newer schema. Read the
+migration before reaching for a tag older than it.
 
-Recent commits roll back without touching the network: the deploy job pulls each
-sha tag to compare digests, and `docker image prune -f` only removes untagged
-layers, so those images stay on the machine. Reaching for an older one needs a
-registry login of your own — the token CI logs in with expires with the job:
+Recent releases roll back without the network: `docker image prune -f` only
+removes untagged layers, so images the droplet has already pulled stay on it.
+Reaching further needs a registry login of your own — the token CI logs in with
+expires with the job:
 
 ```sh
 echo <a personal access token with read:packages> | docker login ghcr.io -u <you> --password-stdin

@@ -1,0 +1,124 @@
+name: Deploy
+
+# By hand, from the Actions tab. `ci.yml` publishes a pair of images for every
+# green commit on main; this is what decides which pair is live.
+#
+# The separation is what makes a rollback cheap: naming an older tag here is a
+# pull and a restart, where reverting the commit would be another full build.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'What to put live: `latest`, or a commit sha published by CI'
+        required: true
+        default: latest
+        type: string
+
+# Never cancelled, and shared with nothing: two of these would fight over the
+# same containers and the same database. The one in flight finishes first.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.image_tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The same token is handed to the droplet to `docker login` with, and what
+    # it pulls is private. Spelled out because the repository default may be
+    # contents-only, and a token without this reaches the registry as an
+    # anonymous caller — which a private package answers with a 401 that reads
+    # like a missing image.
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      # The tag is interpolated into a remote shell command below, so it is
+      # checked before it gets there rather than trusted for being an input.
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          [ "$TAG" = latest ] && exit 0
+          case "$TAG" in
+            *[!0-9a-f]* | '') echo "not a tag CI publishes: $TAG" >&2; exit 1 ;;
+          esac
+          [ ${#TAG} -eq 40 ] || { echo "a commit sha is 40 hex characters, got ${#TAG}" >&2; exit 1; }
+
+      - name: Pull and restart the stack
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          # The registry token goes in over stdin, never on the command line,
+          # where it would be readable in the droplet's process list.
+          printf '%s' "$TOKEN" | ssh -i ~/.ssh/id_ed25519 "deploy@$HOST" '
+            set -eu
+            docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            cd /srv/baxel
+
+            # Written into the file rather than passed for one command, so the
+            # droplet itself records what is live — a container the daemon
+            # restarts later comes back as the same release, and anyone reading
+            # /srv/baxel/.env can see which one without asking the registry.
+            sed -i "/^#\? *IMAGE_TAG=/d" .env
+            echo "IMAGE_TAG=${{ inputs.image_tag }}" >> .env
+
+            docker compose pull
+            docker compose up -d
+
+            # What each container is actually running, against what was asked
+            # for. Both sides of a stale deployment stay consistent with each
+            # other — the container Running, the pull reporting no change — so
+            # nothing but the digest tells them apart. This is the check that
+            # would have caught a rename that froze production for two commits
+            # while every deployment reported success.
+            check() {
+              expected=$(docker image inspect --format "{{.Id}}" "$1")
+              running=$(docker inspect --format "{{.Image}}" "$2")
+              if [ "$expected" != "$running" ]; then
+                echo "$2 is not running the image that was asked for" >&2
+                echo "  expected $expected" >&2
+                echo "  running  $running" >&2
+                exit 1
+              fi
+            }
+            check ghcr.io/${{ github.repository }}/server:${{ inputs.image_tag }} baxel-server
+            check ghcr.io/${{ github.repository }}/web:${{ inputs.image_tag }} baxel-web
+
+            docker image prune -f
+          '
+
+      # From outside the machine, over the real addresses. This is the step that
+      # proves the whole path — container, shared network, proxy, DNS,
+      # certificate — rather than that `docker compose up` returned 0.
+      - name: Probe the public addresses
+        env:
+          API: ${{ vars.PUBLIC_SERVER_URL }}
+          APP: ${{ vars.PUBLIC_WEB_URL }}
+        run: |
+          set -euo pipefail
+
+          # Readiness, not liveness: it only answers once the boot migration has
+          # run and the database replies.
+          for i in $(seq 1 20); do
+            curl -sf "$API/ready" > /dev/null && break
+            [ "$i" = 20 ] && { echo "$API/ready never answered" >&2; exit 1; }
+            sleep 3
+          done
+
+          curl -sf "$APP/" | grep -q 'id="app"'
+          # A path with no file behind it, which is every sprite's own address.
+          curl -sf "$APP/s/probe" | grep -q 'id="app"'
+
+      - name: Say what is live
+        run: echo "${{ inputs.image_tag }} is live at ${{ vars.PUBLIC_WEB_URL }}" >> "$GITHUB_STEP_SUMMARY"
