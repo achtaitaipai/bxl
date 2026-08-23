@@ -81,6 +81,18 @@ export const env = createEnv({
     // socket, which is right with nothing in front and puts every caller in one
     // bucket behind a proxy. See apps/server/README.md.
     TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    // The ceiling of this app's own limiter over /trpc/*, per caller per
+    // minute. The default is what a person browsing hard cannot reach and a
+    // script can — see `apps/server/src/trpc-limits.ts` for the shape.
+    //
+    // Named here rather than left a constant because one caller legitimately
+    // looks like a script: `pnpm test:e2e` drives the whole app from a single
+    // process and a single address, so the entire suite shares one bucket. It
+    // was already spending the whole allowance, which made the next spec anyone
+    // wrote fail somewhere else — and a limit that turns « we added a test »
+    // into « an unrelated page 429s » is a limit teaching the wrong lesson.
+    // `packages/e2e/src/config.ts` raises it for that stack and nothing else.
+    TRPC_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).default(300),
     // Whether the browser treats the web app and the API as one site. `lax`
     // covers same-origin and sibling subdomains alike; only a genuinely
     // cross-site pair needs `none`, and browsers ignore that without HTTPS.

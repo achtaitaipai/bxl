@@ -6,6 +6,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { getHTTPStatusCodeFromError } from '@trpc/server/http';
 import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
+import { env } from '@repo/env/server';
 import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
@@ -23,8 +24,17 @@ import { getClientBucket } from '#/client-ip';
  */
 const MAX_BODY_BYTES = 1024 * 1024;
 
-/** Requests per window, per caller. */
-const MAX_REQUESTS = 300;
+/**
+ * Requests per window, per caller.
+ *
+ * From the environment, defaulting to the 300 this was a constant at. What made
+ * it a setting is the one caller that is legitimately shaped like the thing this
+ * defends against: `pnpm test:e2e` drives the whole app from one process and one
+ * address, so every spec in the suite shares a single bucket — and it was
+ * already spending the whole allowance, so the next spec anyone added failed a
+ * page it had nothing to do with. See `@repo/env/server`.
+ */
+const MAX_REQUESTS = env.TRPC_MAX_REQUESTS_PER_MINUTE;
 
 /**
  * Subscription *opens* per window, per caller. A stable stream costs one for its

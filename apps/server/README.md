@@ -86,8 +86,10 @@ it. Most of Hono's defaults are kept; three are not, and the reasons matter:
 product limit but the point past which a request stops being one: without it a
 single caller can make the process buffer as much memory as they care to send.
 
-**Rate.** `/trpc/*` allows 300 requests a minute per caller, in a fixed window.
-Both numbers are constants at the top of `src/trpc-limits.ts`. It is mounted in
+**Rate.** `/trpc/*` allows `TRPC_MAX_REQUESTS_PER_MINUTE` requests a minute per
+caller — 300 by default — in a fixed window.
+The window and the stream allowance beside it are constants at the top of
+`src/trpc-limits.ts`. It is mounted in
 front of the tRPC adapter rather than written as a procedure middleware, because
 what it is protecting against is the cost of the request itself — the body read,
 the session lookup, the batch fanned out into however many procedures — and none

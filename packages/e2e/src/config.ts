@@ -72,4 +72,12 @@ export const stackEnv = {
   // sending its sign-ins to Google.
   GOOGLE_CLIENT_ID: 'e2e',
   GOOGLE_CLIENT_SECRET: 'e2e',
+  // The whole suite is one process driving the app from one address, so all of
+  // it shares a single bucket of the limiter in
+  // `apps/server/src/trpc-limits.ts` — which is shaped to slow down exactly
+  // that. At its default of 300 a minute the suite was already spending the
+  // allowance, so adding a spec made some *other* spec fail with a 429, which
+  // is a failure that teaches nothing about the app. Raised here and nowhere
+  // else: production keeps the number a person cannot reach.
+  TRPC_MAX_REQUESTS_PER_MINUTE: '2000',
 };
