@@ -12,6 +12,17 @@ export const MenuItem = ArkMenu.Item;
 export const MenuPortal = Portal;
 
 /*
+ * The item that is itself a menu.
+ *
+ * A nested `Menu` around it is what makes it one — Ark wires the two together
+ * through context, opens the second on hover and on the right arrow, and keeps
+ * the parent's own item highlighted while it is open. It is how a strip of
+ * commands holds a question with four answers without becoming a list of four
+ * commands.
+ */
+export const MenuTriggerItem = ArkMenu.TriggerItem;
+
+/*
  * A menu that holds a choice rather than a list of things to do.
  *
  * Ark's radio parts carry what `MenuItem` cannot: which of the items is the one

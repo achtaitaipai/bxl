@@ -16,6 +16,9 @@ export type { ComboboxItem, ComboboxProps } from '#components/combobox';
 export { ConfirmButton } from '#components/confirm-button';
 export type { ConfirmButtonProps } from '#components/confirm-button';
 
+export { ConfirmDialog } from '#components/confirm-dialog';
+export type { ConfirmDialogProps } from '#components/confirm-dialog';
+
 export {
   Dialog,
   DialogBackdrop,
@@ -38,6 +41,7 @@ export { Field } from '#components/field';
 export type { FieldProps } from '#components/field';
 
 export {
+  BanIcon,
   BellIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -48,9 +52,11 @@ export {
   HeartIcon,
   LinkIcon,
   MoreIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
   ShareIcon,
+  TrashIcon,
 } from '#components/icons';
 export type { IconProps } from '#components/icons';
 
@@ -70,6 +76,7 @@ export {
   MenuRadioItemGroup,
   MenuSeparator,
   MenuTrigger,
+  MenuTriggerItem,
   menuContentVariants,
   menuItemVariants,
 } from '#components/menu';

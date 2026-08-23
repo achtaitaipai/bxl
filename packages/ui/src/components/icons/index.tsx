@@ -241,6 +241,44 @@ export function LinkIcon(props: IconProps) {
 }
 
 /**
+ * Editing. A pencil over the thing it writes on, square-capped like the rest of
+ * the chrome: at 16px a rounded nib is a smudge, and this glyph stands in a
+ * column with the caret and the flag rather than with the heart.
+ */
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" strokeLinejoin="miter" {...props}>
+      <path d="M4 20v-4L16 4l4 4L8 20H4Z" />
+      <path d="m14 6 4 4" />
+    </Icon>
+  );
+}
+
+/** Deleting. A bin with its lid off — the one gesture nothing puts back. */
+export function TrashIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" strokeLinejoin="miter" {...props}>
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="m6 7 1 13h10l1-13" />
+    </Icon>
+  );
+}
+
+/**
+ * The ban: the sign that means « not this ». A moderator's glyph, and the only
+ * one in the menu that is about somebody else's work.
+ */
+export function BanIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="m6.3 6.3 11.4 11.4" />
+    </Icon>
+  );
+}
+
+/**
  * The report. A flag on a mast, square-capped — this one is chrome rather than a
  * borrowed shape, and it is deliberately plain: the glyph a reader is looking
  * for when something is wrong should not be decorated.

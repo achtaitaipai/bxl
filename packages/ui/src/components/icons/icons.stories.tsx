@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 import {
+  BanIcon,
   BellIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -11,9 +12,11 @@ import {
   HeartIcon,
   LinkIcon,
   MoreIcon,
+  PencilIcon,
   PlusIcon,
   SearchIcon,
   ShareIcon,
+  TrashIcon,
 } from '#components/icons';
 
 /**
@@ -47,6 +50,9 @@ const SET: { name: string; icon: React.ReactNode }[] = [
   { name: 'MoreIcon', icon: <MoreIcon className="size-5" /> },
   { name: 'LinkIcon', icon: <LinkIcon className="size-5" /> },
   { name: 'FlagIcon', icon: <FlagIcon className="size-5" /> },
+  { name: 'PencilIcon', icon: <PencilIcon className="size-5" /> },
+  { name: 'TrashIcon', icon: <TrashIcon className="size-5" /> },
+  { name: 'BanIcon', icon: <BanIcon className="size-5" /> },
 ];
 
 /** The whole set, at one size, named. */
