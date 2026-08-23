@@ -170,3 +170,30 @@
   animation: menu-enter 120ms ease-out;
   transform-origin: var(--transform-origin);
 }
+
+/*
+ * A field on a touch screen never draws its text under 16px.
+ *
+ * Safari on iOS zooms the page in on any control it focuses whose text is
+ * smaller than that, and does not zoom back out when focus leaves — so a single
+ * tap on a search or a title leaves the reader on a page twice too wide, to be
+ * pinched back by hand. `--text-body` is 0.95rem, which is exactly under the
+ * line, so every field in this package trips it.
+ *
+ * Unlayered on purpose. `text-body` is a Tailwind utility and utilities are a
+ * cascade layer, which any rule inside `@layer base` loses to whatever its
+ * specificity; a rule in no layer at all wins over every layered one. Nothing
+ * in this package sets a size on a control other than `text-body`, so this
+ * overrides one declaration and not a design decision.
+ *
+ * `pointer: coarse` rather than a width: what the rule is about is the finger
+ * and the browser it comes with, and a narrow window on a desktop keeps the
+ * body size the rest of the interface is set in.
+ */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
