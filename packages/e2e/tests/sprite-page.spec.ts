@@ -71,9 +71,22 @@ test.describe('a sprite at its own address', () => {
 
     // Far enough down to have asked for a second page, so what comes back has
     // to be the whole of what was loaded rather than the first twenty.
-    await page.mouse.wheel(0, 2000);
+    //
+    // In notches, and until the count moves rather than once: the next page is
+    // asked for by a sentinel coming into view, and a single wheel of 2000
+    // lands short of it on a viewport that makes the grid taller than one
+    // gesture — twenty tiles, never twenty-one, on every CI run since the test
+    // was written. `expect.poll` re-runs its whole body, so each attempt
+    // scrolls further than the last. What is asserted is that a second page
+    // arrives at all, not that any particular gesture is what fetches it.
     await expect
-      .poll(() => page.getByRole('article').count())
+      .poll(
+        async () => {
+          await page.mouse.wheel(0, 600);
+          return page.getByRole('article').count();
+        },
+        { timeout: 15_000 },
+      )
       .toBeGreaterThan(20);
 
     // Set rather than scrolled to: what is compared on the way back is a
