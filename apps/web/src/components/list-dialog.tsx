@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Button, DialogShell, ErrorText } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
-type SpriteDialogProps = {
+type ListDialogProps = {
   /** Controlled, because the query inside only leaves once it is open. */
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -13,24 +13,28 @@ type SpriteDialogProps = {
 };
 
 /**
- * The shell the fiche's two lists share: who liked the sprite, and what was
- * drawn out of it.
+ * The shell every « who / what is behind this number » list shares: who liked
+ * the sprite, what was drawn out of it, and who reported it.
  *
- * Both are the same modal with a different list in it, so all this adds to
- * `DialogShell` is the wording — the package takes its labels as props with
- * English defaults, and this is where the app's own come in.
+ * In the shared tier rather than in `features/sprite`, where it grew. The
+ * moderator's list of reports needs exactly this modal and lives in
+ * `features/report`, and one feature never imports another — so it is lifted
+ * rather than copied, which is what the lint rule's own message asks for.
+ *
+ * All it adds to `DialogShell` is the wording: the package takes its labels as
+ * props with English defaults, and this is where the app's own come in.
  *
  * Capped at four fifths of the viewport rather than at a height: a list of two
  * readers must not open a box for twenty, and a list of two hundred must not
  * run off the bottom of the screen.
  */
-export function SpriteDialog({
+export function ListDialog({
   open,
   onOpenChange,
   trigger,
   title,
   children,
-}: SpriteDialogProps) {
+}: ListDialogProps) {
   const { t } = useTranslations();
 
   return (
@@ -49,7 +53,7 @@ export function SpriteDialog({
   );
 }
 
-type SpriteDialogMoreProps = {
+type ListDialogMoreProps = {
   hasMore: boolean;
   pending: boolean;
   onMore: () => void;
@@ -58,18 +62,18 @@ type SpriteDialogMoreProps = {
 };
 
 /**
- * The foot of either list: one more page, on request.
+ * The foot of any of them: one more page, on request.
  *
  * A button rather than the sentinel the feed scrolls onto — a modal is a short
  * list read on purpose, and an observer inside a scroller that may never be
  * scrolled would fetch a second page nobody asked for.
  */
-export function SpriteDialogMore({
+export function ListDialogMore({
   hasMore,
   pending,
   onMore,
   error,
-}: SpriteDialogMoreProps) {
+}: ListDialogMoreProps) {
   const { t } = useTranslations();
 
   if (!hasMore && !error) return null;

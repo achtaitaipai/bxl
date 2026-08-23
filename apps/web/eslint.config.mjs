@@ -77,9 +77,11 @@ export default [
   },
 
   // The shared tier sits below everything: it must not know about the shell
-  // or any feature.
+  // or any feature. `components/` is in it — a component two features share is
+  // lifted here rather than copied, and lifting it is only safe while it cannot
+  // reach back up.
   {
-    files: ['src/{hooks,lib,utils}/**/*.{ts,tsx}'],
+    files: ['src/{components,hooks,lib,utils}/**/*.{ts,tsx}'],
     rules: restrictImports({
       regex: '^#/(app|features)/',
       message: 'The shared tier must not import the shell or a feature.',

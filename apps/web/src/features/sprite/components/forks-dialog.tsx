@@ -4,10 +4,7 @@ import { useTranslations } from '@repo/i18n/react';
 
 import { useBackTo } from '#/hooks/use-back-to';
 import { useSpriteForksQuery } from '#/features/sprite/api/get-sprite-forks';
-import {
-  SpriteDialog,
-  SpriteDialogMore,
-} from '#/features/sprite/components/sprite-dialog';
+import { ListDialog, ListDialogMore } from '#/components/list-dialog';
 import { SpriteTile } from '#/features/sprite/components/sprite-tile';
 import { apiErrorMessage } from '#/utils/api-error';
 
@@ -60,7 +57,7 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
       : t('sprite.fork.count', { count: forkCount });
 
   return (
-    <SpriteDialog
+    <ListDialog
       open={open}
       onOpenChange={setOpen}
       title={label}
@@ -102,7 +99,7 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
         </ul>
       )}
 
-      <SpriteDialogMore
+      <ListDialogMore
         hasMore={Boolean(forks.hasNextPage)}
         pending={forks.isFetchingNextPage}
         onMore={() => void forks.fetchNextPage()}
@@ -110,6 +107,6 @@ export function ForksDialog({ spriteId, forkCount }: ForksDialogProps) {
           forks.data && forks.error ? apiErrorMessage(t, forks.error) : null
         }
       />
-    </SpriteDialog>
+    </ListDialog>
   );
 }

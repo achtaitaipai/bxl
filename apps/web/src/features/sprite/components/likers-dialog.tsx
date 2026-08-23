@@ -5,10 +5,7 @@ import { useTranslations } from '@repo/i18n/react';
 
 import { useSpriteLikersQuery } from '#/features/sprite/api/get-sprite-likers';
 import { formatSpriteDate } from '#/features/sprite/format';
-import {
-  SpriteDialog,
-  SpriteDialogMore,
-} from '#/features/sprite/components/sprite-dialog';
+import { ListDialog, ListDialogMore } from '#/components/list-dialog';
 import { apiErrorMessage } from '#/utils/api-error';
 
 /** The avatar and the name, laid out the same whether or not they are a link. */
@@ -43,7 +40,7 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
       : t('sprite.like.count', { count: likeCount });
 
   return (
-    <SpriteDialog
+    <ListDialog
       open={open}
       onOpenChange={setOpen}
       title={label}
@@ -134,7 +131,7 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
         </ul>
       )}
 
-      <SpriteDialogMore
+      <ListDialogMore
         hasMore={Boolean(likers.hasNextPage)}
         pending={likers.isFetchingNextPage}
         onMore={() => void likers.fetchNextPage()}
@@ -144,6 +141,6 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
           likers.data && likers.error ? apiErrorMessage(t, likers.error) : null
         }
       />
-    </SpriteDialog>
+    </ListDialog>
   );
 }
