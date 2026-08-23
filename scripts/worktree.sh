@@ -116,7 +116,31 @@ fi
 cp "$source_env" "$target/.env"
 set_env "$target/.env" WEB_PORT "$web"
 set_env "$target/.env" SERVER_PORT "$server"
-# Every URL in the stack is derived from those two, so nothing else moves.
+
+# Everything below derives from the ports or from the checkout, and every one of
+# them has a default that gets it right on its own — so a .env that leaves them
+# commented needs nothing here, and that is the arrangement this script was
+# written for.
+#
+# A .env that names one is another matter: it is copied verbatim like the rest
+# of the file, so it would hand this worktree the *source* checkout's answer.
+# Pinned URLs would point the new stack at the old ports; a pinned DATABASE_URL
+# would give two branches one database, and a migration run in either felt in
+# both. There is a reason to pin them — `pnpm build` validates under
+# NODE_ENV=production, where the defaults are gone — so they are re-pointed here
+# rather than argued out of the file.
+#
+# Only when there is something to re-point: `env_value` reads nothing off a
+# commented line, which is the unset case, and an unset name stays unset.
+[ -z "$(env_value "$target/.env" CORS_ORIGIN)" ] ||
+  set_env "$target/.env" CORS_ORIGIN "\"http://localhost:$web\""
+[ -z "$(env_value "$target/.env" PUBLIC_SERVER_URL)" ] ||
+  set_env "$target/.env" PUBLIC_SERVER_URL "\"http://localhost:$server\""
+[ -z "$(env_value "$target/.env" DATABASE_URL)" ] ||
+  set_env "$target/.env" DATABASE_URL "\"file:$target/data/baxel.db\""
+[ -z "$(env_value "$target/.env" TEST_DATABASE_URL)" ] ||
+  set_env "$target/.env" TEST_DATABASE_URL "\"file:$target/data/baxel-test.db\""
+
 # Copying the secret rather than minting one keeps the sessions of the main
 # checkout valid here, which is the difference between signing in again and not.
 [ -n "$(env_value "$target/.env" BETTER_AUTH_SECRET)" ] ||
