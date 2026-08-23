@@ -3,7 +3,9 @@ import type { SpriteCategory } from '@repo/contract/sprite';
 /*
  * The demo drawings. Four per category, which is enough for every filter chip
  * to show something and — at 32 — more than one page, so the feed's keyset
- * cursor is exercised by simply scrolling.
+ * cursor is exercised by simply scrolling. Plus one, `inherited`, which is a
+ * thirty-third rather than one of the thirty-two: it stands for a state, not for
+ * a category, and taking a slot would have left a chip one drawing short.
  *
  * The palette, index by index:
  *   0 black  1 white   2 grey    3 blue   4 red
@@ -32,6 +34,19 @@ export type SeedSprite = {
    * appears below the sprite claiming it.
    */
   forkedFrom?: string;
+  /**
+   * A drawing this gallery inherited rather than one somebody here made: it goes
+   * in with `author_id` null, the way the sprites of the version before this one
+   * did.
+   *
+   * One of them, and it earns its row. That state is reachable by no gesture in
+   * the app — nothing creates a sprite without an author — so without a seeded
+   * one, nobody running this locally ever sees what an unsigned drawing looks
+   * like, and `claim.spec.ts` has nothing to claim. It is also the one seed
+   * sprite a spec *consumes*: claiming is one-way, so the run that takes it
+   * leaves it authored until the next `db:seed`.
+   */
+  inherited?: true;
 };
 
 /**
@@ -542,6 +557,26 @@ export const SPRITES: SeedSprite[] = [
       '3--33--3',
       '--33--33',
       '33--33--',
+    ),
+  },
+  // The thirty-third, and the only one nobody signed — see `inherited` above.
+  // Deliberately not `abstract`: that category is this version's own addition,
+  // and a drawing the old gallery never had a name for could not have come from
+  // it.
+  {
+    title: 'Wooden crate',
+    slug: 'wooden-crate',
+    category: 'objects',
+    inherited: true,
+    pixels: draw(
+      '99999999',
+      '9------9',
+      '9-9--9-9',
+      '9--99--9',
+      '9--99--9',
+      '9-9--9-9',
+      '9------9',
+      '99999999',
     ),
   },
   {

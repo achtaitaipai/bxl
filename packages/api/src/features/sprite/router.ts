@@ -9,9 +9,15 @@ import {
   updateSpriteInput,
 } from '@repo/contract/sprite';
 
-import { protectedProcedure, publicProcedure, router } from '#lib/trpc';
+import {
+  accountProcedure,
+  protectedProcedure,
+  publicProcedure,
+  router,
+} from '#lib/trpc';
 import { readerFrom } from '#features/sprite/visibility';
 import {
+  claimSprite,
   countSprites,
   createSprite,
   deleteSprite,
@@ -102,6 +108,17 @@ export const spriteRouter = router({
     .input(spriteIdInput)
     .mutation(({ ctx, input }) =>
       publishSprite({ id: input.id, userId: ctx.session.user.id, t: ctx.t }),
+    ),
+
+  // « This one is mine », on a drawing the gallery inherited and nobody signed.
+  // `accountProcedure` rather than `protectedProcedure`, and it is the only
+  // procedure in this app that asks for more than a session: a guest may draw
+  // and publish and like, but a claim outlives the browser that made it — see
+  // the note on that procedure.
+  claim: accountProcedure
+    .input(spriteIdInput)
+    .mutation(({ ctx, input }) =>
+      claimSprite({ id: input.id, userId: ctx.session.user.id, t: ctx.t }),
     ),
 
   remove: protectedProcedure

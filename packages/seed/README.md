@@ -48,11 +48,19 @@ state looks like rather than one uniform wall.
 The data lives under `src/data/`, one file per table, and `src/index.ts` holds
 the insertion logic:
 
-| File                  | Contains                                          |
-| --------------------- | ------------------------------------------------- |
-| `src/data/users.ts`   | `DEMO_USERS` — bylines, with no credential behind |
-| `src/data/sprites.ts` | `SPRITES`, four per category of `@repo/contract`  |
+| File                  | Contains                                                               |
+| --------------------- | ---------------------------------------------------------------------- |
+| `src/data/users.ts`   | `DEMO_USERS` — bylines, with no credential behind                      |
+| `src/data/sprites.ts` | `SPRITES`, four per category of `@repo/contract`, plus one `inherited` |
 
 The sprite categories come from `@repo/contract/sprite`, so an entry with an unknown
-category fails at `pnpm check-types` rather than at insert time. When you drop
+category fails at `pnpm check-types` rather than at insert time.
+
+One entry carries `inherited: true` and goes in with `author_id` null — a drawing
+this gallery took over from the version before it. No gesture in the app creates
+such a row, so without it nobody running this locally ever sees an unsigned
+byline, and `claim.spec.ts` has nothing to claim. It is the one seed sprite a
+spec _consumes_: claiming is one-way, so a run that takes it leaves it authored
+until the next `db:seed`. Its author being absent is also why `notify()` skips
+it — there is nobody to tell about a like on it. When you drop
 the example feature, delete `src/data/sprites.ts` and the block that inserts it.

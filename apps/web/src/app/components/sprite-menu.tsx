@@ -7,6 +7,7 @@ import {
   MenuItem,
   MenuSeparator,
   PencilIcon,
+  SignatureIcon,
   TrashIcon,
   menuItemVariants,
 } from '@repo/ui';
@@ -16,6 +17,7 @@ import type { SpriteCategory } from '@repo/contract/sprite';
 
 import { ShareMenu, ShareMenuItems } from '#/components/share-menu';
 import { BanSpriteDialog } from '#/features/sprite/components/ban-sprite-dialog';
+import { ClaimSpriteDialog } from '#/features/sprite/components/claim-sprite-dialog';
 import { DeleteSpriteDialog } from '#/features/sprite/components/delete-sprite-dialog';
 import { DownloadMenu } from '#/features/sprite/components/download-menu';
 import { EditSpriteDialog } from '#/features/sprite/components/edit-sprite-dialog';
@@ -34,6 +36,15 @@ type SpriteMenuProps = {
   isOwner: boolean;
   /** Whether the reader may act on somebody else's drawing. */
   canModerate: boolean;
+  /**
+   * Whether « this one is mine » is on offer: an inherited drawing with no
+   * author, read by somebody who is signed in and is not a guest.
+   *
+   * Decided by the route rather than derived here, like `isOwner` beside it —
+   * this component holds booleans and dialogs, and the session is the shell's
+   * to read.
+   */
+  canClaim: boolean;
   /**
    * Why this drawing is one only a moderator can see, or `null`.
    *
@@ -71,7 +82,7 @@ type SpriteMenuProps = {
  * Every dialog is a sibling of the menu rather than a child of it: Ark dismisses
  * a menu on select, and a dialog mounted in its content would be torn down by
  * the very click meant to open it. The state that opens them lives here, which
- * is why this holds five booleans and no logic.
+ * is why this holds six booleans and no logic.
  */
 export function SpriteMenu({
   spriteId,
@@ -82,6 +93,7 @@ export function SpriteMenu({
   isDraft,
   isOwner,
   canModerate,
+  canClaim,
   banned,
   canReport,
   onDeleted,
@@ -94,6 +106,7 @@ export function SpriteMenu({
   const [deleting, setDeleting] = useState(false);
   const [moderating, setModerating] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [claiming, setClaiming] = useState(false);
 
   // Built from the route table rather than from the slug by hand. The button
   // this replaces assembled `/${slug}` itself and went on doing so after the
@@ -172,6 +185,25 @@ export function SpriteMenu({
           </>
         )}
 
+        {/* Its own group, between the author's verbs and the two about
+            something being wrong: claiming is neither. It is the one item here
+            offered to somebody who is not the author *and* is not objecting —
+            the drawing has no author yet, and this is the reader saying it was
+            them. */}
+        {canClaim && (
+          <>
+            <MenuSeparator className="my-1 h-px bg-border" />
+            <MenuItem
+              value="claim"
+              onSelect={() => setClaiming(true)}
+              className={menuItemVariants()}
+            >
+              <SignatureIcon className="size-4 shrink-0 opacity-70" />
+              <span>{t('sprite.claim.action')}</span>
+            </MenuItem>
+          </>
+        )}
+
         {/* The two verbs about something being wrong with the drawing, in one
             group: the reader's, and the moderator's answer to it. */}
         {(canReport || canBan) && (
@@ -221,6 +253,14 @@ export function SpriteMenu({
           open={deleting}
           onOpenChange={setDeleting}
           onDeleted={onDeleted}
+        />
+      )}
+
+      {canClaim && (
+        <ClaimSpriteDialog
+          spriteId={spriteId}
+          open={claiming}
+          onOpenChange={setClaiming}
         />
       )}
 

@@ -99,6 +99,33 @@ function SpritePage() {
   );
   const isModerator = session?.user.role === USER_ROLE_MODERATOR;
 
+  /**
+   * Whether « this one is mine » is on offer.
+   *
+   * Three conditions, and each one is a different question. The drawing has no
+   * author — only the sprites this gallery inherited are in that state, and it
+   * is the whole of what the gesture is for. Somebody is signed in. And they are
+   * not a guest, because a claim outlives the browser that made it where a guest
+   * account does not: see `accountProcedure` in `@repo/api`, which is what
+   * actually refuses it.
+   *
+   * Off the session, so it costs no request — and up to five minutes stale, as
+   * the moderator's own line above says. Here the staleness only ever hides the
+   * item from somebody who has just stopped being a guest; the server would take
+   * their claim, and a reload offers it.
+   */
+  const canClaim = Boolean(
+    session &&
+    !session.user.isAnonymous &&
+    sprite.data &&
+    !sprite.data.author &&
+    // And not on a drawing that has been taken out of the world, which only a
+    // moderator is reading in the first place: they are shown it to judge it,
+    // and the server refuses a claim on one for the same reason. Offering an
+    // item the mutation would decline is worse than not offering it.
+    !sprite.data.banned,
+  );
+
   // The loader resolved this entry before the route rendered, so both branches
   // below are for what happens afterwards: an invalidation whose refetch fails,
   // or one still in flight.
@@ -191,6 +218,7 @@ function SpritePage() {
               // after a reload; the server would refuse the mutation anyway if
               // they were not one.
               canModerate={isModerator}
+              canClaim={canClaim}
               banned={sprite.data.banned}
               // Not one's own drawing — the author can simply delete it — and
               // not a draft, which the server refuses to be told about anyway.

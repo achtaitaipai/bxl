@@ -189,6 +189,11 @@ export const sprite = sqliteTable(
      * not raised, there being nobody to raise it to. A like on one of these
      * still counts, it just tells no one.
      *
+     * The state is not permanent: `sprite.claim` in `@repo/api` is the one write
+     * that moves this column after the fact, and it moves it in one direction —
+     * `is null` sits in its WHERE, so a drawing gains an author once and there
+     * is no procedure that transfers one.
+     *
      * `cascade` still, for the rows that do have an author: closing an account
      * takes its drawings with it, and null is what a row *was written as*
      * rather than what deleting one leaves behind.

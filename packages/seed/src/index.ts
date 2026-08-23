@@ -124,7 +124,7 @@ function parentIdOf(index: number, idBySlug: Map<string, string>) {
  */
 async function dressProfiles(
   authorIds: string[],
-  rows: { id: string; authorId: string }[],
+  rows: { id: string; authorId: string | null }[],
 ): Promise<void> {
   for (const [seat, userId] of authorIds.entries()) {
     const demoUser = DEMO_USERS[seat];
@@ -164,13 +164,18 @@ async function dressProfiles(
  * shows what each state looks like rather than one uniform wall.
  */
 function notify(
-  rows: { id: string; authorId: string; forkedFromId: string | null }[],
+  rows: { id: string; authorId: string | null; forkedFromId: string | null }[],
   likersFor: (index: number) => string[],
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const events: (typeof notification.$inferInsert)[] = [];
 
   for (const [index, row] of rows.entries()) {
+    // An unsigned drawing has nobody to tell. The likes below still land on it
+    // and still count — `setSpriteLike` in `@repo/api` makes the same
+    // distinction, and this loop exists to reproduce that code's rules.
+    if (row.authorId === null) continue;
+
     for (const userId of likersFor(index)) {
       // Nobody is told about their own drawing, which is the one rule
       // `notifyLike` enforces that this loop has to enforce again.
@@ -185,7 +190,10 @@ function notify(
     }
 
     const parent = row.forkedFromId ? byId.get(row.forkedFromId) : undefined;
-    if (!parent || parent.authorId === row.authorId) continue;
+    // `parent.authorId === null` falls out of the second clause on its own: a
+    // fork of an unsigned drawing announces itself to nobody, which is what
+    // `createSprite` does with the very same comparison.
+    if (!parent?.authorId || parent.authorId === row.authorId) continue;
 
     events.push({
       recipientId: parent.authorId,
@@ -271,7 +279,11 @@ async function seed() {
       pixels: entry.pixels,
       category: entry.category,
       id: crypto.randomUUID(),
-      authorId,
+      // Null for the one entry marked `inherited`, which is what a drawing
+      // carried over from the version before this one looks like — see
+      // `sprite.author_id` in `@repo/db`. Everything downstream already reads
+      // that state; what it costs here is the two guards in `notify` below.
+      authorId: entry.inherited ? null : authorId,
       createdAt,
       updatedAt: createdAt,
       // These rows go in through drizzle rather than through `createSprite`,

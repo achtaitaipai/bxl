@@ -56,6 +56,7 @@ export {
   PlusIcon,
   SearchIcon,
   ShareIcon,
+  SignatureIcon,
   TrashIcon,
 } from '#components/icons';
 export type { IconProps } from '#components/icons';

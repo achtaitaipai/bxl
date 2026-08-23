@@ -254,6 +254,23 @@ export function PencilIcon(props: IconProps) {
   );
 }
 
+/**
+ * Claiming a drawing nobody signed: a signature over its ruled line.
+ *
+ * Rounded caps, against the square-capped chrome it sits with in the menu — and
+ * deliberately, for the reason the heart and the fork keep theirs: this is not a
+ * tool, it is a hand. The stroke is one continuous curve rather than a legible
+ * letter, because a signature read at 16px is a gesture and not a name.
+ */
+export function SignatureIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="M4 15c2.5 0 3-9 5-9s1.5 9 3.5 9 2-5 3.5-5 1 3 4 3" />
+      <path d="M4 20h16" />
+    </Icon>
+  );
+}
+
 /** Deleting. A bin with its lid off — the one gesture nothing puts back. */
 export function TrashIcon(props: IconProps) {
   return (

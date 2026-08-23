@@ -1697,6 +1697,72 @@ export function unlikeSprite({
   return setSpriteLike({ spriteId, userId, liked: false, t });
 }
 
+/**
+ * « This one is mine » — the one way a drawing gains an author after the fact.
+ *
+ * Only the sprites this gallery inherited from the version before it have none,
+ * so this is the whole of what it is for: they were carried in with `author_id`
+ * null by a one-off script, and nothing in this app produces such a row any
+ * more. It is not a transfer — an authored sprite is refused here, and there is
+ * no procedure that moves one from somebody to somebody else.
+ *
+ * **Nothing checks the claim, and nothing can.** The old gallery was drawn
+ * under a single shared account and kept no record of who was at the keyboard,
+ * so what is being asked for is somebody's word — which is why the dialog above
+ * it asks in those words rather than naming an act. What the app can do is make
+ * the claim cost something to make: it is signed in, it is not a guest (see
+ * `accountProcedure`), and it is one-way.
+ *
+ * `is null` sits in the WHERE rather than in a read before it, and that is the
+ * whole race guard: two readers claiming the same drawing at once are two
+ * UPDATEs against one row, and the second matches nothing. SQLite admits one
+ * writer, so the loser is answered `NOT_FOUND` — the same answer a claim on an
+ * authored sprite gets, which is the honest one either way: what they asked for
+ * is not there.
+ *
+ * The other two clauses are the same rule every read applies. A banned drawing
+ * is nobody's to take — a moderator reads it to judge it, and claiming is not
+ * judging — and a draft cannot be inherited in the first place, the import
+ * having carried nothing but published rows.
+ */
+export async function claimSprite({
+  id,
+  userId,
+  t,
+}: {
+  id: string;
+  userId: string;
+  t: TranslateFn;
+}) {
+  const [row] = await db
+    .update(sprite)
+    .set({
+      authorId: userId,
+      // `updated_at` is left to its `$onUpdate`, unlike in `setSpriteLike`:
+      // that one pins it because a like is somebody else's vote on a drawing
+      // that has not changed, and this is the row itself gaining the one thing
+      // it was missing.
+    })
+    .where(
+      and(
+        eq(sprite.id, id),
+        isNull(sprite.authorId),
+        isNull(sprite.bannedAt),
+        eq(sprite.status, SPRITE_PUBLISHED),
+      ),
+    )
+    .returning({ id: sprite.id, slug: sprite.slug });
+
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: t('error.sprite.notFound'),
+    });
+  }
+
+  return row;
+}
+
 export async function deleteSprite({
   id,
   userId,

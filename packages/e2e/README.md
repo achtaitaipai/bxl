@@ -149,3 +149,11 @@ enough, reach for the accessible attributes the components already set —
    reads `aria-pressed` before toggling, because which of the seeded sprites the
    demo account already likes is the seed's business.
 3. Leave the database as you found it, so the next run starts where this one did.
+
+`claim.spec.ts` is the one exception, and it is worth knowing before writing the
+next one. Claiming an unsigned drawing is one-way — there is no procedure that
+gives it back — so that spec consumes its fixture: the seed's `inherited` entry
+is authored from the moment it runs, until the next `db:seed`. Nothing else may
+depend on that sprite being unsigned, which is also why the seed carries exactly
+one and why it is named in the spec rather than found by scrolling. A spec that
+cannot restore what it touched has to say so at the top of the file.

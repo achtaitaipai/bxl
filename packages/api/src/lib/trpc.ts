@@ -135,6 +135,54 @@ export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
 });
 
 /**
+ * …and narrows to a caller who is somebody rather than a browser.
+ *
+ * A guest is a real `user` row and `protectedProcedure` takes them like anyone
+ * else — they draw, they publish, they like. What they cannot do is *claim*,
+ * and the reason is what a guest account is: the session cookie is the only
+ * thing tying a browser to it, so a cleared cookie or seven days of `expiresIn`
+ * and it is unreachable for good, while the row itself stays. A drawing claimed
+ * by a guest would therefore not come back to the pool when that guest
+ * evaporates — it would sit under an account nobody can ever sign into, which
+ * is strictly worse than the authorless state it left. See
+ * `packages/auth/README.md`.
+ *
+ * From the table rather than from the session, for the mirror of the reason
+ * `moderatorProcedure` gives. There the five minutes of `session.cookieCache`
+ * could let a role linger; here they would let a *guest flag* linger — somebody
+ * who has just opened a real account still reads as anonymous in the cookie,
+ * and the claim they are entitled to would be refused for a quarter of an hour
+ * with nothing on screen to explain it.
+ *
+ * `FORBIDDEN` with wording, unlike `moderatorProcedure`'s: that one guards a
+ * control the interface never draws for the wrong reader, so there is no
+ * sentence to show. This one guards a control a guest *can see the shape of* —
+ * the item is simply not offered — and « open an account first » is an answer
+ * worth giving rather than a silence.
+ */
+export const accountProcedure = protectedProcedure.use(
+  async ({ ctx, next }) => {
+    const [row] = await db
+      .select({ isAnonymous: user.isAnonymous })
+      .from(user)
+      .where(eq(user.id, ctx.session.user.id))
+      .limit(1);
+
+    // A missing row refuses rather than passes: the column is nullable and reads
+    // as « not a guest » when absent, which is right for an old account and wrong
+    // for no account at all.
+    if (!row || row.isAnonymous) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: ctx.t('error.sprite.claimAsGuest'),
+      });
+    }
+
+    return next();
+  },
+);
+
+/**
  * …and narrows further to a caller the **database** says is a moderator.
  *
  * The one read in this package that goes back to `user` for something the

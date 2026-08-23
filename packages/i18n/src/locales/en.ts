@@ -276,6 +276,19 @@ export const en = {
   // One label and no companion: a face is changed by wearing another drawing,
   // so the sprite already worn offers nothing rather than a way back.
   'sprite.avatar.set': 'Make it my avatar',
+  // « This one is mine »: the drawings the gallery inherited from the version
+  // before it carry no author, and this is the one way a row gains one after
+  // the fact. Nobody can check the claim, which is why the question is put in
+  // those words and why the answers are yes and no rather than a verb and a way
+  // out — what is being asked for is not a confirmation, it is somebody's word.
+  'sprite.claim.action': 'Claim this drawing',
+  'sprite.claim.title': 'Promise you drew this one?',
+  'sprite.claim.description':
+    'It becomes yours: your name goes under it, and it is yours to edit or delete. Nothing takes that back.',
+  'sprite.claim.confirm': 'Yes, I drew it',
+  'sprite.claim.cancel': 'No',
+  'sprite.claim.pending': 'Claiming…',
+  'sprite.claim.error': 'Could not claim it: {{message}}',
 
   // Home — the public feed
   'home.title': 'Every sprite',
@@ -421,6 +434,8 @@ export const en = {
     'This drawing already exists: every sprite is unique.',
   'error.sprite.finalPixels':
     'The drawing of a published sprite is final: only its title and its category can still be edited.',
+  'error.sprite.claimAsGuest':
+    'A guest cannot claim a drawing — open an account first.',
   'error.internal': 'An unexpected error occurred. Try again later.',
   'error.rateLimited': 'Too many requests. Wait a moment before trying again.',
   'error.payloadTooLarge': 'This request is too large.',

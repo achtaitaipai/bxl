@@ -16,6 +16,7 @@ import {
   PlusIcon,
   SearchIcon,
   ShareIcon,
+  SignatureIcon,
   TrashIcon,
 } from '#components/icons';
 
@@ -53,6 +54,7 @@ const SET: { name: string; icon: React.ReactNode }[] = [
   { name: 'PencilIcon', icon: <PencilIcon className="size-5" /> },
   { name: 'TrashIcon', icon: <TrashIcon className="size-5" /> },
   { name: 'BanIcon', icon: <BanIcon className="size-5" /> },
+  { name: 'SignatureIcon', icon: <SignatureIcon className="size-5" /> },
 ];
 
 /** The whole set, at one size, named. */
