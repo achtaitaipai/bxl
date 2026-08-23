@@ -16,7 +16,8 @@ import { useDebouncedValue } from '#/hooks/use-debounced-value';
 /** A suggestion: what the combobox needs, plus what a row shows. */
 type SpriteSuggestion = ComboboxItem & {
   pixels: string;
-  author: string;
+  /** Null for a drawing this gallery inherited, which has no author on file. */
+  author: string | null;
 };
 
 type SpriteSearchDialogProps = {
@@ -146,7 +147,9 @@ function SpriteSearchForm({
         value: sprite.slug,
         label: sprite.title,
         pixels: sprite.pixels,
-        author: sprite.author.name,
+        // Null for an inherited drawing, and the row renders without a byline
+        // rather than with an invented one — see `toSpriteItem` in `@repo/api`.
+        author: sprite.author?.name ?? null,
       })) ?? [],
     [suggestions.data],
   );
@@ -234,7 +237,10 @@ function SpriteSearchForm({
                 and on a narrow screen a reader with a long name would otherwise
                 take every pixel from the title they came for. */}
             <span className="min-w-0 max-w-[40%] truncate font-mono text-label tracking-[0.12em] text-muted-foreground uppercase [[data-highlighted]_&]:text-primary-foreground">
-              {item.author}
+              {/* Resolved here rather than in the memo above, which `t` would
+                  have to be a dependency of — and a `t` that changes identity is
+                  exactly what that memo exists to keep out of the collection. */}
+              {item.author ?? t('sprite.card.bylineUnknown')}
             </span>
           </>
         )}

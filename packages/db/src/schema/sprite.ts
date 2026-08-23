@@ -170,9 +170,32 @@ export const sprite = sqliteTable(
       (): AnySQLiteColumn => sprite.id,
       { onDelete: 'set null' },
     ),
-    authorId: text('author_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
+    /**
+     * Who drew it, or null.
+     *
+     * Nullable because of the drawings this gallery inherited: the sprites of
+     * the version that came before it were made under a single shared account
+     * nobody signed into, and carrying that account over would have been
+     * inventing an author rather than recording one. `@repo/import` writes them
+     * with no author at all, which is the honest shape — the drawing is here,
+     * the person who made it is not on file.
+     *
+     * The whole read path in `@repo/api` therefore reaches `user` through a
+     * `left join` rather than an inner one, and `spriteColumns` hands the
+     * browser `author: null` for these rows. Two consequences worth knowing:
+     * `readableSprites` asks `user.banned_at is null`, which an absent row
+     * answers on its own — an authorless sprite is readable, and only its own
+     * ban takes it out; and every notification addressed to an author is simply
+     * not raised, there being nobody to raise it to. A like on one of these
+     * still counts, it just tells no one.
+     *
+     * `cascade` still, for the rows that do have an author: closing an account
+     * takes its drawings with it, and null is what a row *was written as*
+     * rather than what deleting one leaves behind.
+     */
+    authorId: text('author_id').references(() => user.id, {
+      onDelete: 'cascade',
+    }),
     // Denormalised on purpose: the feed is ordered by it and paginated with a
     // keyset, and neither works on a `count(*)` computed per page. `spriteLike`
     // stays the source of truth — every write moves both, in one transaction.

@@ -90,8 +90,12 @@ function SpritePage() {
 
   // Both read here rather than in the components below, for the reason the
   // session's own line gives: `features/` never touches it.
+  // `author?.id` rather than `author.id`: a drawing this gallery inherited has
+  // none, and nobody is its owner — the menu it gates offers editing, deleting
+  // and publishing, all three of which need somebody to be acting on their own
+  // sprite.
   const isOwner = Boolean(
-    session && sprite.data && session.user.id === sprite.data.author.id,
+    session && sprite.data && session.user.id === sprite.data.author?.id,
   );
   const isModerator = session?.user.role === USER_ROLE_MODERATOR;
 

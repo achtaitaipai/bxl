@@ -132,6 +132,12 @@ export const en = {
 
   // Sprite card and list
   'sprite.card.byline': 'by {{author}}',
+  // The byline of a drawing this gallery inherited from the version before it,
+  // whose sprites were made under one shared account and carry no author. It
+  // takes no `{{author}}` because there is none to name: the server sends
+  // `author: null` rather than a placeholder, and this is the one sentence that
+  // stands in for the name — wording, where the absence itself is data.
+  'sprite.card.bylineUnknown': 'author unknown',
   'sprite.card.slug': '/{{slug}}',
   'sprite.list.error': 'Could not load the sprites: {{message}}',
   // The one place the app lets itself joke, at the foot of a feed the reader

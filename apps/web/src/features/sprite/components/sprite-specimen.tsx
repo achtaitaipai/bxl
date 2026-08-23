@@ -148,12 +148,17 @@ export function SpriteSpecimen({
         <span>{t(CATEGORY_KEYS[category])}</span>
         <span aria-hidden>·</span>
         {/* The one place on the page that says who drew this, so it is also the
-            way to the rest of what they drew. Plain text for an author with no
-            profile row — see `spriteColumns` in `@repo/api`. The date is its own
-            item beside it rather than part of it: what the link leads to is the
-            author, and a date inside the underline reads as if the profile were
-            dated too. */}
-        {author.handle ? (
+            way to the rest of what they drew. Three shapes rather than two, and
+            they narrow in the same order the data does: no author at all on a
+            drawing this gallery inherited — `author` is null and the sentence
+            names nobody; an author with no profile row, which is plain text and
+            no face — see `spriteColumns` in `@repo/api`; and the link, which is
+            the ordinary case. The date is its own item beside it rather than
+            part of it: what the link leads to is the author, and a date inside
+            the underline reads as if the profile were dated too. */}
+        {!author ? (
+          <span>{t('sprite.card.bylineUnknown')}</span>
+        ) : author.handle ? (
           <Link
             to="/u/$handle"
             params={{ handle: author.handle }}

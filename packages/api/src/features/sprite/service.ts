@@ -341,14 +341,25 @@ function forkCount(reader: Reader): SQL<number> {
  *
  * Every query selecting these has to carry the same three joins: `user` for the
  * name, `userProfile` for the address the byline points at, and `avatarSprite`
- * for the drawing beside it. The last two are `left`, and the choice is
- * deliberate — every account gets a profile, since the sign-up hook in
- * `@repo/auth` mints one and migration 0009 backfilled the accounts that
- * predate it, but the hook runs *after* the `user` row is written and a failure
- * there leaves an account without one. An inner join would answer that by
- * dropping the author's sprites out of the feed, which is far worse than a
- * byline that is not a link. So these three columns are nullable, and null is
- * read as « no profile » rather than papered over.
+ * for the drawing beside it. All three are `left`, and each for its own reason.
+ *
+ * `userProfile` and `avatarSprite`, because every account gets a profile — the
+ * sign-up hook in `@repo/auth` mints one and migration 0009 backfilled the
+ * accounts that predate it — but the hook runs *after* the `user` row is
+ * written, and a failure there leaves an account without one. An inner join
+ * would answer that by dropping the author's sprites out of the feed, which is
+ * far worse than a byline that is not a link.
+ *
+ * `user` itself, because `sprite.author_id` is nullable: the drawings inherited
+ * from the version before this one have no author on file. It used to be inner,
+ * and the clause it carried — « a sprite whose author row is gone is a sprite
+ * nothing shows » — is now the foreign key's job alone, `on delete cascade`
+ * taking the drawings with the account.
+ *
+ * So every column below that comes from one of the three is nullable, and null
+ * is read rather than papered over: on `authorHandle` and the two avatar
+ * columns it means « no profile », and on `authorName` and `authorBannedAt` it
+ * means « no author », which `toSpriteItem` turns into no byline at all.
  */
 function spriteColumns(reader: Reader) {
   return {
@@ -367,7 +378,9 @@ function spriteColumns(reader: Reader) {
     likeCount: sprite.likeCount,
     createdAt: sprite.createdAt,
     authorId: sprite.authorId,
-    // Only the display name: nothing public may carry the email.
+    // Only the display name: nothing public may carry the email. Null together
+    // with `authorId` on an inherited drawing, the left join above finding
+    // nothing to name.
     authorName: user.name,
     // The address the byline links to, and the drawing it shows. Both come from
     // the joins described above, so both may be null.
@@ -398,7 +411,7 @@ type SpriteRow = Pick<
   | 'authorId'
   | 'bannedAt'
 > & {
-  authorName: string;
+  authorName: string | null;
   authorBannedAt: Date | null;
   authorHandle: string | null;
   authorAvatarSeed: number | null;
@@ -441,17 +454,36 @@ function toSpriteItem(row: SpriteRow) {
     // Serialised here rather than left as a `Date`: without a transformer the
     // client receives a string either way, so the type may as well say so.
     createdAt: row.createdAt.toISOString(),
-    author: {
-      id: row.authorId,
-      name: row.authorName,
-      // Null for an account with no profile row — see `spriteColumns`. The
-      // byline reads it as « not a link » rather than as an error.
-      handle: row.authorHandle,
-      avatar: toProfileAvatar({
-        avatarPixels: row.authorAvatarPixels,
-        avatarSeed: row.authorAvatarSeed,
-      }),
-    },
+    /**
+     * Who drew it, or `null` for the drawings this gallery inherited — see
+     * `sprite.author_id` in `@repo/db`.
+     *
+     * Null on the whole object rather than a name reading « unknown », because
+     * the two are different facts and only one of them is ours to state: an
+     * absent author is an absent byline, and a placeholder there would be this
+     * server inventing a person. What the browser draws instead is
+     * `@repo/i18n`'s `sprite.card.bylineUnknown`, which is wording where the
+     * absence itself is data.
+     *
+     * Both columns are asked about rather than just the id, and not only to
+     * satisfy the compiler: they come from either side of a left join, so the
+     * pair being complete is the actual question — an id naming a `user` row
+     * that is not there would be a byline with no name in it.
+     */
+    author:
+      row.authorId !== null && row.authorName !== null
+        ? {
+            id: row.authorId,
+            name: row.authorName,
+            // Null for an account with no profile row — see `spriteColumns`. The
+            // byline reads it as « not a link » rather than as an error.
+            handle: row.authorHandle,
+            avatar: toProfileAvatar({
+              avatarPixels: row.authorAvatarPixels,
+              avatarSeed: row.authorAvatarSeed,
+            }),
+          }
+        : null,
   };
 }
 
@@ -568,7 +600,11 @@ async function querySprites({
   const rows = await db
     .select({ ...spriteColumns(reader), sortKey: sortKeyColumn(sort, seed) })
     .from(sprite)
-    .innerJoin(user, eq(sprite.authorId, user.id))
+    // Left, like the two below it: a sprite may have no author at all — see
+    // `spriteColumns`, and `sprite.author_id` in `@repo/db`. Which is also
+    // what keeps `readableSprites` correct on such a row: it asks
+    // `user.banned_at is null`, and an absent row answers that on its own.
+    .leftJoin(user, eq(sprite.authorId, user.id))
     .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
     .leftJoin(
       avatarSprite,
@@ -645,10 +681,11 @@ export async function countSprites(
     .from(sprite)
     // Joined for one column. Every other read here needs `user` for the byline;
     // this one needs it only to know whether the author is banned, which is
-    // half of what makes a sprite readable. Inner, like the feed's own — a
-    // sprite whose author row is gone is a sprite the feed does not show
-    // either.
-    .innerJoin(user, eq(sprite.authorId, user.id))
+    // half of what makes a sprite readable. Left, like the feed's own, and it
+    // has to be: this number is printed above the grid `querySprites` fills,
+    // so a join that dropped the authorless rows would count fewer sprites
+    // than the reader can see.
+    .leftJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
         ...readerFilters(input),
@@ -730,8 +767,9 @@ async function assertSpriteReadable({
     .from(sprite)
     // For `user.banned_at` alone, as `countSprites` joins it: a sprite whose
     // author has been closed is not readable, and neither of the two lists
-    // hanging off this gate may open on one.
-    .innerJoin(user, eq(sprite.authorId, user.id))
+    // hanging off this gate may open on one. Left for the same reason — an
+    // authorless drawing has its likes and its forks like any other.
+    .leftJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
         eq(sprite.id, id),
@@ -933,7 +971,8 @@ export async function getSpriteBySlug({
       parentTitle: forkParent.title,
     })
     .from(sprite)
-    .innerJoin(user, eq(sprite.authorId, user.id))
+    // The three joins `spriteColumns` describes, left for the reasons it gives.
+    .leftJoin(user, eq(sprite.authorId, user.id))
     .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
     .leftJoin(
       avatarSprite,
@@ -1169,7 +1208,8 @@ async function assertPixelsFree(
 async function resolveForkParent(tx: Transaction, id: string) {
   // The author comes back with the id because the fork notification is addressed
   // to them, and this read already holds the row it would otherwise be looked up
-  // from a second time.
+  // from a second time. Null on an inherited drawing, which is a parent like any
+  // other and simply has nobody to tell — see the call sites.
   const [parent] = await tx
     .select({ id: sprite.id, authorId: sprite.authorId })
     .from(sprite)
@@ -1178,7 +1218,12 @@ async function resolveForkParent(tx: Transaction, id: string) {
     // out of the world, and closing an account takes everything in it. A ban is
     // not a deletion, so the lineage of forks made *before* it stands — this
     // only refuses new ones.
-    .innerJoin(user, eq(sprite.authorId, user.id))
+    //
+    // Left, so that an authorless drawing can still be started from: the ban
+    // clause below reads `null is null` on it, which is the right answer — a
+    // drawing nobody owns cannot be hidden by an account being closed, only by
+    // its own `banned_at`.
+    .leftJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
         eq(sprite.id, id),
@@ -1264,8 +1309,12 @@ export async function createSprite({
     // the line it would put under the parent's fiche leads to a page only its
     // own author can open — and the moment it stops being a draft is
     // `publishSprite`, which raises this same notification then.
+    // `parent.authorId` and not just `parent`: an inherited drawing may be
+    // forked like any other, and there is simply nobody to address the
+    // notification to. The parentage is still recorded — the line under the
+    // fiche and the fork count both come off `forked_from_id`, not off this.
     const pending =
-      parent && input.status === SPRITE_PUBLISHED
+      parent?.authorId && input.status === SPRITE_PUBLISHED
         ? await notifyFork(tx, {
             recipientId: parent.authorId,
             actorId: authorId,
@@ -1464,7 +1513,9 @@ export async function publishSprite({
       ? await resolveForkParent(tx, owned.forkedFromId)
       : null;
 
-    const pending = parent
+    // `parent.authorId` rather than `parent`, for the reason `createSprite`
+    // gives: a fork of an inherited drawing announces itself to nobody.
+    const pending = parent?.authorId
       ? await notifyFork(tx, {
           recipientId: parent.authorId,
           actorId: userId,
@@ -1515,9 +1566,11 @@ async function setSpriteLike({
         authorBannedAt: user.bannedAt,
       })
       .from(sprite)
-      // For the author's ban alone — the row itself is already here. Inner
-      // because a sprite whose author row is gone is a sprite nothing shows.
-      .innerJoin(user, eq(sprite.authorId, user.id))
+      // For the author's ban alone — the row itself is already here. Left, so
+      // that an inherited drawing can be liked: `authorBannedAt` reads null on
+      // one, which the guard below takes as « not banned », and that is the
+      // whole of what this join is asked.
+      .leftJoin(user, eq(sprite.authorId, user.id))
       .where(eq(sprite.id, spriteId))
       .limit(1);
 
@@ -1595,13 +1648,17 @@ async function setSpriteLike({
     // erases nothing and re-liking is silent. Written here rather than emitted:
     // a rollback further up would otherwise have announced a row that does not
     // exist, and an SSE frame cannot be taken back.
-    const pending = liked
-      ? await notifyLike(tx, {
-          recipientId: target.authorId,
-          actorId: userId,
-          spriteId,
-        })
-      : null;
+    // Only when there is somebody to tell. A like on an inherited drawing still
+    // counts — `like_count` moved a few lines up, and the feed ranks the row by
+    // it — it simply reaches no bell.
+    const pending =
+      liked && target.authorId
+        ? await notifyLike(tx, {
+            recipientId: target.authorId,
+            actorId: userId,
+            spriteId,
+          })
+        : null;
 
     return {
       result: { id: spriteId, likeCount: counted.likeCount, likedByMe: liked },

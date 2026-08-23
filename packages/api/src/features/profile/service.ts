@@ -118,7 +118,12 @@ function likedSpriteCount(reader: Reader) {
     // that nothing else pays for: these sprites belong to *other* people, so
     // the outer `user` — the profile being read — is the wrong row to ask
     // whether the author is banned.
-    .innerJoin(likedSpriteAuthor, eq(sprite.authorId, likedSpriteAuthor.id))
+    //
+    // Left, like every author join since `sprite.author_id` became nullable,
+    // and here that is the difference between a number and a wrong number: this
+    // counts what the tab shows, `listLikedSprites` shows inherited drawings,
+    // and an inner join would leave the count below the rows under it.
+    .leftJoin(likedSpriteAuthor, eq(sprite.authorId, likedSpriteAuthor.id))
     .where(
       and(
         eq(spriteLike.userId, user.id),

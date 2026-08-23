@@ -143,6 +143,27 @@ nothing, so it is only ever a database with history in it that stops here.
 Delete the duplicate rows first, or, on a dev checkout, take the file with them
 using the command above.
 
+**A rebuild of `sprite` is hand-corrected, every time.**
+`0005_robust_randall.sql`, `0012_keen_miss_america.sql` and
+`0014_nullable_sprite_author.sql` are the three so far, and all three needed the
+same edit: drizzle-kit lists every column of the rebuilt table on both sides of
+the copying `INSERT`, `color_key` included — and `color_key` is generated, which
+SQLite refuses to insert into. Take it out of both lists; there is nothing to
+carry over, the column being recomputed from `pixels` on the way out. What made
+`0014` a rebuild rather than an `ALTER` is that it drops a NOT NULL —
+`sprite.author_id` is nullable now, for the drawings `@repo/import` carries in —
+and SQLite has no way to do that in place.
+
+The rebuild is safe to run against a database with rows in it, which is not
+obvious: `DROP TABLE sprite` with foreign keys on would fire every
+`on delete cascade` pointing at it, taking the likes, the notifications and the
+reports with it. It does not, because neither migrator has them on —
+`runMigrations()` goes through libsql's `client.migrate()`, which wraps the whole
+batch in `PRAGMA foreign_keys=off`, and `drizzle-kit migrate` runs the
+`PRAGMA foreign_keys=OFF` the generated file opens with. The child rows keep
+pointing at ids the rebuild preserves, and `pragma foreign_key_check` is what
+says so afterwards.
+
 **`sprite` can no longer take a table constraint at all.** SQLite has no
 `alter table … add constraint`, so drizzle-kit answers a new `check()` — or a
 new composite unique — by recreating the table: it writes `__new_sprite`,

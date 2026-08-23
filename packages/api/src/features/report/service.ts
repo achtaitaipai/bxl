@@ -148,9 +148,12 @@ export async function reportSprite({
         authorBannedAt: user.bannedAt,
       })
       .from(sprite)
-      // For the author's ban, and for the self-check below. Inner, because a
-      // sprite whose author row is gone is a sprite nothing shows.
-      .innerJoin(user, eq(sprite.authorId, user.id))
+      // For the author's ban, and for the self-check below. Left, because a
+      // sprite may have no author at all — an inherited drawing is reportable
+      // like any other, and both reads below answer correctly on a null: it is
+      // not banned by an account nobody holds, and it is nobody's own sprite to
+      // be refused for reporting.
+      .leftJoin(user, eq(sprite.authorId, user.id))
       .where(eq(sprite.id, spriteId))
       .limit(1);
 

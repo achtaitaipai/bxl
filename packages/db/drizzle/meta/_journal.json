@@ -99,6 +99,13 @@
       "when": 1787488464653,
       "tag": "0013_drop_google_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1787494719178,
+      "tag": "0014_nullable_sprite_author",
+      "breakpoints": true
     }
   ]
 }

@@ -166,8 +166,14 @@ export function testPixels(): string {
  * is why every row gets its own rather than the shared constant — the same
  * number as the slug, so a row is the one thing under both names.
  */
+/**
+ * `authorId` is required and may be `null`, which is not the same as optional:
+ * a sprite with nobody behind it is a real state — the drawings `@repo/import`
+ * carries over — and a fixture has to say which of the two it is rather than
+ * fall into one.
+ */
 export async function createSpriteRow(
-  values: Partial<typeof sprite.$inferInsert> & { authorId: string },
+  values: Partial<typeof sprite.$inferInsert> & { authorId: string | null },
 ) {
   sequence += 1;
   const n = sequence;
