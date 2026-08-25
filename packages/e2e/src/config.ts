@@ -52,6 +52,13 @@ export const stackEnv = {
   WEB_PORT: String(WEB_PORT),
   SERVER_PORT: String(SERVER_PORT),
   CORS_ORIGIN: BASE_URL,
+  // The same string as CORS_ORIGIN and not the same fact — see the schema. Said
+  // rather than left to the default it would land on anyway: the default is
+  // derived from the WEB_PORT two lines up, so it happens to be right here, and
+  // `vite.config.ts` now writes this value into index.html as an absolute
+  // og:url. A suite whose pages name an address it never chose is a suite that
+  // cannot assert on one.
+  PUBLIC_WEB_URL: BASE_URL,
   // Read by the server and baked into the browser bundle both: Vite prefers a
   // real environment variable over the .env file for PUBLIC_ keys.
   PUBLIC_SERVER_URL: API_URL,

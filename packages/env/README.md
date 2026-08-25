@@ -5,12 +5,12 @@ package reads from the single `.env` at the repository root (see `.env.example`)
 
 ## Exports
 
-| Import                    | Use in                | Contains                                                                                                                                           |
-| ------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/env/server`        | Node code             | `SERVER_PORT`, `WEB_PORT`, `CORS_ORIGIN`, `PUBLIC_SERVER_URL`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `TRUSTED_PROXY_HOPS`, `LOG_LEVEL`, `NODE_ENV` |
-| `@repo/env/web`           | Browser code          | `PUBLIC_SERVER_URL` (only `PUBLIC_`-prefixed vars)                                                                                                 |
-| `@repo/env/load-env`      | Entry points, configs | Loads the root `.env` into `process.env` (side effect)                                                                                             |
-| `@repo/env/test-database` | Test harnesses        | `TEST_DATABASE_URL`, before any schema and without `@repo/db` in tow                                                                               |
+| Import                    | Use in                | Contains                                                                                                                                                             |
+| ------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/env/server`        | Node code             | `SERVER_PORT`, `WEB_PORT`, `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `PUBLIC_SERVER_URL`, `DATABASE_URL`, `BETTER_AUTH_SECRET`, `TRUSTED_PROXY_HOPS`, `LOG_LEVEL`, `NODE_ENV` |
+| `@repo/env/web`           | Browser code          | `PUBLIC_SERVER_URL`, `PUBLIC_WEB_URL` (only `PUBLIC_`-prefixed vars)                                                                                                 |
+| `@repo/env/load-env`      | Entry points, configs | Loads the root `.env` into `process.env` (side effect)                                                                                                               |
+| `@repo/env/test-database` | Test harnesses        | `TEST_DATABASE_URL`, before any schema and without `@repo/db` in tow                                                                                                 |
 
 Client variables use the `PUBLIC_` prefix (not `VITE_`) — they end up in the browser
 bundle, so never put secrets there. `apps/web/vite.config.ts` sets
@@ -29,10 +29,10 @@ needs it set (`openssl rand -base64 32`) before anything that imports
 Two ports — `SERVER_PORT` and `WEB_PORT` — are written once, in the root `.env`,
 and every localhost URL is built from them in `src/ports.ts`:
 
-| Port          | Read by                    | Derives             |
-| ------------- | -------------------------- | ------------------- |
-| `WEB_PORT`    | Vite, `docker-compose.yml` | `CORS_ORIGIN`       |
-| `SERVER_PORT` | the server, compose        | `PUBLIC_SERVER_URL` |
+| Port          | Read by                    | Derives                         |
+| ------------- | -------------------------- | ------------------------------- |
+| `WEB_PORT`    | Vite, `docker-compose.yml` | `CORS_ORIGIN`, `PUBLIC_WEB_URL` |
+| `SERVER_PORT` | the server, compose        | `PUBLIC_SERVER_URL`             |
 
 So moving the API off 3001 is one line, not three. The derived variables stay
 overridable — spelling one out in `.env` wins, which is what a deployment does.
@@ -61,12 +61,13 @@ the bundle follows `SERVER_PORT` like everything else.
 Two ports keep a hard-coded value on purpose: `packages/e2e/src/config.ts` runs
 its stack on 4300 and 4400 so `pnpm test:e2e` never fights a `pnpm dev`.
 
-Three defaults are only ever right on a developer's machine, and exist only
-outside production: `CORS_ORIGIN`, `PUBLIC_SERVER_URL` and `DATABASE_URL`. Falling
-back to `localhost` in a deployed app fails late and vaguely — a request that never
-connects, an origin that rejects every browser — where a missing variable is named
-on the first line of the log. What counts as production is `NODE_ENV` on the server
-and Vite's `MODE` in the browser.
+Four defaults are only ever right on a developer's machine, and exist only
+outside production: `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `PUBLIC_SERVER_URL` and
+`DATABASE_URL`. Falling back to `localhost` in a deployed app fails late and
+vaguely — a request that never connects, an origin that rejects every browser, a
+link preview pointing at a machine only its author has — where a missing
+variable is named on the first line of the log. What counts as production is
+`NODE_ENV` on the server and Vite's `MODE` in the browser.
 
 `PUBLIC_SERVER_URL` is checked twice, because its value is baked into the bundle and
 a wrong one is only visible in a visitor's console. `vite build` sets
@@ -79,6 +80,7 @@ instead: the app throws on load rather than calling localhost.
 | -------------------- | ------------------------------- | ---------- |
 | `BETTER_AUTH_SECRET` | required                        | required   |
 | `CORS_ORIGIN`        | derived from `WEB_PORT`         | required   |
+| `PUBLIC_WEB_URL`     | derived from `WEB_PORT`         | required   |
 | `PUBLIC_SERVER_URL`  | derived from `SERVER_PORT`      | required   |
 | `DATABASE_URL`       | `data/baxel.db` in the checkout | required   |
 | `TEST_DATABASE_URL`  | `data/baxel-test.db`            | —          |

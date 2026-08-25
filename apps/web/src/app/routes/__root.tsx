@@ -5,6 +5,7 @@ import {
   createRootRouteWithContext,
   useRouterState,
 } from '@tanstack/react-router';
+import { env } from '@repo/env/web';
 import { t } from '@repo/i18n';
 
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
@@ -25,6 +26,34 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({ meta: [{ title: t('app.name') }] }),
   component: RootComponent,
 });
+
+/**
+ * The address this page is the one copy of.
+ *
+ * Rendered rather than written into `index.html`, and that is the whole point:
+ * there is one document behind every address here, so a canonical baked into it
+ * would name the home page on every route — telling a search engine that every
+ * sprite and every profile is a duplicate of it, which is worse than saying
+ * nothing. React hoists this `<link>` into the head and swaps it as the
+ * location changes.
+ *
+ * Only a search engine reads `canonical`, and search engines run the bundle.
+ * The crawlers that do not — the ones that unfurl a pasted link — read `og:url`
+ * instead, which is in the bytes: the site's own in `index.html`, and the
+ * sprite's own from the server, for the addresses a proxy sends there.
+ *
+ * The pathname without the search, deliberately: the feed's filters, its sort
+ * and its shuffle seed put the same drawings behind a dozen addresses, and
+ * pointing all of them at the bare route is what a canonical is for.
+ */
+function CanonicalLink() {
+  const href = useRouterState({
+    select: (state) =>
+      new URL(state.location.pathname, env.PUBLIC_WEB_URL).href,
+  });
+
+  return <link rel="canonical" href={href} />;
+}
 
 function RootComponent() {
   // Here rather than in the header itself: what it hides is the whole top
@@ -50,6 +79,7 @@ function RootComponent() {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Writes the matched routes' `head` into the document head. */}
       <HeadContent />
+      <CanonicalLink />
       <AppHeader />
       <Outlet />
       {/* Mounted here and nowhere else, for the reason the notification stream

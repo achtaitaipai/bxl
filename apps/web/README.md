@@ -10,6 +10,7 @@ pnpm --filter @repo/web dev       # this app alone
 pnpm --filter @repo/web lint
 pnpm --filter @repo/web check-types
 pnpm --filter @repo/web build
+pnpm --filter @repo/web preview-assets  # redraws public/ — see below
 ```
 
 ## Stack
@@ -38,6 +39,9 @@ Feature-based, in the spirit of
 and mirroring the way `packages/api` splits by feature on the server.
 
 ```
+public/                     # served at the root, unhashed — see below
+scripts/
+└── preview-assets.ts       # draws public/, by hand, output committed
 src/
 ├── main.tsx                # entry: mounts <AppProvider><RouterProvider/></AppProvider>
 ├── styles.css
@@ -76,7 +80,7 @@ src/
 │       └── words/          # the word lists random-title reads — see its own README
 ├── hooks/                  # shared hooks — incl. use-back-to, the way out of a page
 ├── lib/                    # third-party seams only: trpc, query-client
-└── utils/                  # pure helpers: document-title, form-validation, internal-path
+└── utils/                  # pure helpers: document-title, favicon, preview-image, form-validation
 ```
 
 Folders bulletproof-react prescribes but this app does not have yet —
@@ -95,6 +99,55 @@ about this app's routes and wording but not about any one feature.
   list: who liked a sprite, what was drawn out of it, who reported it. It grew in
   `features/sprite` and was lifted when `features/report` needed it, which is
   exactly what the lint rule's message asks for rather than a second copy.
+
+### `public/`
+
+Four files, and the reason they are here rather than imported as assets: Vite
+fingerprints an import, and these four addresses must **not** change between
+deploys.
+
+| File                   | What reads it                                    |
+| ---------------------- | ------------------------------------------------ |
+| `og.png`               | `og:image` — the card a shared link to `/` shows |
+| `favicon.svg`          | the tab, before the header picks its colour      |
+| `favicon-32.png`       | the same, for a browser that prefers a raster    |
+| `apple-touch-icon.png` | an iOS home screen                               |
+
+Slack and Facebook hold an unfurl for weeks: the `og:image` address in a card
+scraped today is fetched again long after the deploy that would have renamed a
+hashed file, and a hashed file that has been replaced is a 404 where the picture
+was. The in-image `Caddyfile` scopes its `immutable` header to `/assets/*`, so
+these fall into the SPA fallback block and are served with an ETag and
+revalidated — a stable name whose bytes may change, which is exactly what they
+are.
+
+They are drawn by `scripts/preview-assets.ts` and **committed**, not built:
+
+```sh
+pnpm --filter @repo/web preview-assets
+```
+
+What the card shows is a design decision — eighteen drawings, chosen for
+silhouette and colour spread — and a picture that quietly redrew itself on every
+deploy is a picture nobody ever looks at. The script writes PNGs through
+`@repo/png`, which is a dependency-free encoder: no `sharp`, no headless
+browser, and nothing native on a droplet that pulls its images prebuilt.
+
+The tags that name these files are split in two on purpose. The icon links and
+`theme-color` sit in `index.html`, because they interpolate nothing and that is
+the file a reader opens looking for them. The title, the description and the
+`og:*` block are injected by `documentHead` in `vite.config.ts`, because they
+come out of `@repo/i18n` and `@repo/env` at build time. `main.tsx` removes only
+`title[data-boot-title]`, so everything else there survives the boot — which is
+the point, since what reads it runs no JavaScript.
+
+One tag is deliberately **not** in the document: `<link rel="canonical">`. There
+is a single `index.html` behind every address here, so a canonical baked into it
+would name the home page on every route and tell a search engine that every
+sprite is a duplicate of it. `__root.tsx` renders it per route instead. Only
+search engines read `canonical`, and search engines run the bundle; the crawlers
+that do not read `og:url`, which is in the bytes — the site's own here, and the
+sprite's own from `apps/server` for the addresses `deploy/caddy` sends there.
 
 ### Rules
 

@@ -134,6 +134,8 @@ set_env "$target/.env" SERVER_PORT "$server"
 # commented line, which is the unset case, and an unset name stays unset.
 [ -z "$(env_value "$target/.env" CORS_ORIGIN)" ] ||
   set_env "$target/.env" CORS_ORIGIN "\"http://localhost:$web\""
+[ -z "$(env_value "$target/.env" PUBLIC_WEB_URL)" ] ||
+  set_env "$target/.env" PUBLIC_WEB_URL "\"http://localhost:$web\""
 [ -z "$(env_value "$target/.env" PUBLIC_SERVER_URL)" ] ||
   set_env "$target/.env" PUBLIC_SERVER_URL "\"http://localhost:$server\""
 [ -z "$(env_value "$target/.env" DATABASE_URL)" ] ||

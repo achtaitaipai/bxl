@@ -28,6 +28,14 @@ RUN pnpm install --frozen-lockfile --filter @repo/web...
 ARG PUBLIC_SERVER_URL
 ENV PUBLIC_SERVER_URL=$PUBLIC_SERVER_URL
 
+# The app's own address, for the same reason and with the same consequence.
+# `vite.config.ts` writes it into index.html as the absolute og:url and og:image
+# a link preview needs — a crawler unfurling a shared address has no origin of
+# its own to resolve a relative path against, so a build that was handed the
+# wrong one hands every preview to the wrong site.
+ARG PUBLIC_WEB_URL
+ENV PUBLIC_WEB_URL=$PUBLIC_WEB_URL
+
 # Below the install rather than beside it: `pnpm install` under
 # NODE_ENV=production skips devDependencies, and vite is one of them.
 #

@@ -3,7 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- `lang` and `<title>` are injected from @repo/i18n — see vite.config.ts. -->
+
+    <!-- The icons, here rather than in vite.config.ts because they interpolate
+         nothing: they are files at fixed addresses under `public/`, and this is
+         where a reader looks for them. `setFavicon` in src/utils/favicon.ts
+         replaces them the moment the header picks its colour — these are the
+         resting state, and what a bookmark, a crawler, and a tab whose script
+         never ran are left with. -->
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- What the browser paints its own chrome with before a stylesheet has
+         loaded, which is why this is the one copy of `--color-background`
+         outside packages/ui/styles.css: a token cannot be read this early, and
+         that is the whole reason the tag exists. -->
+    <meta name="theme-color" content="#f8f9fa" />
+
+    <!-- `lang`, `<title>` and the link preview are injected from @repo/i18n and
+         @repo/env — see `documentHead` in vite.config.ts. -->
   </head>
   <body class="bg-background text-foreground">
     <div id="app"></div>

@@ -32,6 +32,18 @@ export const env = createEnv({
     PUBLIC_SERVER_URL: isProduction
       ? serverUrl
       : serverUrl.default('http://localhost:3001'),
+    // The app's own address, for the one tag only a search engine reads and
+    // only the router knows: a canonical naming the page a visitor is actually
+    // on. It cannot be written into index.html — there is one document for
+    // every address here, so a canonical baked into it would tell a crawler
+    // that every sprite and every profile is a duplicate of the home page,
+    // which is strictly worse than declaring nothing at all.
+    //
+    // Same shape and same reasoning as PUBLIC_SERVER_URL above: no default
+    // under a production build, injected through `define` outside one.
+    PUBLIC_WEB_URL: isProduction
+      ? serverUrl
+      : serverUrl.default('http://localhost:3000'),
     // The provider id the sign-in button names, when it is not Google.
     //
     // `pnpm test:e2e` sets it, and nothing else ever does. Google's token

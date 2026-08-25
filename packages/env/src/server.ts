@@ -40,6 +40,16 @@ export const env = createEnv({
     // The two localhost defaults below are built from the ports in `#ports`,
     // so a port moved in the root .env moves everything that points at it.
     CORS_ORIGIN: localOnly(z.url(), `http://localhost:${WEB_PORT}`),
+    // The web app's own address, which is not the same question CORS_ORIGIN
+    // asks even where the two hold the same string: one names who may call this
+    // API, the other names where the app's pages live. They part company in the
+    // web image, which passes a throwaway CORS_ORIGIN purely to satisfy this
+    // schema — see apps/web/Dockerfile.
+    //
+    // `vite.config.ts` reads it to write the absolute `og:url` and `og:image`
+    // into index.html: a link preview is rendered by a crawler that has no
+    // origin of its own to resolve a relative path against.
+    PUBLIC_WEB_URL: localOnly(z.url(), `http://localhost:${WEB_PORT}`),
     // Read server-side too: the public URL the server is reachable at.
     PUBLIC_SERVER_URL: localOnly(z.url(), `http://localhost:${SERVER_PORT}`),
     // A path inside the checkout, so a fresh clone has a database as soon as it

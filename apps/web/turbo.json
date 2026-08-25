@@ -9,14 +9,21 @@
     // nothing upstream to order. See the note in the root turbo.json before
     // adding one back.
     //
-    // SERVER_PORT is in `env` because PUBLIC_SERVER_URL falls back to it
-    // outside production, and `vite.config.ts` bakes whatever it resolved into
-    // the bundle — so the port is part of the build's input either way.
+    // SERVER_PORT and WEB_PORT are in `env` because PUBLIC_SERVER_URL and
+    // PUBLIC_WEB_URL fall back to them outside production, and `vite.config.ts`
+    // bakes whatever it resolved into the bundle and into index.html — so the
+    // ports are part of the build's input either way.
+    //
+    // PUBLIC_WEB_URL earns its place for a second reason: it is written into
+    // the head as an absolute og:url and og:image. Left out, Turbo would hand
+    // back a cached index.html naming a different site than the one being built.
     "build": {
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**"],
-      "env": ["PUBLIC_SERVER_URL", "SERVER_PORT", "WEB_PORT"]
+      "env": ["PUBLIC_SERVER_URL", "PUBLIC_WEB_URL", "SERVER_PORT", "WEB_PORT"]
     },
-    "dev": { "env": ["PUBLIC_SERVER_URL", "SERVER_PORT", "WEB_PORT"] }
+    "dev": {
+      "env": ["PUBLIC_SERVER_URL", "PUBLIC_WEB_URL", "SERVER_PORT", "WEB_PORT"]
+    }
   }
 }

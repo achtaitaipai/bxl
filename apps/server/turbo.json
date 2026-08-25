@@ -12,10 +12,12 @@
       "outputs": ["dist/**"],
       "env": [
         "SERVER_PORT",
-        // CORS_ORIGIN and PUBLIC_SERVER_URL fall back to these two outside
-        // production, so the ports are an input even when the URLs are unset.
+        // CORS_ORIGIN, PUBLIC_WEB_URL and PUBLIC_SERVER_URL fall back to
+        // these two outside production, so the ports are an input even when the
+        // URLs are unset.
         "WEB_PORT",
         "CORS_ORIGIN",
+        "PUBLIC_WEB_URL",
         "PUBLIC_SERVER_URL",
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",
@@ -26,10 +28,12 @@
     "dev": {
       "env": [
         "SERVER_PORT",
-        // CORS_ORIGIN and PUBLIC_SERVER_URL fall back to these two outside
-        // production, so the ports are an input even when the URLs are unset.
+        // CORS_ORIGIN, PUBLIC_WEB_URL and PUBLIC_SERVER_URL fall back to
+        // these two outside production, so the ports are an input even when the
+        // URLs are unset.
         "WEB_PORT",
         "CORS_ORIGIN",
+        "PUBLIC_WEB_URL",
         "PUBLIC_SERVER_URL",
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

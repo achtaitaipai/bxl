@@ -11,7 +11,8 @@
     "build": "vite build",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview-assets": "tsx scripts/preview-assets.ts"
   },
   "dependencies": {
     "@repo/api": "workspace:*",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
+    "@repo/png": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@tanstack/devtools-vite": "^0.8.3",
     "@tanstack/history": "^1.162.1",
@@ -45,6 +47,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "^6.0.1",
     "eslint": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
   }

@@ -33,6 +33,7 @@ services:
       # out — from the same two ports the rest of the stack reads. They point at
       # the host because the browser resolves them, not the container.
       CORS_ORIGIN: http://localhost:${WEB_PORT:?set it in .env, starting from .env.example}
+      PUBLIC_WEB_URL: http://localhost:${WEB_PORT:?set it in .env, starting from .env.example}
       PUBLIC_SERVER_URL: http://localhost:${SERVER_PORT:?set it in .env, starting from .env.example}
       # Passed through, not demanded with `:?` like the ports above. Compose
       # interpolates the whole file whatever service was asked for, so every
