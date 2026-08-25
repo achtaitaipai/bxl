@@ -33,13 +33,16 @@ packages/
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
   logger/     Pino logger + the AsyncLocalStorage store that correlates it
+  png/        A dependency-free PNG writer, for the pictures in link previews
   seed/       Demo accounts and demo sprites, run by pnpm db:seed
   ui/         Design system (Ark UI + tailwind-variants)
   eslint-config/, typescript-config/
 ```
 
 Dependencies form a strict DAG: `env` → `db` → `auth` → `api` → `apps/server`.
-`i18n` and `contract` are leaves and may be imported anywhere; `logger` sits just
+`i18n`, `contract` and `png` are leaves and may be imported anywhere —
+`contract` is what `@repo/ui` reads the sprite palette from, and `png` what
+`@repo/api` and `apps/web`'s asset script both draw through; `logger` sits just
 above `env` and may be imported by anything server-side; `seed` and `e2e` are
 leaf consumers, imported by nothing — `e2e` drives the running app over HTTP
 rather than importing it, and takes only `@repo/i18n` and `@repo/env`.
