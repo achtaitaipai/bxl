@@ -17,7 +17,67 @@
 baxel.art {
 	encode zstd gzip
 
-	reverse_proxy baxel-web:80
+	# The picture behind a sprite's link preview, drawn by the API from the
+	# sixty-four characters it stores. Unconditional, unlike the block below:
+	# several unfurlers fetch a card's text and its image with different
+	# user-agents — Slack sends `Slackbot-LinkExpanding` for one and an image
+	# proxy for the other — so matching on the agent here would hand a crawler
+	# HTML where it asked for a PNG, intermittently and only for some of them.
+	#
+	# Under this name rather than api.baxel.art on purpose: the API sets
+	# `Cross-Origin-Resource-Policy: same-origin`, deliberately, and a picture
+	# served beside the page that names it never meets that policy.
+	handle /s/*/og.png {
+		reverse_proxy baxel-server:3001
+	}
+
+	# A sprite's own address, for machines only. `apps/web` is a bundle of static
+	# files: every address under /s/ is answered with the same prebuilt
+	# index.html, and the tags the router writes for one drawing land in the DOM
+	# only once JavaScript has run — which none of these ever does. So they are
+	# sent to the API, which renders a document naming that sprite, and everyone
+	# else goes on to the bundle below.
+	#
+	# Matching on the user-agent is the crude half of this and there is no better
+	# key: an unfurler announces itself in that header or not at all. A name
+	# missing from the list costs a generic card rather than a broken one — the
+	# bundle's own og:* tags describe the site — so this list is worth extending
+	# and not worth agonising over.
+	#
+	# The `not` is what keeps a person out of it, and it is not a nicety: the
+	# regexp is unanchored, so Pinterest, WhatsApp, Mastodon and Bluesky all
+	# match the in-app browser those same companies ship — a reader tapping a
+	# sprite link inside one of their apps is a navigation, and would otherwise
+	# be handed the crawler's document instead of the app. A fetch made to unfurl
+	# a link is not a navigation and sends no such header; a browser following a
+	# link sends it on every request it makes.
+	@unfurler {
+		path /s/*
+		not header Sec-Fetch-Mode navigate
+		header_regexp User-Agent (?i)(facebookexternalhit|Twitterbot|Slackbot|Discordbot|WhatsApp|TelegramBot|LinkedInBot|redditbot|Applebot|Pinterest|SkypeUriPreview|Mastodon|Bluesky|Iframely|embedly)
+	}
+	handle @unfurler {
+		reverse_proxy baxel-server:3001
+	}
+
+	# Two responses behind one address, so a cache in between has to be told what
+	# separates them — both halves of the key above, or whichever of the two was
+	# fetched first is the one everybody gets.
+	#
+	# `+`, not a bare `header`: without it this is a *set*, and since this
+	# directive is ordered outside `encode` its value is written last. It would
+	# replace the `Vary: Accept-Encoding` the compressor adds, on every response
+	# of this site — including the immutable /assets/* — and leave a shared cache
+	# free to hand a zstd body to a client that only reads gzip.
+	header +Vary "User-Agent, Sec-Fetch-Mode"
+
+	# Everyone else: the bundle, exactly as before. In a `handle` of its own
+	# rather than left bare, because `handle` blocks are mutually exclusive with
+	# each other and not with a loose directive beside them — the fallback has to
+	# be one of the group to be the group's last resort.
+	handle {
+		reverse_proxy baxel-web:80
+	}
 
 	# No `includeSubDomains` and no `preload`: api.baxel.art commits to HTTPS on
 	# its own, below, and a subdomain that does not exist yet should not be

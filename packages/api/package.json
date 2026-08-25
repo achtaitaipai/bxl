@@ -30,6 +30,7 @@
     "@repo/db": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/logger": "workspace:*",
+    "@repo/png": "workspace:*",
     "@repo/contract": "workspace:*",
     "@trpc/server": "catalog:",
     "drizzle-orm": "catalog:",

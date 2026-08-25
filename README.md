@@ -10,7 +10,7 @@ interface, the code and its documentation are all in English.
   fill, move — undo and redo, rotate and mirror, a grid overlay and a fullscreen
   mode. A whole sprite is 64 characters, one per pixel.
 - **Publish.** A sprite gets a slug derived from its title and a public page at
-  `/<slug>`. A draft is invisible — the feed skips it, the search never matches
+  `/s/<slug>`. A draft is invisible — the feed skips it, the search never matches
   it, its address answers a 404 to everyone but its author — and publishing only
   goes one way, because an address handed around is never taken back.
 - **Browse.** The feed filters by category and by search, orders by newest, by
@@ -21,6 +21,10 @@ interface, the code and its documentation are all in English.
   like clicked while signed out is replayed once the visitor signs in.
 - **Keep.** A sprite downloads as a PNG, rasterised in the browser from the
   sixty-four characters already on the page.
+- **Share.** A sprite's address unfurls into a card carrying that drawing and
+  its title — the picture drawn server-side from the same sixty-four characters,
+  by an encoder with no dependencies. A draft never unfurls, for the reason its
+  page never opens.
 
 No two published sprites hold the same drawing: the gallery is a place where no
 two tiles look alike, and the database says so rather than the service.
@@ -69,8 +73,8 @@ rather than added to. Throw it away and rebuild: `rm -f data/baxel.db` and run
 the two commands above again. See `packages/db/README.md`.
 
 Any of those ports already taken? Change it in `.env` and nothing else: the
-URLs that point at them — `CORS_ORIGIN`, `PUBLIC_SERVER_URL`, `DATABASE_URL`,
-`TEST_DATABASE_URL` — are derived from the four `*_PORT` variables, and docker
+URLs that point at them — `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `PUBLIC_SERVER_URL`,
+`DATABASE_URL`, `TEST_DATABASE_URL` — are derived from the four `*_PORT` variables, and docker
 compose reads the same ones. See `packages/env/README.md`.
 
 ## Working on two branches at once
@@ -112,13 +116,16 @@ packages/
   env/        Validated env (`./server`, `./web`, `./load-env`, `./test-database`)
   i18n/       Typed wording, flat dotted keys, used on both sides
   logger/     Pino logs + request correlation context
+  png/        A dependency-free PNG writer, for the pictures in link previews
   seed/       Demo accounts and demo sprites, run by pnpm db:seed
   ui/         Design system (Ark UI + tailwind-variants), the pixel editor included
   eslint-config/, typescript-config/
 ```
 
 Dependencies form a strict DAG: `env` → `db` → `auth` → `api` → `apps/server`.
-`i18n` and `contract` are leaves and may be imported anywhere; `seed` and `e2e`
+`i18n`, `contract` and `png` are leaves and may be imported anywhere —
+`contract` is what `@repo/ui` reads the sprite palette from, and `png` what
+`@repo/api` and `apps/web`'s asset script both draw through; `seed` and `e2e`
 are leaf consumers, imported by nothing.
 
 Packages ship TypeScript source — there is no build step and no `tsc --watch`.
@@ -199,15 +206,18 @@ browser app:
 ```sh
 docker build -f apps/server/Dockerfile -t baxel-server .
 docker build -f apps/web/Dockerfile \
-  --build-arg PUBLIC_SERVER_URL=https://api.baxel.art -t baxel-web .
+  --build-arg PUBLIC_SERVER_URL=https://api.baxel.art \
+  --build-arg PUBLIC_WEB_URL=https://baxel.art -t baxel-web .
 
 docker compose --profile app up --build   # the API, on its own sqlite-data volume
 ```
 
 Both build from the repo root: the server bundle inlines every `@repo/*`
-package, and the browser one imports several. `PUBLIC_SERVER_URL` is an
-argument rather than a variable because Vite substitutes it into the bundle —
-that image belongs to one environment and cannot be promoted to another.
+package, and the browser one imports several. Both addresses are arguments
+rather than variables because Vite substitutes them into the image — the API's
+into the bundle, the app's own into the head of `index.html`, where it is the
+absolute `og:url` a link preview is built from. That image belongs to one
+environment and cannot be promoted to another.
 
 [`deploy/README.md`](deploy/README.md) is the operational half: what lives
 where, provisioning a droplet from nothing, the day-to-day commands, rolling

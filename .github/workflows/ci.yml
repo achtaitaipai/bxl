@@ -160,6 +160,7 @@ jobs:
     # substitution happened at all, whatever the repository is configured with.
     env:
       CI_SERVER_URL: https://api.ci-only.invalid
+      CI_WEB_URL: https://app.ci-only.invalid
     steps:
       - uses: actions/checkout@v5
 
@@ -186,7 +187,9 @@ jobs:
           file: apps/web/Dockerfile
           tags: baxel-web
           load: true
-          build-args: PUBLIC_SERVER_URL=${{ env.CI_SERVER_URL }}
+          build-args: |
+            PUBLIC_SERVER_URL=${{ env.CI_SERVER_URL }}
+            PUBLIC_WEB_URL=${{ env.CI_WEB_URL }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,mode=max,scope=web
 
@@ -219,6 +222,29 @@ jobs:
           docker exec web sh -c 'cat /srv/assets/*.js' | grep -q "$CI_SERVER_URL" \
             || { echo 'PUBLIC_SERVER_URL never reached the bundle' >&2; exit 1; }
 
+          # And the app's own, which lands somewhere else entirely: in the head
+          # of index.html, as the absolute og:url a crawler unfurls. It is the
+          # same silent failure as the line above — a build without it emits a
+          # page whose preview names the wrong site, and nothing in the app ever
+          # reads it, so no screen goes wrong to give it away.
+          curl -sf http://localhost:8080/ | grep -q "$CI_WEB_URL" \
+            || { echo 'PUBLIC_WEB_URL never reached index.html' >&2; exit 1; }
+
+          curl -sf http://localhost:8080/ | grep -q 'name="twitter:card"' \
+            || { echo 'the preview tags are missing from index.html' >&2; exit 1; }
+
+          # The picture the head promises. A 200 is not enough on its own: the
+          # SPA fallback answers every unclaimed path with index.html, so a card
+          # whose image had never been committed would look exactly like one
+          # that works — right up until a crawler tried to decode HTML as a PNG.
+          # The content type is what tells the two apart, the same trap
+          # /assets/nope.js guards against above.
+          type=$(curl -sfI http://localhost:8080/og.png | tr -d '\r' | grep -i '^content-type:')
+          case "$type" in
+            *image/png*) ;;
+            *) echo "og.png answered '$type', expected image/png" >&2; exit 1 ;;
+          esac
+
           docker rm -f web
 
       # No database to start: the image opens a file on its own volume. The
@@ -238,6 +264,7 @@ jobs:
             -e GOOGLE_CLIENT_ID=ci-only-never-used \
             -e GOOGLE_CLIENT_SECRET=ci-only-never-used \
             -e CORS_ORIGIN=http://localhost:3000 \
+            -e PUBLIC_WEB_URL=http://localhost:3000 \
             -e PUBLIC_SERVER_URL=http://localhost:3001 \
             -e RUN_MIGRATIONS_ON_BOOT=true \
             baxel-server
@@ -251,6 +278,16 @@ jobs:
 
           # Then readiness, which is what proves the boot migration ran.
           curl -sf http://localhost:3001/ready || { docker logs server; exit 1; }
+
+          # The link preview, which is the one route here that answers in
+          # markup. This database has migrations and no rows, so every slug is a
+          # miss — and a miss is exactly what is worth asserting: it proves the
+          # route is mounted and the read reached the database, where a 500
+          # would mean it did neither. The card for a sprite that exists is
+          # `packages/api`'s to test.
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3001/s/nothing-here)
+          [ "$code" = 404 ] \
+            || { echo "the preview answered $code, expected 404"; docker logs server; exit 1; }
 
       - name: Shut down gracefully
         run: |
@@ -387,10 +424,11 @@ jobs:
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
 
-      # A variable rather than a secret: this address is substituted into the
-      # bundle and served to every visitor, so hiding it from the log would only
-      # obscure which API a build was pointed at. Left unset, the build fails on
-      # `@repo/env/server` rather than shipping a bundle that throws.
+      # Variables rather than secrets: both addresses are substituted into the
+      # image and served to every visitor, so hiding them from the log would
+      # only obscure which site a build was pointed at. Left unset, the build
+      # fails on `@repo/env/server` rather than shipping a bundle that throws —
+      # or, for PUBLIC_WEB_URL, a head whose previews name the wrong site.
       - name: Publish the web image
         uses: docker/build-push-action@v6
         with:
@@ -398,7 +436,9 @@ jobs:
           file: apps/web/Dockerfile
           platforms: linux/amd64
           push: true
-          build-args: PUBLIC_SERVER_URL=${{ vars.PUBLIC_SERVER_URL }}
+          build-args: |
+            PUBLIC_SERVER_URL=${{ vars.PUBLIC_SERVER_URL }}
+            PUBLIC_WEB_URL=${{ vars.PUBLIC_WEB_URL }}
           tags: |
             ghcr.io/${{ github.repository }}/web:latest
             ghcr.io/${{ github.repository }}/web:${{ github.sha }}

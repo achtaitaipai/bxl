@@ -15,6 +15,22 @@ export const en = {
   // The browser tab. Separator and order are part of the wording: a locale is
   // free to write them differently.
   'app.documentTitle': '{{page}} · {{app}}',
+  // The three below are read by machines rather than drawn on a screen: they go
+  // into the head of index.html at build time, and what reads them is a search
+  // engine or the crawler behind a pasted link. Wording all the same — the
+  // sentence a stranger meets first is wording whoever it is addressed to.
+  //
+  // The tagline stands in for `{{page}}` in the title above, so the document a
+  // crawler is handed says what this is and not only what it is called: every
+  // one of them reads the boot title, and none of them runs the router that
+  // would have replaced it.
+  'app.tagline': 'A gallery of 8×8 pixel sprites',
+  // Under 160 characters, which is where a search result stops quoting.
+  'app.description':
+    'A public gallery of pixel sprites, eight by eight. Draw one in the browser, publish it under its own address, and it joins a feed anyone can browse.',
+  // The preview image's alternative text, read aloud on a card in Slack or
+  // Mastodon by the only readers who never see the picture.
+  'app.previewAlt': "A wall of sprites drawn on Baxel's eight by eight canvas.",
 
   // Header
   'header.newSprite': 'Draw a sprite',
@@ -297,6 +313,15 @@ export const en = {
   'sprite.claim.cancel': 'No',
   'sprite.claim.pending': 'Claiming…',
   'sprite.claim.error': 'Could not claim it: {{message}}',
+
+  // The line under the title on a card in Slack, Discord or Mastodon, written
+  // by the server rather than drawn on a screen — see apps/server/src/preview.ts.
+  // A whole sentence rather than the title and `sprite.card.byline` joined with
+  // a comma, because the join is wording too: the order of the two halves and
+  // what sits between them are a locale's to decide. A drawing this gallery
+  // inherited has no author to name, and takes `app.description` instead —
+  // there is no sentence to write about nobody.
+  'sprite.preview.description': '{{title}}, by {{author}}',
 
   // Home — the public feed
   'home.title': 'Every sprite',

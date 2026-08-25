@@ -216,6 +216,16 @@ In `/srv/baxel/.env`:
 
 Everything else in the file is already right for these addresses.
 
+This file is the one part of the deployment nothing ships: it is copied up by
+hand, once, and every release afterwards reads whatever is in it. So a release
+that adds a variable to `packages/env/src/server.ts` needs the value put here
+_before_ it goes live — `PUBLIC_WEB_URL` was the first to be added this way.
+The deploy job checks the file for each required name before it pulls anything,
+because the failure it prevents is invisible otherwise: a server that throws on
+`@repo/env/server` still reports the image it was asked for, so every step of
+the deployment succeeds and the site is simply down until the last probe gives
+up. Refused up front, the release that works keeps serving.
+
 ### 10. A Google OAuth client for production
 
 At [the credentials console](https://console.cloud.google.com/apis/credentials),
@@ -248,15 +258,19 @@ In the repository settings:
 | `PUBLIC_SERVER_URL` | variable | `https://api.baxel.art`                     |
 | `PUBLIC_WEB_URL`    | variable | `https://baxel.art`                         |
 
-`PUBLIC_SERVER_URL` is what the web image is built against — it ends up inside
-the bundle — and `PUBLIC_WEB_URL` is only there for the deploy job to probe.
+Both are what the web image is built against, and both end up inside it:
+`PUBLIC_SERVER_URL` in the bundle, as the API every call goes to, and
+`PUBLIC_WEB_URL` in the head of `index.html`, as the absolute `og:url` and
+`og:image` a crawler unfurls. The deploy job probes with the second one too.
 Both are _variables_ rather than secrets: they are served to every visitor
 anyway, and marking them secret would only redact them from the logs that are
 meant to show which addresses a build was pointed at. Moving the app to another
-domain means changing these two and `deploy/caddy/Caddyfile`.
+domain means changing these two, `/srv/baxel/.env` and
+`deploy/caddy/Caddyfile`.
 
-Left unset, `PUBLIC_SERVER_URL` fails the web image build on `@repo/env/server`
-rather than shipping a bundle that throws in the browser.
+Left unset, either one fails the web image build on `@repo/env/server` rather
+than shipping a bundle that throws in the browser — or a page whose every link
+preview names a site that is not this one.
 
 Nothing is needed for registry access — the workflow authenticates with the
 run's own ephemeral `GITHUB_TOKEN`, so no durable token sits on the droplet.
@@ -284,6 +298,31 @@ docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
 
 The Caddy reload is hot: no dropped connection, and nothing else on the machine
 is touched.
+
+**The proxy config is the one thing CI never deploys.** `deploy/caddy/Caddyfile`
+in the repository is a copy of `/srv/caddy/Caddyfile` on the droplet, and the
+Deploy workflow does not mention it — it pulls images and nothing else. So a
+change to that file ships only when somebody copies it up by hand:
+
+```sh
+scp deploy/caddy/Caddyfile deploy@<ip>:/srv/caddy/
+ssh deploy@<ip> 'cd /srv/caddy && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile'
+```
+
+That matters most for the link previews. The block routing crawler user-agents
+on `/s/*` to the API lives in that file, and every local check passes without
+it — a deployment where it was never reloaded looks completely healthy, right up
+until somebody pastes a sprite link into Slack and gets the generic card. The
+deploy job's last probe is there to catch exactly that: it asks for `/s/probe`
+as `facebookexternalhit` and expects the API's `404` rather than the bundle's
+`200`.
+
+Validate before copying, so a typo cannot take the site down on reload:
+
+```sh
+docker run --rm -v "$PWD/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+  caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+```
 
 Migrations apply themselves each time the server container starts, before it
 listens — `RUN_MIGRATIONS_ON_BOOT=true`, which is safe here because there is

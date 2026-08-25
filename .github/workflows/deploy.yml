@@ -66,6 +66,26 @@ jobs:
             docker login ghcr.io -u ${{ github.actor }} --password-stdin
             cd /srv/baxel
 
+            # Everything `@repo/env/server` refuses to start without, checked
+            # against the file the container is handed. The .env on this droplet is
+            # copied up by hand from deploy/app/.env.example, so a release that
+            # adds a variable to that schema arrives before the value does.
+            #
+            # Checked here rather than discovered at boot, because at boot it is
+            # invisible: a container throwing on its first line still reports
+            # the image it was asked for, so `check` below passes, and
+            # `docker compose up -d` returned 0 long before. The deployment goes
+            # green and the site is down until the probe gives up a minute
+            # later. Refusing now leaves the release that works serving.
+            for required in CORS_ORIGIN PUBLIC_WEB_URL PUBLIC_SERVER_URL \
+                            BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+              grep -qE "^$required=." .env || {
+                echo "$required is missing from /srv/baxel/.env, or is empty" >&2
+                echo "the full list is deploy/app/.env.example" >&2
+                exit 1
+              }
+            done
+
             # Written into the file rather than passed for one command, so the
             # droplet itself records what is live — a container the daemon
             # restarts later comes back as the same release, and anyone reading
@@ -118,7 +138,25 @@ jobs:
 
           curl -sf "$APP/" | grep -q 'id="app"'
           # A path with no file behind it, which is every sprite's own address.
+          # curl announces itself as curl, so this takes the bundle like a
+          # person does — which is also what makes the next check meaningful.
           curl -sf "$APP/s/probe" | grep -q 'id="app"'
+
+          # The same address as an unfurler, which the proxy sends to the API
+          # instead. This is the one step that exercises `deploy/caddy/Caddyfile`
+          # at all: that file is not deployed by this workflow, it is copied to
+          # the droplet by hand, so a preview path that was never reloaded there
+          # looks exactly like a working deployment until somebody pastes a link.
+          #
+          # `probe` names no sprite, so the API answers 404 — the point is which
+          # of the two answered. 404 from the API is a document; 200 with
+          # `id="app"` means the request never left the bundle.
+          preview=$(curl -s -o /dev/null -w '%{http_code}' -A facebookexternalhit "$APP/s/probe")
+          [ "$preview" = 404 ] || {
+            echo "an unfurler on /s/probe got $preview, expected 404 from the API" >&2
+            echo 'is the Caddyfile on the droplet the one in deploy/caddy/?' >&2
+            exit 1
+          }
 
       - name: Say what is live
         run: echo "${{ inputs.image_tag }} is live at ${{ vars.PUBLIC_WEB_URL }}" >> "$GITHUB_STEP_SUMMARY"

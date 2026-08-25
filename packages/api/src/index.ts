@@ -4,6 +4,16 @@ export { createTRPCContext, type Context } from '#lib/trpc';
 // let go of its live streams so `server.close()` has something that can finish.
 export { abortSubscriptions } from '#lib/events';
 
+// Values too, and apps/server alone imports them: the link preview it serves for
+// /s/<slug> is markup and a picture rather than JSON, so it does not go through
+// tRPC — but what may be seen and what is drawn are still this package's.
+export { getSpritePreview, type SpritePreview } from '#features/sprite/preview';
+export {
+  PREVIEW_HEIGHT,
+  PREVIEW_WIDTH,
+  renderSpritePreview,
+} from '#features/sprite/preview-image';
+
 // Type-only, deliberately: the web app needs this shape, but importing any
 // *value* from this package would pull the routers — and with them @repo/db and
 // the `pg` driver — into the browser bundle. Everything the browser needs as a

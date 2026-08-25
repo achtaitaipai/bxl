@@ -12,6 +12,13 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { getClientAddress } from '#/client-ip';
 import { pingDb } from '#/ready';
+import {
+  PREVIEW_IMAGE_PATH,
+  PREVIEW_PATH,
+  preview,
+  previewImageHeaders,
+  previewRateLimit,
+} from '#/preview';
 import { requestLog } from '#/request-log';
 import { trpcBodyLimit, trpcRateLimit } from '#/trpc-limits';
 
@@ -21,15 +28,23 @@ const app = new Hono();
 // including the ones CORS rejects.
 app.use('/*', requestLog);
 
+// Above `secureHeaders`, which is the only place it works: it relaxes one of
+// that middleware's headers for one path, and a middleware's work after
+// `await next()` runs outermost-last. See `#/preview`.
+app.use(PREVIEW_IMAGE_PATH, previewImageHeaders);
+
 // Above CORS rather than below it, because a preflight is answered by the CORS
 // middleware itself and never reaches anything mounted after it.
 app.use(
   '/*',
   secureHeaders({
-    // This server answers JSON and nothing else: no markup, no scripts, no
-    // subresources. Saying so is what makes the header worth having — it is the
-    // instruction a browser needs if it is ever talked into rendering a
-    // response as a document.
+    // This server answers JSON, and one document that is markup on purpose —
+    // the link preview under /s/*, which carries no script, no stylesheet and
+    // no subresource of its own precisely so that this policy can stay as
+    // strict as it was written. Saying so is what makes the header worth
+    // having: it is the instruction a browser needs if it is ever talked into
+    // rendering a response as a document, and the one page here that *is* a
+    // document is covered by it rather than excepted from it.
     contentSecurityPolicy: {
       defaultSrc: ["'none'"],
       frameAncestors: ["'none'"],
@@ -112,6 +127,20 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => {
   headers.set(CLIENT_IP_HEADER, getClientAddress(c) ?? '');
   return auth.handler(new Request(c.req.raw, { headers }));
 });
+
+// The link preview of a sprite, which a proxy sends here for crawlers alone —
+// see `apps/server/src/preview.ts` and the matcher in `deploy/caddy/Caddyfile`.
+// Above the tRPC mount and outside its limiter: these are public GETs holding
+// no session, read once per shared address, and an unfurler counted against the
+// same bucket as a person browsing would be a card that silently stops
+// rendering on the day a link does well.
+//
+// A bucket of their own rather than none, though, and below `secureHeaders` so
+// that a refusal carries them too: drawing one picture blocks this process's
+// event loop for as long as it takes, and these are the only addresses here
+// that will do real work for anybody who asks. See `#/preview`.
+app.use(PREVIEW_PATH, previewRateLimit);
+app.route('/', preview);
 
 // Rate limit first: it is the cheapest refusal there is, and the body a caller
 // sent is worth counting against them whether or not it fits. Better Auth runs

@@ -38,10 +38,21 @@ src/
     │   ├── router.ts
     │   └── service.ts
     └── sprite/
+        ├── preview.ts       # the link preview's read — see below
+        ├── preview-image.ts # and its picture, as PNG bytes
         ├── router.ts
         ├── service.ts
         └── visibility.ts    # who may read what — see Moderation below
 ```
+
+**Two exports are not procedures.** `getSpritePreview` and
+`renderSpritePreview` are values `apps/server` imports directly, because the
+link preview it serves for `/s/<slug>` is a document and a picture rather than
+JSON and never goes through tRPC. What may be seen is still decided here: the
+read calls the same `getSpriteBySlug` a browser does, with a reader that has no
+id and no role — which an unfurler genuinely is — so a draft, a banned drawing
+and one by a closed account answer `NOT_FOUND` without a rule of their own. A
+leaner query would have been a second answer waiting to disagree with the first.
 
 **`router.ts` wires, `service.ts` works.** A router picks the procedure builder,
 attaches an input schema, and calls a service function with a plain object — no

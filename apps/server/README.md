@@ -21,13 +21,71 @@ pnpm --filter @repo/server check-types
 | Route                   | Handled by                                             |
 | ----------------------- | ------------------------------------------------------ |
 | `/*`                    | `requestLog`, from `src/request-log.ts`                |
+| `/s/*/og.png`           | `previewImageHeaders`, from `src/preview.ts`           |
 | `/*`                    | `secureHeaders`, inline — see **Hardening** below      |
 | `/*`                    | CORS, from `CORS_ORIGIN`, `credentials: true`          |
 | `GET /health`           | `{ status: 'ok' }`, inline — liveness                  |
 | `GET /ready`            | pings the database, `503` when it is gone              |
 | `GET\|POST /api/auth/*` | `auth.handler` — Better Auth owns its base path        |
+| `/s/*`                  | `previewRateLimit`, from `src/preview.ts`              |
+| `GET /s/:slug`          | a link preview, from `src/preview.ts`                  |
+| `GET /s/:slug/og.png`   | its picture, same file                                 |
 | `/trpc/*`               | `trpcRateLimit`, `trpcBodyLimit`, `src/trpc-limits.ts` |
 | `/trpc/*`               | `appRouter`, through `@hono/trpc-server`               |
+
+### The link preview
+
+The two `/s/` routes are the only thing here that does not answer JSON, and they
+exist because nothing else can. `apps/web` is a bundle of static files: every
+address under `/s/` gets the same prebuilt `index.html`, and the tags the router
+writes for one drawing land in the DOM only once JavaScript has run — which
+Slack, Discord, Twitter, Facebook and iMessage never do. So `deploy/caddy` sends
+a sprite's address here **for crawler user-agents only**, and everyone else on
+to the bundle. A person who reaches them under this server's own name is moved
+on by a `<meta http-equiv="refresh">` and, failing that, by the one link in the
+body.
+
+That refresh is emitted only when the request did not already arrive under
+`PUBLIC_WEB_URL`'s host, and the condition is the whole point of it. The proxy's
+user-agent list matches on substrings, so `Pinterest`, `WhatsApp`, `Mastodon`
+and `Bluesky` also match the in-app browser each of those companies ships —
+under `baxel.art` the address the tag names is then the address the reader
+already asked for, and a refresh is a reload loop rather than a way out. The
+matcher excludes `Sec-Fetch-Mode: navigate` for the same reason; this is the
+half that holds without it.
+
+Four things about them are load-bearing:
+
+- **They read with no session at all.** `getSpritePreview` hardcodes a reader
+  with no id and no role, so a draft, a banned drawing and one by a closed
+  account all answer `404` — the same `404` an address that never existed gets,
+  because telling the three apart is exactly the leak that read avoids. No
+  cookie is parsed on the way in, so there is no session to borrow either.
+- **The document carries no script, no stylesheet and no image of its own.**
+  That is what lets `default-src 'none'` below stay as strict as it was written
+  rather than gaining an exception.
+- **The picture is served under `baxel.art`, not `api.baxel.art`.** Same-origin
+  with the page that names it, so it never meets the resource policy at all.
+  `previewImageHeaders` relaxes that policy to `cross-origin` for the clients it
+  does meet — the ones that hotlink a card's picture instead of proxying it. It
+  is mounted **above** `secureHeaders` on purpose: a middleware's work after
+  `await next()` runs outermost-last, so an exception set inside the route would
+  be undone on the way back out.
+
+- **They have a rate limit of their own.** These are the only addresses here
+  that will do real work for anyone who asks, and drawing a picture is
+  `deflateSync` at level 9 over 2.27 MB of scanlines — ~9 ms in which this
+  process answers nothing else, `/ready` included. The ETag is no defence on its
+  own: a caller who never sends `If-None-Match` never revalidates. So
+  `previewRateLimit` gives them a bucket separate from `/trpc/*` — an unfurler
+  counted against a reader's allowance would be a card that stops rendering on
+  the day a link does well — and the last few pictures drawn are kept by their
+  tag, so a link doing the rounds costs the encoder once rather than once per
+  reader.
+
+`packages/api` owns what may be seen and what is drawn; this file owns the
+document, the headers and the ETag — which is taken over the sixty-four
+characters rather than a timestamp, the renderer being deterministic.
 
 The session is resolved here, in `createContext`, and passed into
 `createTRPCContext` rather than looked up from inside `@repo/api`:
@@ -310,7 +368,7 @@ enough.
 ### What the container must be given
 
 Under `NODE_ENV=production` every local default is dropped, so `DATABASE_URL`,
-`CORS_ORIGIN` and `PUBLIC_SERVER_URL` are required alongside
+`CORS_ORIGIN`, `PUBLIC_WEB_URL` and `PUBLIC_SERVER_URL` are required alongside
 `BETTER_AUTH_SECRET` — a missing one fails on the first line of the log rather
 than writing a database into the image's own filesystem and losing it with the
 container.
@@ -331,7 +389,7 @@ limiters. See **Hardening** above, and `packages/auth/README.md` for the cookie.
 ## Environment
 
 Read through `@repo/env/server`, from the single `.env` at the repo root.
-`SERVER_PORT`, `CORS_ORIGIN`, `TRUSTED_PROXY_HOPS` and `LOG_LEVEL` are used here; `DATABASE_URL`,
-`BETTER_AUTH_SECRET` and `PUBLIC_SERVER_URL` are used by
+`SERVER_PORT`, `CORS_ORIGIN`, `PUBLIC_WEB_URL`, `TRUSTED_PROXY_HOPS` and `LOG_LEVEL` are used here;
+`DATABASE_URL`, `BETTER_AUTH_SECRET` and `PUBLIC_SERVER_URL` are used by
 the packages it pulls in. Validation runs at import time, so a missing `BETTER_AUTH_SECRET` fails on
 boot rather than on the first request.
