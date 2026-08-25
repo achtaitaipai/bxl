@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@ark-ui/react": "catalog:",
+    "@repo/contract": "workspace:*",
     "lucide-react": "catalog:",
     "tailwind-merge": "catalog:",
     "tailwind-variants": "catalog:"

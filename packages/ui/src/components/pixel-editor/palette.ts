@@ -1,11 +1,20 @@
 /*
- * The sprite format, and the only module that knows how it is encoded.
+ * The sprite format, and the only module that knows how it is *worked*.
  *
  * A sprite is 64 characters read row by row: `-` for a transparent pixel, and
  * one digit per colour indexing into `PIXEL_PALETTE`. That is the format an
  * earlier version of this editor already wrote to its database, so the encoding
  * is inherited rather than chosen — hundreds of existing sprites decode with it
  * unchanged.
+ *
+ * The vocabulary that rests on — the ten colours, the grid, the character that
+ * paints nothing — lives in `@repo/contract` and is re-exported below under the
+ * names this editor has always used. It moved there when the server started
+ * drawing sprites too, into the link previews it renders: this package has
+ * React as a peer dependency and cannot be imported from the API's side of the
+ * graph, while `@repo/contract` depends on nothing but zod and may be imported
+ * anywhere. `@repo/contract` had been restating the format for exactly that
+ * reason; now there is one copy and this file reads it like everyone else.
  *
  * Two conventions live side by side, deliberately:
  *
@@ -16,48 +25,26 @@
  * should spell out the mapping.
  */
 
-export const PIXEL_PALETTE = [
-  '#212529',
-  '#f8f9fa',
-  '#ced4da',
-  '#228be6',
-  '#fa5252',
-  '#fcc419',
-  '#ff922b',
-  '#40c057',
-  '#f06595',
-  '#a52f01',
-] as const;
+import {
+  PIXEL_COLOR_NAMES,
+  PIXEL_GRID_SIZE,
+  PIXEL_LENGTH,
+  PIXEL_PALETTE,
+  TRANSPARENT_PIXEL,
+} from '@repo/contract/sprite';
 
-/**
- * The names, index-aligned with `PIXEL_PALETTE`. A swatch is a button with no
- * text, so this is the only thing a screen reader has to go on — and a hex
- * triplet read out digit by digit names nothing anyone can act on.
- *
- * English, and overridable through the editor's `colorLabels` prop, like every
- * other string it renders.
- */
-export const PIXEL_COLOR_NAMES = [
-  'Black',
-  'White',
-  'Grey',
-  'Blue',
-  'Red',
-  'Yellow',
-  'Orange',
-  'Green',
-  'Pink',
-  'Brown',
-] as const;
+export { PIXEL_COLOR_NAMES, PIXEL_GRID_SIZE, PIXEL_PALETTE };
 
 /** The index that paints nothing — the eleventh swatch, and what `-` decodes to. */
 export const TRANSPARENT_INDEX = -1;
 
-export const TRANSPARENT_CHAR = '-';
+// Aliased rather than renamed at the source: `TRANSPARENT_CHAR` and
+// `PIXEL_COUNT` are what every module in this editor says, and the two names
+// each describe their own side — a *character* in the value here, a *pixel* in
+// the contract's length. One fact, spelled the way each caller reads it.
+export const TRANSPARENT_CHAR = TRANSPARENT_PIXEL;
 
-export const PIXEL_GRID_SIZE = 8;
-
-export const PIXEL_COUNT = PIXEL_GRID_SIZE * PIXEL_GRID_SIZE;
+export const PIXEL_COUNT = PIXEL_LENGTH;
 
 /**
  * A 64-character sprite. A plain alias rather than a branded type: the value

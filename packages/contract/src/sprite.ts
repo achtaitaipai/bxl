@@ -38,20 +38,78 @@ export const TITLE_MAX_LENGTH = 32;
 export const SLUG_MAX_LENGTH = 120;
 
 /**
- * The drawing's encoding, restated rather than imported.
+ * The drawing's encoding.
  *
- * `@repo/ui` owns the format — `PIXEL_COUNT`, `TRANSPARENT_CHAR` and the ten
- * palette digits all live in its `pixel-editor/palette.ts`. Importing it here
- * would put React in the resolution graph of `env → db → auth → api`, which the
- * dependency rules forbid, and would break `drizzle-kit generate`, which loads
+ * `@repo/ui` owns the *behaviour* — encoding a pixel, filling a region, turning
+ * a sprite a quarter clockwise — and it used to own the vocabulary below too,
+ * which meant this file restated it and said so. It cannot be imported from
+ * here: React would land in the resolution graph of `env → db → auth → api`,
+ * which the dependency rules forbid, and `drizzle-kit generate` loads
  * `@repo/db`'s schema — and so this file — in plain Node.
  *
- * So the two facts are written down twice. What catches a drift is executable:
- * `packages/e2e/tests/publish.spec.ts` draws with the real editor and submits
- * through the schema below.
+ * The palette moved down here instead, and the arrow now points the other way:
+ * `pixel-editor/palette.ts` imports these two and re-exports them under the
+ * names the editor has always used. This package depends on nothing but zod, so
+ * it is importable from anywhere — which is what a server rendering a sprite
+ * into a link preview needs, and what the browser needed all along.
+ *
+ * Nothing about the format is written twice any more, which is worth the arrow
+ * having turned: `packages/e2e/tests/publish.spec.ts` used to be the only thing
+ * standing between the editor and this schema disagreeing about what a sprite
+ * is, and a test is a slower way to learn it than a compiler.
  */
-export const PIXEL_LENGTH = 64;
+
+/** The artboard's side. Ten colours and one digit per pixel are the other two
+ * numbers the format rests on — see `PIXEL_PALETTE`. */
+export const PIXEL_GRID_SIZE = 8;
+
+export const PIXEL_LENGTH = PIXEL_GRID_SIZE * PIXEL_GRID_SIZE;
+
 export const TRANSPARENT_PIXEL = '-';
+
+/**
+ * The ten colours, and the whole reason a pixel is one character: an index into
+ * this array is a digit, and a palette that grew an eleventh entry would need a
+ * second character per pixel and a migration of every row already stored.
+ *
+ * Order is the encoding, not a preference — `'0'` is this array's first entry
+ * in every sprite ever published. Reordering it repaints the gallery.
+ */
+export const PIXEL_PALETTE = [
+  '#212529',
+  '#f8f9fa',
+  '#ced4da',
+  '#228be6',
+  '#fa5252',
+  '#fcc419',
+  '#ff922b',
+  '#40c057',
+  '#f06595',
+  '#a52f01',
+] as const;
+
+/**
+ * The names, index-aligned with `PIXEL_PALETTE`. A swatch is a button with no
+ * text, so this is the only thing a screen reader has to go on — and a hex
+ * triplet read out digit by digit names nothing anyone can act on.
+ *
+ * English, and overridable through the editor's `colorLabels` prop, like every
+ * other string it renders. Here rather than in `@repo/i18n` for that reason:
+ * these are the default labels of a design-system component, not the app's
+ * wording.
+ */
+export const PIXEL_COLOR_NAMES = [
+  'Black',
+  'White',
+  'Grey',
+  'Blue',
+  'Red',
+  'Yellow',
+  'Orange',
+  'Green',
+  'Pink',
+  'Brown',
+] as const;
 
 // One page, for both sides: the server default and the size the client asks for.
 export const SPRITE_PAGE_SIZE = 20;
