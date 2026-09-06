@@ -83,6 +83,24 @@ assert on. Naming it buys one, and walks the screen every new account sees.
 The seeded accounts cannot be signed into at all — they have no credential
 behind them — so a spec that needs a session opens its own.
 
+## Following a cell of the grid
+
+`openSprite(page, link?)` in `src/feed.ts`, and never a bare click on a cell's
+link. A cell holds a plain tap for the length of its double-tap window before it
+lets the link go — the gesture that likes without opening anything, see
+`useLikeGesture` in `apps/web` — so the address read on the line after a click
+is still the feed's, and a `page.goto` built from it lands back where it
+started.
+
+A missing wait is not always visibly wrong, which is the reason for a helper
+rather than a rule. The home carries an `<h1>` of its own, so
+« the heading is visible » is satisfied by the page the reader has not left yet,
+and the spec goes on asserting against the feed while reading as though it were
+on the fiche.
+
+The one grid this does not apply to is the forks dialog: its cells are handed no
+`ensureSession`, so they carry no gesture and navigate at once.
+
 ## Three constraints on new specs
 
 **The rate limiter is a per-run budget, not a per-test one.** Better Auth counts

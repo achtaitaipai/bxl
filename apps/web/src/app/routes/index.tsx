@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
+import { useEnsureSession } from '#/features/auth/api/ensure-session';
 import {
   spriteCountQueryOptions,
   useSpriteCountQuery,
@@ -82,6 +83,10 @@ function Home() {
   const { category, q, sort, seed, size } = Route.useSearch();
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
+  // For the grid's double-tap, which opens a session for a reader who has none
+  // — the feed is the one screen where a vote can be cast without ever leaving
+  // it. Read here because `features/auth` is the shell's alone to read.
+  const { ensure: ensureSession } = useEnsureSession();
   const query = useSpriteListQuery({ category, q, sort, seed });
   const count = useSpriteCountQuery({ category, q });
 
@@ -201,6 +206,10 @@ function Home() {
           hasNextPage={query.hasNextPage}
           isFetchingNextPage={query.isFetchingNextPage}
           fetchNextPage={query.fetchNextPage}
+          // What lets a cell be liked without being opened. Read here because
+          // `features/auth` is the shell's alone to read — the same reason the
+          // fiche reads it for its like button.
+          ensureSession={ensureSession}
         />
       </div>
     </main>

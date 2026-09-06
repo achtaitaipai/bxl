@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Button,
   ErrorText,
@@ -9,34 +9,26 @@ import {
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
-import { useToggleSpriteLike } from '#/features/sprite/api/like-sprite';
-import { apiErrorMessage } from '#/utils/api-error';
+/** As long as `like-pop` runs for in `styles.css`, and no shorter. */
+const LIKE_POP_MS = 260;
 
 type LikeButtonProps = {
-  spriteId: string;
   likeCount: number;
   likedByMe: boolean;
   /**
-   * Opens a session for whoever has none, and answers with `null` when there is
-   * one — or with the reason there is not, worded and ready to be shown.
+   * The press, which is the caller's vote — `useLikeVote`'s, given the state
+   * below with it.
    *
-   * A function rather than the `isSignedIn` boolean this used to take, because
-   * the answer to « are you signed in » is no longer the question: a reader
-   * without a session is given one by the click, in place, and votes on the
-   * same press. What used to happen instead was a link to `/sign-in` with the
-   * intent folded into `?like=`, replayed by the fiche on the way back — a page,
-   * a round trip and a marker in the address, to arrive at the same vote.
-   *
-   * The reason comes from up there rather than being invented down here: the
-   * guest limiter answers a twenty-first sign-in with « try again in 43
-   * seconds », and that number is the only thing the reader can act on. This
-   * component would have had one sentence for every refusal.
-   *
-   * Handed down because a feature must not reach into `features/auth` itself —
-   * see the dependency rules in the app README. The route is the seam, as it is
-   * for `isOwner` and the moderator's controls beside it.
+   * Owned up there rather than opened here because the page this button is on
+   * carries a second way to cast the same vote: a double-tap on the drawing.
+   * One vote between them is what keeps the two agreeing about what is in
+   * flight and about what went wrong.
    */
-  ensureSession: () => Promise<string | null>;
+  onPress: () => void;
+  /** From the same vote: a session being opened, or a mutation in the air. */
+  pending: boolean;
+  /** …and why it did not work out, worded. Printed beside the button. */
+  failure: string | null;
   /**
    * Whether the number rides along inside the button.
    *
@@ -58,37 +50,29 @@ type LikeButtonProps = {
 /**
  * The like control.
  *
- * One shape in every state now: a toggle. Signed out it used to be a link to
- * the sign-in page — the vote was a thing a visitor had to go and qualify for
+ * One shape in every state: a toggle. Signed out it used to be a link to the
+ * sign-in page — the vote was a thing a visitor had to go and qualify for
  * first — and what came back was the same vote, one page and one redirect
- * later. The session is opened under the click instead, so there is nothing
- * left for a second shape to say.
+ * later. The session is opened under the press instead, by `useLikeVote`, so
+ * there is nothing left for a second shape to say.
+ *
+ * Nothing but a face now: the sequence behind a vote — the session first, one
+ * press at a time, a failure that belongs to the press that produced it — is in
+ * `useLikeVote`, where the double-tap reads it too.
  */
 export function LikeButton({
-  spriteId,
   likeCount,
   likedByMe,
-  ensureSession,
+  onPress,
+  pending,
+  failure,
   showCount = true,
   variant = 'ghost',
   size = 'sm',
   className,
 }: LikeButtonProps) {
   const { t } = useTranslations();
-  const toggle = useToggleSpriteLike();
-  // The stretch between the click and the vote, for a reader who arrived
-  // without a session: one request, but the button has to stop taking presses
-  // for the length of it — a second one would open a second guest, which the
-  // API refuses outright.
-  //
-  // Held here rather than read off `useEnsureSession`, which is the route's and
-  // would be shared with every other control it is handed to.
-  const [openingSession, setOpeningSession] = useState(false);
-  // …and why, when it did not work out. Held rather than read off the hook the
-  // function came from: this is the failure of the press the reader just made,
-  // and `useEnsureSession` is the route's — shared with every control it is
-  // handed to, and outliving any one of their gestures.
-  const [sessionFailure, setSessionFailure] = useState<string | null>(null);
+  const popping = useLikePop(likedByMe);
 
   const count =
     likeCount === 1
@@ -106,35 +90,6 @@ export function LikeButton({
       ? t('sprite.like.remove')
       : t('sprite.like.add');
 
-  // The session first, and it is not the order they happen in: a press clears
-  // this one before it starts, so what is here is always the current gesture's,
-  // where `toggle.error` is whatever the last mutation left behind — and a
-  // press that never reached the mutation has not touched it.
-  const failure =
-    sessionFailure ??
-    (toggle.error && apiErrorMessage(t, toggle.error)) ??
-    null;
-
-  /**
-   * A session, then the vote — and nothing at all if the first half fails.
-   *
-   * The optimistic patch in `useToggleSpriteLike` is what makes the order
-   * matter: it moves the number on screen the moment the mutation starts, so
-   * starting one that is about to be refused for want of a session would show
-   * the reader a vote that is not going to happen.
-   */
-  const press = () => {
-    void (async () => {
-      setSessionFailure(null);
-      setOpeningSession(true);
-      const refused = await ensureSession();
-      setOpeningSession(false);
-
-      if (refused) setSessionFailure(refused);
-      else toggle.mutate({ id: spriteId, liked: !likedByMe });
-    })();
-  };
-
   return (
     <div className="flex items-center gap-2">
       <Tooltip
@@ -148,13 +103,13 @@ export function LikeButton({
           aria-label={label}
           // One in-flight request at a time: the optimistic count is already
           // showing, so a second click would only race it — and before that,
-          // one guest at a time, which is this attribute's to hold and nothing
-          // else's. Better Auth refuses a second `/sign-in/anonymous` only when
-          // it finds a session that is already anonymous, and two presses from
-          // a reader who has none yet carry no cookie for it to find: both
-          // would be honoured, and the second guest would inherit the vote.
-          disabled={openingSession || toggle.isPending}
-          onClick={press}
+          // one guest at a time. Better Auth refuses a second
+          // `/sign-in/anonymous` only when it finds a session that is already
+          // anonymous, and two presses from a reader who has none yet carry no
+          // cookie for it to find: both would be honoured, and the second guest
+          // would inherit the vote.
+          disabled={pending}
+          onClick={onPress}
           // The accent marks what the reader has acted on; `destructive` is
           // kept for the failure below.
           className={cn(likedByMe && 'text-accent', className)}
@@ -164,7 +119,10 @@ export function LikeButton({
               controls. */}
           <HeartIcon
             filled={likedByMe}
-            className={showCount ? 'size-4' : 'size-5'}
+            className={cn(
+              showCount ? 'size-4' : 'size-5',
+              popping && 'like-pop',
+            )}
           />
           {showCount && <span aria-hidden>{likeCount}</span>}
         </Button>
@@ -177,4 +135,35 @@ export function LikeButton({
       )}
     </div>
   );
+}
+
+/**
+ * True for one animation's length, each time the heart fills.
+ *
+ * On the way *into* liked only, and never on mount — a card scrolled back into
+ * a feed would otherwise bump every heart the reader has ever pressed, and
+ * taking a vote back is not a thing to celebrate. Which is why this is a
+ * transition rather than a class conditioned on `likedByMe`: the state is the
+ * same before and after the animation, and only the crossing is the event.
+ *
+ * The flag is dropped again by a timer rather than by `animationend`: the
+ * element is not remounted here — unlike `LikeBurst`, whose whole existence is
+ * the animation — so there is nothing to listen on that is guaranteed to fire,
+ * a reader who asked for less motion having no animation to end.
+ */
+function useLikePop(likedByMe: boolean) {
+  const [popping, setPopping] = useState(false);
+  const previous = useRef(likedByMe);
+
+  useEffect(() => {
+    const filled = !previous.current && likedByMe;
+    previous.current = likedByMe;
+    if (!filled) return;
+
+    setPopping(true);
+    const id = setTimeout(() => setPopping(false), LIKE_POP_MS);
+    return () => clearTimeout(id);
+  }, [likedByMe]);
+
+  return popping;
 }

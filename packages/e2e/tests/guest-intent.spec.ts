@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { saves } from '#studio';
+import { openSprite } from '#feed';
 
 /**
  * The door, where it now stands: behind the gesture rather than in front of it.
@@ -23,7 +24,7 @@ test('a signed-out reader likes a sprite without leaving the page', async ({
   await page.goto('/');
   // A drawing is voted on at its own address: the grid shows the sprite and its
   // title, and its one link is the way to the rest.
-  await page.getByRole('article').first().getByRole('link').click();
+  await openSprite(page);
   const address = page.url();
 
   // The page's only toggle — see the note in like.spec.ts. It is a toggle at

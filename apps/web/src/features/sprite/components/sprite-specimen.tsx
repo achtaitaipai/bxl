@@ -9,8 +9,11 @@ import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import { formatSpriteDate } from '#/features/sprite/format';
 import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
 import { ForksDialog } from '#/features/sprite/components/forks-dialog';
+import { LikeBurst } from '#/features/sprite/components/like-burst';
 import { LikeButton } from '#/features/sprite/components/like-button';
 import { LikersDialog } from '#/features/sprite/components/likers-dialog';
+import { useLikeVote } from '#/features/sprite/api/like-sprite';
+import { useLikeGesture } from '#/features/sprite/like-gesture';
 import { useBackTo } from '#/hooks/use-back-to';
 import type { BackTo } from '#/hooks/use-back-to';
 
@@ -100,6 +103,26 @@ export function SpriteSpecimen({
   // behind the link to the editor, refuses one outright, and the copy would then
   // open an empty artboard rather than the drawing shown right above it.
   const pixels = normalizeSprite(sprite.pixels);
+
+  // One vote for the page, cast two ways: by double-tapping the drawing and by
+  // pressing the heart underneath it. Shared rather than opened twice — they
+  // are the same verb on the same sprite, so they have to agree on what is in
+  // flight and on what went wrong, and only one of them has the room to print
+  // it.
+  const { vote, pending, failure } = useLikeVote({
+    spriteId: sprite.id,
+    ensureSession,
+  });
+  // Nothing is deferred here: this box is not a link, so a single tap has
+  // nowhere to go and `onSingleTap` is left out — the window only decides
+  // whether a second tap arrives.
+  const { tap, burst, endBurst } = useLikeGesture({
+    likedByMe: sprite.likedByMe,
+    vote,
+    // Off for the same reason the button below is gone on a draft: the server
+    // refuses a like on a drawing nobody can reach.
+    enabled: !isDraft,
+  });
 
   return (
     <article className="flex min-h-0 flex-1 flex-col">
@@ -214,8 +237,15 @@ export function SpriteSpecimen({
           reason nothing overflows. The drawing keeps its proportions on its own
           — an svg with a viewBox fits itself inside whatever box it is given,
           centred — so this needs no aspect ratio and no measurement. */}
-      <div className="mt-4 min-h-0 flex-1 border-t border-foreground py-4">
+      {/* `relative` for the burst alone, which is absolutely placed over the
+          square; `touch-manipulation` so a double-tap here is counted rather
+          than answered with a zoom. */}
+      <div
+        className="relative mt-4 min-h-0 flex-1 touch-manipulation border-t border-foreground py-4 select-none"
+        onClick={tap}
+      >
         <SpriteView value={pixels} label={title} className="h-full w-full" />
+        {burst > 0 && <LikeBurst key={burst} onDone={endBurst} />}
       </div>
 
       {/* Two pairs and two icons. A pair is an icon and a number — the gesture
@@ -230,10 +260,11 @@ export function SpriteSpecimen({
         {!isDraft && (
           <div className="flex items-center">
             <LikeButton
-              spriteId={sprite.id}
               likeCount={sprite.likeCount}
               likedByMe={sprite.likedByMe}
-              ensureSession={ensureSession}
+              onPress={() => vote(!sprite.likedByMe)}
+              pending={pending}
+              failure={failure}
               size="md"
               showCount={false}
               className="px-2"

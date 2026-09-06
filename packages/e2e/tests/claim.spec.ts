@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
+import { openSprite } from '#feed';
 
 /**
  * « This one is mine », on the one seeded drawing nobody signed.
@@ -102,7 +103,7 @@ test('a guest is not offered it', async ({ page }) => {
   // pass for the wrong reason. Any sprite does — what is asserted is that the
   // item is absent, and a guest is offered it on none of them.
   await page.goto('/');
-  await page.getByRole('article').first().getByRole('link').click();
+  await openSprite(page);
 
   await page.getByRole('button', { name: t('common.more') }).click();
   await expect(

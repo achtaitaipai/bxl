@@ -386,10 +386,11 @@ without duplicating the server's arithmetic.
 
 **The session is opened by the gesture, not asked for in front of it.**
 `useEnsureSession` (`features/auth/api/`) hands back the session there is, or
-opens an anonymous one and hands back that. Three controls call it — the
-studio's two save buttons and the like toggle — and they are exactly the three
-places a visitor used to be sent to `/sign-in` to qualify for something they
-were always going to be allowed to do. Three things follow:
+opens an anonymous one and hands back that. The controls that call it are the
+studio's two save buttons and every way there is of casting a like — the fiche's
+toggle, and the double-tap the grid and the fiche's own drawing carry — and they
+are exactly the places a visitor used to be sent to `/sign-in` to qualify for
+something they were always going to be allowed to do. Three things follow:
 
 - **The page never leaves.** That is what makes this shape possible at all: an
   anonymous sign-in is one request against our own API, so an unsaved artboard
@@ -409,11 +410,45 @@ were always going to be allowed to do. Three things follow:
   answer, and it does not lead to a sign-in.
 
 Only the shell may call it, `features/auth` being the shell's to read. A feature
-that needs it takes a `() => Promise<string | null>` prop — `LikeButton` does,
-in place of the `isSignedIn` boolean it used to be handed. The reason rather
-than a boolean, because the guest limiter's refusal carries a delay the reader
-can act on; the caller holds it in state of its own, so it belongs to the press
-that produced it rather than to the hook two controls may share.
+that needs it takes a `() => Promise<string | null>` prop — `SpriteSpecimen` and
+`SpriteGrid` do, and the grid passes it on to every cell. The reason rather than
+a boolean, because the guest limiter's refusal carries a delay the reader can
+act on; it travels as the call's own answer rather than as state on the hook, so
+it belongs to the press that produced it rather than to the hook several
+controls share.
+
+`useLikeVote` (`features/sprite/api/like-sprite.ts`) is what every one of those
+presses actually goes through: it opens the session, and only then mutates —
+the order matters, `useToggleSpriteLike` moving the number on screen the instant
+the mutation starts. A control that shares a surface with another shares one of
+these: the fiche opens a single vote and hands it to both the button and the
+gesture, so the two agree about what is in flight and print one failure between
+them. `LikeButton` is a face over that vote and owns none of it.
+
+**A cell of the grid is liked by double-tapping it, and that is the only way it
+can be.** A heart on every cell is the line `SpriteTile` is written not to add.
+The cost is one thing and it is real: the cell is a stretched link, so a plain
+tap is held for `DOUBLE_TAP_MS` (`features/sprite/like-gesture.ts`) to see
+whether a second follows, and the navigation is then done by hand. What makes
+that affordable is `defaultPreload: 'intent'` — a `Link` starts the route's
+loader on `touchstart` and on hover, so the window overlaps a request that has
+already left and what is deferred is the paint. Three clicks are let through
+untouched, none of them being half of a double-tap: a modified or secondary one
+(⌘, ctrl, ⇧, alt, the middle button — the router's own handler bails on exactly
+these and lets the browser open a tab), a keyboard activation (`detail === 0`),
+and one already default-prevented. What suppresses the rest is
+`preventDefault()` alone: `Link` composes the caller's `onClick` before its own,
+and its own bails on `defaultPrevented`.
+
+The gesture is the whole vote in both directions — a double-tap on something
+already liked takes it back, a cell having no other control to offer for that.
+The burst is not symmetrical, though: it is a celebration, so it is thrown on
+the way in only, and on the way out what answers is the mark leaving the corner
+of the drawing. That mark is the other half of the design: it appears only on
+cells the reader has acted on, it survives the animation that announced it, and
+for a reader who asked for less motion it is the only answer there is, the burst
+never running for them at all. The gesture is off wherever no `ensureSession` is
+handed down, which is how `forks-dialog` keeps the cell it always had.
 
 **Forms validate with the server's own schema.** TanStack Form holds the state;
 the rule comes from `@repo/contract`, which is the object the tRPC procedure

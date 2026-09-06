@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
 import { ficheDialog } from '#studio';
+import { openSprite } from '#feed';
 
 // The whole lifecycle rides on one account rather than signing in again: the
 // sprite it draws is the only one this account owns, so publishing, editing and
@@ -161,7 +162,7 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   // assertion the whole feature exists for. A fresh context rather than a
   // second account: it costs no sign-up against the run's rate-limit budget,
   // and « a visitor with no session » is exactly what it has to be.
-  await card(title).getByRole('link', { name: title }).click();
+  await openSprite(page, card(title).getByRole('link', { name: title }));
   const publicUrl = page.url();
 
   // The vote is not offered here, and this is the one page where that could go
@@ -253,7 +254,7 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   // here — the studio is open to anybody now, and `guest-intent.spec.ts` is
   // where that is asserted. The two red pixels above are what identifies the
   // drawing as this one and not an empty canvas.
-  await page.getByRole('link', { name: editedTitle }).click();
+  await openSprite(page, page.getByRole('link', { name: editedTitle }));
   // Back, now that the drawing is somewhere a reader can meet it — the same
   // locator as above, so the pair says the vote follows the status.
   await expect(likeButton).toBeVisible();
@@ -325,7 +326,7 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
   // Through the fiche, which is where a published sprite's author finds every
   // gesture now — the gallery on their profile carries no controls beside a
   // tile.
-  await page.getByRole('link', { name: editedTitle }).click();
+  await openSprite(page, page.getByRole('link', { name: editedTitle }));
   const spriteUrl = page.url();
 
   // « Edit » opens a dialog here rather than leading anywhere: past publication

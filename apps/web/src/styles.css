@@ -214,3 +214,104 @@ html[data-chrome-still] [data-app-chrome] {
     animation: none;
   }
 }
+
+/*
+ * The heart a double-tap throws over a drawing.
+ *
+ * The gesture has no control of its own to press in — that is the point of it,
+ * on a cell that carries no like button — so the animation *is* the
+ * acknowledgement. It has to read at a glance and be gone before the eye moves
+ * on: up fast, past its resting size, then held for a beat and faded.
+ *
+ * Scaled from the middle out rather than dropped in at full size, and the
+ * overshoot is what makes it land rather than appear. The size it lands at is
+ * the component's, in a percentage of the drawing it covers — the same gesture
+ * happens on a thumbnail eight of which fit across a phone and on the fiche's
+ * full-height square, and a heart measured in pixels would be either a speck or
+ * the whole screen.
+ *
+ * Nothing here runs for a reader who asked for less motion. What answers them
+ * instead is the mark the tile keeps in its corner, which is the reason that
+ * mark exists at all.
+ */
+@keyframes like-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+
+  35% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+
+  50% {
+    transform: scale(1);
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@utility like-burst {
+  /*
+   * `forwards`, and it is not a detail: without it the element snaps back to
+   * its un-animated state — opaque, full size — for the frame between the last
+   * keyframe and React taking it down, which reads as the heart blinking once
+   * on its way out.
+   */
+  animation: like-burst 700ms ease-out forwards;
+
+  /*
+   * Nothing at all for a reader who asked for less motion — and `opacity` as
+   * well as `animation`, because a heart that merely stops being animated is a
+   * heart that appears at full size and disappears again, which is the jump
+   * they asked not to be shown rather than a gentler version of it. What
+   * answers them is the mark the tile keeps.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/*
+ * And the same like, seen from the button.
+ *
+ * A press of `LikeButton` already says everything — the heart fills, the count
+ * moves — so this is a beat rather than an announcement: one bump, no
+ * overshoot to speak of, over before the finger is off the button. It exists so
+ * the two ways of voting agree on what a like looks like; a gesture that bursts
+ * and a button that silently swaps an icon would read as two different verbs.
+ *
+ * On the way *into* liked only, which the component decides — there is nothing
+ * to celebrate about taking a vote back, and a bump on every render of an
+ * already-liked button is a twitch nobody asked for.
+ */
+@keyframes like-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  40% {
+    transform: scale(1.35);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@utility like-pop {
+  animation: like-pop 260ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

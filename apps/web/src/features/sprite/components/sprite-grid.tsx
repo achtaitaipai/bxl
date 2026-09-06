@@ -25,6 +25,13 @@ type SpriteGridProps = {
   isFetchingNextPage: boolean;
   /** Ignored result: see the same prop on `useInfiniteScroll`. */
   fetchNextPage: () => void | Promise<unknown>;
+  /**
+   * Passed straight through to every cell, where it is what turns the
+   * double-tap on — see `SpriteTile`. Read by the calling route, `features/auth`
+   * being the shell's alone; a route that hands nothing down gets a grid whose
+   * cells are links and nothing more.
+   */
+  ensureSession?: () => Promise<string | null>;
 };
 
 /*
@@ -58,6 +65,7 @@ export function SpriteGrid({
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
+  ensureSession,
 }: SpriteGridProps) {
   const { t } = useTranslations();
   // Read once for the whole grid and handed to every cell: it is what a sprite's
@@ -115,7 +123,11 @@ export function SpriteGrid({
           // one: the cells of a row share a top edge, so the scroller comes to
           // rest on the row rather than on whichever cell it was nearest.
           <li key={sprite.id} className="snap-start">
-            <SpriteTile sprite={sprite} from={from} />
+            <SpriteTile
+              sprite={sprite}
+              from={from}
+              ensureSession={ensureSession}
+            />
           </li>
         ))}
       </ul>

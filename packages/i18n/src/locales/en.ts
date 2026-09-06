@@ -212,6 +212,7 @@ export const en = {
   'sprite.like.error': 'Could not vote: {{message}}',
   'sprite.like.see': 'See who liked it',
   'sprite.like.empty': 'Nobody has liked this sprite yet.',
+  'sprite.like.liked': 'Liked',
 
   // The palette, index-aligned with `PIXEL_COLOR_NAMES` in @repo/ui: a swatch
   // is a button with no text, so this is all a screen reader has to go on.

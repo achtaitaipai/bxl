@@ -188,6 +188,9 @@ function Profile() {
           hasNextPage={list.hasNextPage}
           isFetchingNextPage={list.isFetchingNextPage}
           fetchNextPage={list.fetchNextPage}
+          // The same `ensure` the menu's report dialog is handed: one session
+          // opener for the page, which is what makes it the route's.
+          ensureSession={ensure}
         />
       </div>
     </main>

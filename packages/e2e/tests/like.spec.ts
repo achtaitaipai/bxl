@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
+import { openSprite } from '#feed';
 
 // Its own account rather than one of the seed's: the demo accounts have no
 // credential behind them any more — Google is the only door and a seed cannot
@@ -30,9 +31,10 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
   ).toBeVisible();
 
   await page.goto('/');
+
   // A drawing is voted on at its own address: the grid on the home shows the
   // sprite and its title, and its one link is the way to the rest.
-  await page.getByRole('article').first().getByRole('link').click();
+  await openSprite(page);
 
   // Toggled from whatever it finds rather than from an assumed state. A brand
   // new account has voted on nothing, so this reads false today — and the spec
@@ -136,4 +138,30 @@ test('a signed-in reader can like and unlike a sprite', async ({ page }) => {
     'aria-label',
     wasPressed ? t('sprite.like.remove') : t('sprite.like.add'),
   );
+
+  // And the other way to cast the same vote, which is a gesture rather than a
+  // control: a double-tap on a cell of the grid, without opening it.
+  //
+  // Last rather than first, and that is not tidiness. The flow above reads its
+  // starting state off this very sprite — the first cell of the feed is the one
+  // it followed — so a vote cast before it would be the state it thinks it
+  // found, and the list it counts at the end would be one row longer than the
+  // number beside it.
+  await page.goto('/');
+  const tile = page.getByRole('article').first();
+  // Asserted on the mark the cell keeps rather than on the burst that announces
+  // it: the burst is seven hundred milliseconds of `aria-hidden` decoration,
+  // and the mark is the state. Counted rather than seen — its word is
+  // `sr-only`, which is a box a pixel across.
+  const tileLiked = tile.getByText(t('sprite.like.liked'));
+  const marked = (await tileLiked.count()) > 0;
+
+  // Both directions, since the gesture is the whole vote: one double-tap moves
+  // it, the next puts it back — which is also what leaves the fixture as it was
+  // found, no trip through the fiche needed.
+  await tile.dblclick();
+  await expect(tileLiked).toHaveCount(marked ? 0 : 1);
+
+  await tile.dblclick();
+  await expect(tileLiked).toHaveCount(marked ? 1 : 0);
 });

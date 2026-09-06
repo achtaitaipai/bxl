@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { ficheDialog } from '#studio';
+import { openSprite } from '#feed';
 
 // The like and fork counts are the seed's, so their controls are found by the
 // shape of their accessible name rather than by its value — the same regex
@@ -44,7 +45,7 @@ test.describe('a sprite at its own address', () => {
     await page.goto('/');
     // A cell of the grid carries one link, whatever the sprite is called — see
     // the test above, which is the one that pins what it is named after.
-    await page.getByRole('article').first().getByRole('link').click();
+    await openSprite(page);
 
     const address = new URL(page.url()).pathname;
 
@@ -107,7 +108,10 @@ test.describe('a sprite at its own address', () => {
         (cell) => cell.getBoundingClientRect().top > 200,
       ),
     );
-    await page.getByRole('article').nth(onScreen).getByRole('link').click();
+    await openSprite(
+      page,
+      page.getByRole('article').nth(onScreen).getByRole('link'),
+    );
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // Nothing of the reader's own browsing is in the address they might share.
     expect(new URL(page.url()).search).toBe('');
@@ -124,7 +128,7 @@ test.describe('a sprite at its own address', () => {
     page,
   }) => {
     await page.goto('/');
-    await page.getByRole('article').first().getByRole('link').click();
+    await openSprite(page);
 
     // One shape in every state: a toggle, pressed by nobody, and ready to be
     // pressed. It used to be a link to `/sign-in` carrying the sprite's id in
@@ -147,7 +151,7 @@ test.describe('a sprite at its own address', () => {
 
   test('hands its drawing to the editor', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('article').first().getByRole('link').click();
+    await openSprite(page);
 
     // The drawing travels in the URL rather than as an id, so the editor opens
     // on it without a second read — 64 characters of palette digits and
@@ -197,7 +201,7 @@ test.describe('a sprite at its own address', () => {
 
   test('opens the list of who liked it, signed out', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('article').first().getByRole('link').click();
+    await openSprite(page);
 
     // The count is a control of its own beside the heart — the heart is what a
     // signed-out visitor is sent to sign-in by, this is not. It shows a bare
@@ -298,7 +302,7 @@ test.describe('a sprite at its own address', () => {
 
   test('offers the drawing at four sizes', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('article').first().getByRole('link').click();
+    await openSprite(page);
 
     // Behind « ⋯ » now rather than behind its own button: download shares one
     // menu with share, copy link and report — see `SpriteMenu`. And behind one

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { t } from '@repo/i18n';
 import { openAccount } from '#sign-in';
 import { saves } from '#studio';
+import { openSprite } from '#feed';
 
 /**
  * A drawing of one's own, published.
@@ -93,7 +94,7 @@ test('an author is told about a like without reloading', async ({
   await expect(reader).toHaveURL('/');
 
   await reader.goto(profileUrl);
-  await reader.getByRole('article').first().getByRole('link').click();
+  await openSprite(reader);
 
   const like = reader.locator('article button[aria-pressed]');
   await expect(like).toBeVisible();
@@ -200,7 +201,7 @@ test('an upgraded guest is still told, on the same tab', async ({
   ).toBeVisible();
 
   await reader.goto(profileUrl);
-  await reader.getByRole('article').first().getByRole('link').click();
+  await openSprite(reader);
 
   const like = reader.locator('article button[aria-pressed]');
   await expect(like).toHaveAttribute('aria-pressed', 'false');

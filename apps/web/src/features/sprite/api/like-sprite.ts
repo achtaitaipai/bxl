@@ -1,8 +1,11 @@
+import { useCallback, useState } from 'react';
 import type { InfiniteData } from '@tanstack/react-query';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SpriteListItem } from '@repo/api';
+import { useTranslations } from '@repo/i18n/react';
 
 import { trpc, trpcClient } from '#/lib/trpc';
+import { apiErrorMessage } from '#/utils/api-error';
 
 /**
  * As much of a cached page as this file touches. `setQueriesData` does not read
@@ -170,4 +173,74 @@ export function useToggleSpriteLike() {
       void queryClient.invalidateQueries(trpc.sprite.likers.pathFilter());
     },
   });
+}
+
+type LikeVoteOptions = {
+  spriteId: string;
+  /**
+   * Opens a session for whoever has none, and answers with `null` when there is
+   * one — or with the reason there is not, worded and ready to be shown.
+   *
+   * Handed in rather than read here: `useEnsureSession` lives in
+   * `features/auth`, which a feature never reaches into. The route is the seam,
+   * and it is the route that owns the one hook two controls may share.
+   */
+  ensureSession: () => Promise<string | null>;
+};
+
+/**
+ * A vote, session and all — everything between the gesture and the mutation.
+ *
+ * Two controls make this call now: the button, which toggles, and the
+ * double-tap, which only ever likes. What they have in common is a short
+ * sequence that is easy to get subtly wrong, so it is written once:
+ *
+ * - **The session first, and the vote only if it worked.** Not the order they
+ *   happen in but the order they *must* happen in: the optimistic patch above
+ *   moves the number on screen the moment the mutation starts, so a vote
+ *   started before a sign-in that is about to be refused would show the reader
+ *   something that is not going to happen.
+ * - **One press at a time.** `pending` covers the sign-in as well as the
+ *   mutation, and the second half is the reason: Better Auth refuses a second
+ *   `/sign-in/anonymous` only when it finds a session that is *already*
+ *   anonymous, and two presses from a reader who has none yet carry no cookie
+ *   for it to find. Both would be honoured, and the second guest would inherit
+ *   the vote.
+ * - **The failure belongs to the press that produced it.** Cleared at the head
+ *   of every call, so what is here is always the current gesture's — where
+ *   `toggle.error` is whatever the last mutation left behind, and a press that
+ *   never reached the mutation has not touched it. The session's reason comes
+ *   first for the same reason: it is the more recent of the two.
+ *
+ * The sentence *around* the reason belongs to whoever owns the control, which
+ * is why this hands back the reason bare.
+ */
+export function useLikeVote({ spriteId, ensureSession }: LikeVoteOptions) {
+  const { t } = useTranslations();
+  const { mutate, isPending, error } = useToggleSpriteLike();
+  const [openingSession, setOpeningSession] = useState(false);
+  const [sessionFailure, setSessionFailure] = useState<string | null>(null);
+
+  const vote = useCallback(
+    (liked: boolean) => {
+      void (async () => {
+        setSessionFailure(null);
+        setOpeningSession(true);
+        const refused = await ensureSession();
+        setOpeningSession(false);
+
+        if (refused) setSessionFailure(refused);
+        else mutate({ id: spriteId, liked });
+      })();
+    },
+    // `mutate` is the stable half of what `useToggleSpriteLike` hands back, and
+    // the only half this closes over.
+    [ensureSession, spriteId, mutate],
+  );
+
+  return {
+    vote,
+    pending: openingSession || isPending,
+    failure: sessionFailure ?? (error && apiErrorMessage(t, error)) ?? null,
+  };
 }

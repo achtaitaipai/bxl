@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { t } from '@repo/i18n';
+import { openSprite } from '#feed';
 
 // Read off the attribute rather than off the transform: the bars are mid-slide
 // for 200ms after every flip, and what this spec is about is the decision, not
@@ -101,7 +102,10 @@ test.describe('the top chrome', () => {
         (cell) => cell.getBoundingClientRect().top > 200,
       ),
     );
-    await page.getByRole('article').nth(onScreen).getByRole('link').click();
+    await openSprite(
+      page,
+      page.getByRole('article').nth(onScreen).getByRole('link'),
+    );
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     // In place on arrival, and it never travelled to get there.
