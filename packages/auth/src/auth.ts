@@ -383,8 +383,10 @@ export const auth = betterAuth({
       // site offers, and the counter is keyed by IP, so five a minute is five
       // people in an office or a classroom before the sixth is turned away from
       // the one thing they were invited to do. Same reasoning as the callback
-      // above, and the same number.
-      '/sign-in/anonymous': { window: 60, max: 20 },
+      // above, and above its number: this is the only one of the three a burst
+      // of *first-time* readers arrives at, so it is the one where a shared
+      // address is worth the extra headroom.
+      '/sign-in/anonymous': { window: 60, max: 30 },
       // The suite's provider answers on two paths of its own — `genericOAuth`
       // mounts `/sign-in/oauth2` and `/oauth2/callback/:id`, not the two above —
       // and they are mounted only when it is. Without a rule of their own they

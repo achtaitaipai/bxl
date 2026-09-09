@@ -53,8 +53,8 @@ import { useSignInAnonymous } from '#/features/auth/api/sign-in-anonymous';
  * is not proceed and say so where the button is.
  *
  * The reason rather than a boolean, and it is the guest limiter that decides
- * it: `/sign-in/anonymous` allows twenty per window per address, and what
- * Better Auth answers a twenty-first with is « try again in 43 seconds » —
+ * it: `/sign-in/anonymous` allows thirty per window per address, and what
+ * Better Auth answers a thirty-first with is « try again in 43 seconds » —
  * which is the whole of what the reader can act on. A boolean leaves each
  * button to invent a sentence of its own, and every one of them would be
  * « something went wrong ».
