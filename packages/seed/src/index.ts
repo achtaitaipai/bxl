@@ -26,7 +26,7 @@ import {
   NOTIFICATION_FORK,
   NOTIFICATION_LIKE,
 } from '@repo/contract/notification';
-import { SPRITE_LICENSE } from '@repo/contract/sprite';
+import { SPRITE_LICENSE, searchKey } from '@repo/contract/sprite';
 import { handleFromName, randomAvatarSeed } from '@repo/contract/profile';
 import { SPRITES } from '#data/sprites';
 import { DEMO_USERS } from '#data/users';
@@ -276,6 +276,9 @@ async function seed() {
       // slug belongs to, resolved below once every row has one.
       title: entry.title,
       slug: entry.slug,
+      // Derived like `createSprite` derives it, so a seeded sprite is found by
+      // its title rather than by whatever slug the list happens to give it.
+      searchKey: searchKey(entry.title),
       pixels: entry.pixels,
       category: entry.category,
       id: crypto.randomUUID(),

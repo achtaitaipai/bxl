@@ -107,6 +107,13 @@ export const sprite = sqliteTable(
     // is an address, and re-deriving it on a retitle would break every link
     // already shared. `@repo/api` owns the derivation and the suffixing.
     slug: text('slug').notNull(),
+    // What the search matches: the title folded by `searchKey` in
+    // `@repo/contract/sprite`, the function the query goes through too. Its own
+    // column because the slug, which the search used to read, stays put on a
+    // retitle — and a renamed sprite went on answering to its old name. This
+    // one moves with the title. No default, so that an insert which forgets it
+    // is a type error rather than a sprite nobody can find.
+    searchKey: text('search_key').notNull(),
     // The drawing: 64 characters, one per pixel, read row by row. Deliberately
     // no CHECK — expressing "64 characters from an eleven-symbol alphabet" in
     // SQLite takes a `glob` pattern no reader would thank us for, and the zod

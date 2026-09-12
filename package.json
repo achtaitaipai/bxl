@@ -15,6 +15,7 @@
     "gen": "turbo gen",
     "worktree": "bash scripts/worktree.sh",
     "moderator": "pnpm --filter @repo/server moderator",
+    "search-keys": "pnpm --filter @repo/server search-keys",
     "auth:generate": "better-auth generate --config packages/auth/src/auth.ts --output packages/db/src/schema/auth.ts --yes",
     "db:generate": "turbo run db:generate",
     "db:migrate": "turbo run db:migrate",

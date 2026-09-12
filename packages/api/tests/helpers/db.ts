@@ -1,6 +1,10 @@
 import { db } from '@repo/db';
 import { sprite, user, userProfile } from '@repo/db/schema';
-import { SPRITE_LICENSE, SPRITE_PUBLISHED } from '@repo/contract/sprite';
+import {
+  SPRITE_LICENSE,
+  SPRITE_PUBLISHED,
+  searchKey,
+} from '@repo/contract/sprite';
 import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
 import { sql } from 'drizzle-orm';
 
@@ -180,12 +184,16 @@ export async function createSpriteRow(
   // The column's own default, read here because the licence below follows from
   // it and this insert has not reached the database yet.
   const status = values.status ?? SPRITE_PUBLISHED;
+  // Read here for the same reason: the search key follows from it, and a
+  // fixture given a title has to be found by it the way a created sprite is.
+  const title = values.title ?? `Sprite ${n}`;
 
   const [row] = await db
     .insert(sprite)
     .values({
-      title: `Sprite ${n}`,
+      title,
       slug: `sprite-${n}`,
+      searchKey: searchKey(title),
       pixels: pixelsFor(n),
       category: 'objects',
       // Stamped the way the service stamps it, so a fixture is a row the app

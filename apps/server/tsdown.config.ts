@@ -4,11 +4,16 @@ import { defineConfig } from 'tsdown';
 // inlines them. Real dependencies (hono, @libsql/client, better-auth...) stay
 // external and are resolved from node_modules at runtime, as usual.
 export default defineConfig({
-  // Three entries, one image: `index` serves, `migrate` applies the committed
-  // SQL and exits, `moderator` grants the one role this app has. A release step
-  // runs the second before any replica starts the first; the third is run by
-  // hand, by somebody who has decided to trust somebody.
-  entry: ['./src/index.ts', './src/migrate.ts', './src/moderator.ts'],
+  // Four entries, one image: `index` serves, `migrate` applies the committed
+  // SQL and exits, `moderator` grants the one role this app has, `search-keys`
+  // recomputes what the search matches. A release step runs the second before
+  // any replica starts the first; the last two are run by hand.
+  entry: [
+    './src/index.ts',
+    './src/migrate.ts',
+    './src/moderator.ts',
+    './src/search-keys.ts',
+  ],
   format: 'esm',
   outDir: './dist',
   clean: true,

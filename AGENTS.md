@@ -135,6 +135,7 @@ pnpm storybook      # @repo/ui
 pnpm gen            # turbo gen — see Generators above
 pnpm worktree <branch>  # scripts/worktree.sh — see below
 pnpm moderator <email>  # grants the moderator role; --revoke takes it back
+pnpm search-keys    # recomputes every sprite's search key; --dry-run counts
 
 pnpm test           # vitest, @repo/api against a real SQLite
 pnpm test:e2e       # playwright smoke, @repo/e2e

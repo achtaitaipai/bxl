@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { fold } from '#slug';
 
 /**
  * The category vocabulary. It lives here rather than in `@repo/db` because it
@@ -207,6 +208,23 @@ export const spriteSearchInput = z
   .trim()
   .min(1)
   .max(SEARCH_MAX_LENGTH);
+
+/**
+ * What the search compares: a title, or a query, folded to one alphabet.
+ *
+ * One function for both sides is the whole point. SQLite's LIKE folds ASCII case
+ * and nothing else, so « cafe » finds « Café » only once both have been through
+ * `fold`. `@repo/api` stores this on every write that sets a title and applies
+ * it to the query on the way in; the seed stores it like any other insert.
+ *
+ * No fallback, unlike a slug: a query that folds away to nothing has to stay
+ * nothing. Capped at the slug's length rather than the title's, because a
+ * folded title can outgrow the typed one (« œ » becomes two letters), and a key
+ * cut short would lose the end of the name.
+ */
+export function searchKey(text: string): string {
+  return fold(text, SLUG_MAX_LENGTH);
+}
 
 export const listSpritesInput = z.object({
   category: spriteCategoryInput.optional(),

@@ -23,6 +23,7 @@ import {
   SLUG_MAX_LENGTH,
   SPRITE_LICENSE,
   SPRITE_PUBLISHED,
+  searchKey,
   spriteId,
 } from '@repo/contract/sprite';
 import { fold } from '@repo/contract/slug';
@@ -491,23 +492,25 @@ function toSpriteItem(row: SpriteRow) {
 export type SpriteListItem = ReturnType<typeof toSpriteItem>;
 
 /**
- * « The title contains this », compared on the slug.
+ * « The title contains this », compared on the folded key.
  *
  * Not on `title`: SQLite's LIKE folds ASCII case and nothing else — no accents,
- * no collation to borrow — so « cafe » would not find « Café » there. The
- * slug is the title already folded, and `fold` is the very function that
- * produced it, so both sides of the comparison speak one alphabet. Neither `%`
- * nor `_` survives `fold`, so the pattern has nothing to escape against — the
- * same reason `claimSlug` gives further down.
+ * no collation to borrow — so « cafe » would not find « Café » there.
+ * `search_key` is the title already folded by `searchKey`, the very function
+ * applied to the query here, so both sides of the comparison speak one
+ * alphabet. Nor on the slug, which it used to be: the slug is the title as it
+ * stood at creation and never moves, so a renamed sprite went on answering to
+ * its old name. Neither `%` nor `_` survives `fold`, so the pattern has nothing
+ * to escape against — the same reason `claimSlug` gives further down.
  *
  * A query that folds away to nothing — punctuation, emoji, a script this strips
- * — filters on nothing rather than on the empty string, which every slug
+ * — filters on nothing rather than on the empty string, which every key
  * contains.
  */
 function matchesQuery(q: string | undefined) {
-  const folded = q ? fold(q, SLUG_MAX_LENGTH) : '';
+  const folded = q ? searchKey(q) : '';
 
-  return folded ? like(sprite.slug, `%${folded}%`) : undefined;
+  return folded ? like(sprite.searchKey, `%${folded}%`) : undefined;
 }
 
 /**
@@ -1278,6 +1281,7 @@ export async function createSprite({
       .values({
         ...values,
         slug,
+        searchKey: searchKey(input.title),
         authorId,
         // The drawing this one was started from, kept only if it is still one
         // the author could have started from. Dropped rather than refused when
@@ -1389,14 +1393,20 @@ export async function updateSprite({
     //
     // The slug is not among `values` and is not recomputed here: it is the
     // sprite's address, and re-deriving it from a corrected title would break
-    // every link already shared. Retitling is free; the address is not.
+    // every link already shared. Retitling is free; the address is not. The
+    // search key is the opposite case: it is what the title is found by, so it
+    // follows the title wherever the author takes it.
     //
     // The ownership predicate stays in the WHERE clause even though the SELECT
     // above already settled it: it costs nothing, and it is what a reader of
     // this statement alone learns the rule from.
     const [row] = await tx
       .update(sprite)
-      .set({ ...values, ...(pixels !== undefined && { pixels }) })
+      .set({
+        ...values,
+        searchKey: searchKey(values.title),
+        ...(pixels !== undefined && { pixels }),
+      })
       .where(ownSprite(id, userId))
       .returning({ id: sprite.id });
 

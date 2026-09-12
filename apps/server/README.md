@@ -365,6 +365,27 @@ already open: `session.cookieCache` holds a signed copy for five minutes. So the
 sequence is **sign in with Google, run this, sign in again** — reloading is not
 enough.
 
+### Recomputing the search keys
+
+```sh
+pnpm search-keys             # from a checkout
+pnpm search-keys --dry-run   # counts what would change, writes nothing
+node dist/search-keys.mjs    # in the image
+```
+
+The search matches `sprite.search_key`, the title folded by `searchKey` in
+`@repo/contract/sprite`. `@repo/api` writes it with every title, so this has
+nothing to do in the ordinary run of things. It exists for the rows that code
+did not write: the ones migration `0015` backfilled in SQL, where `fold` has no
+spelling and the key is an approximation. **Run it once after deploying that
+migration.** It is idempotent — a second run finds nothing to change — and it
+is also what to run if `fold` itself ever changes.
+
+A fourth tsdown entry, for the reason `moderator` is one. It works in a single
+transaction, so a rename landing mid-run cannot be overwritten with the key of
+the title it replaced, and it leaves `updated_at` alone: recomputing an index is
+not the author editing their sprite.
+
 ### What the container must be given
 
 Under `NODE_ENV=production` every local default is dropped, so `DATABASE_URL`,

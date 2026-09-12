@@ -10,6 +10,7 @@ import {
   createSpriteRow,
   createUser,
   TEST_AVATAR_SEED,
+  testPixels,
 } from '#tests/helpers/db';
 
 // Two sprites tie on `likeCount`, two of those also tie on `createdAt`:
@@ -254,7 +255,7 @@ describe('sprite.list search', () => {
     await titled(author.id, 'Chat noir', 'chat-noir');
 
     // Neither the accent nor the case survives on either side — which is the
-    // whole reason the match is made against the slug rather than the title.
+    // whole reason the match is made against a folded key rather than the title.
     const { items } = await caller().sprite.list({
       limit: 50,
       q: 'CHATEAU',
@@ -270,6 +271,30 @@ describe('sprite.list search', () => {
     const { items } = await caller().sprite.list({ limit: 50, q: 'fort' });
 
     expect(items.map((item) => item.id)).toEqual([castle.id]);
+  });
+
+  it('follows a rename to the new title and lets go of the old one', async () => {
+    const author = await createUser();
+    const as = caller(sessionFor(author));
+    const created = await as.sprite.create({
+      title: 'Château fort',
+      pixels: testPixels(),
+      category: 'objects',
+    });
+
+    await as.sprite.update({
+      id: created.id,
+      title: 'Donjon',
+      category: 'objects',
+    });
+
+    // The slug is still `chateau-fort` — it is an address, and stays put —
+    // which is exactly why the search cannot be made against it.
+    const renamed = await caller().sprite.list({ limit: 50, q: 'donjon' });
+    const former = await caller().sprite.list({ limit: 50, q: 'chateau' });
+
+    expect(renamed.items.map((item) => item.id)).toEqual([created.id]);
+    expect(former.items).toEqual([]);
   });
 
   it('answers an empty feed when nothing matches', async () => {

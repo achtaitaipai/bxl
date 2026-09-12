@@ -20,6 +20,7 @@
     "start": "node dist/index.mjs",
     "migrate": "node dist/migrate.mjs",
     "moderator": "tsx src/moderator.ts",
+    "search-keys": "tsx src/search-keys.ts",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit"
   },
