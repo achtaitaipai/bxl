@@ -286,6 +286,33 @@ test.describe('the public feed', () => {
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
+  test('validates the search with the suggestion picked', async ({ page }) => {
+    await page.goto('/');
+
+    await page
+      .getByRole('button', { name: t('home.searchOpen'), exact: true })
+      .click();
+    const search = page.getByRole('combobox', {
+      name: t('home.searchLabel'),
+      exact: true,
+    });
+    await search.fill('cafe');
+
+    // Picking is committing: no button to press after it, and the dialog is
+    // gone with the click.
+    await page.getByRole('option').filter({ hasText: 'Café' }).click();
+    await expect(search).toBeHidden();
+
+    // The title rather than the letters that led to it — read off the parsed
+    // address, since the accent reaches the URL percent-encoded.
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('q'))
+      .toBe('Café');
+    await expect(
+      page.getByRole('article').getByRole('heading', { name: 'Café' }),
+    ).toBeVisible();
+  });
+
   test('commits on Enter, and dismissing leaves the query alone', async ({
     page,
   }) => {

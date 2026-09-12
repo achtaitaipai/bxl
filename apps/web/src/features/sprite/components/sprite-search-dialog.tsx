@@ -43,13 +43,15 @@ type SpriteSearchDialogProps = {
  *
  * That single commit is what this component is really made of. There is no
  * two-way agreement to keep with the URL any more, no flush on the way out and
- * no debounce racing a route change: `typed` is local until the form is
- * submitted, and the address is written once, by the submit. The debounce that
- * remains serves the suggestions alone, which are a read.
+ * no debounce racing a route change: `typed` is local until it is committed,
+ * and the address is written once, by the commit. The debounce that remains
+ * serves the suggestions alone, which are a read.
  *
- * A suggestion is a completion rather than a destination — picking one puts its
- * title in the field and leaves the reader on the same gesture, free to validate
- * or keep typing. Going to a drawing is what the wall behind is for.
+ * Picking a suggestion is a commit too: the reader who points at a title has
+ * said what they are looking for, and filling the field only to make them press
+ * the button beside it was a second click asking the same question. It still
+ * searches rather than navigates — the wall behind narrows to that title, and
+ * going to a drawing is what the wall is for.
  *
  * It is one column and not a card with a list under it. The rule this keeps: a
  * dialog is a box, and nothing may hang outside it. The suggestions are the
@@ -154,19 +156,23 @@ function SpriteSearchForm({
     [suggestions.data],
   );
 
+  const commit = (q: string) => {
+    // Absent rather than empty, so a field submitted blank leaves no `q=`
+    // behind — and clears the one that was there.
+    onSearch(q.trim() || undefined);
+    onClose();
+  };
+
   return (
     // A form rather than a click handler, so Enter in the field commits without
     // being wired to. Ark leaves that key alone unless a row is highlighted —
     // picking a suggestion prevents the default to say the press was spent on
-    // the list — so the Enter that fills the field never also submits it, and
-    // the reader always validates a query they have seen.
+    // the list — so an Enter on a row commits once, through `onSelect`, and
+    // never also submits.
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        // Absent rather than empty, so a field submitted blank leaves no `q=`
-        // behind — and clears the one that was there.
-        onSearch(typed.trim() || undefined);
-        onClose();
+        commit(typed);
       }}
     >
       <Combobox
@@ -223,6 +229,9 @@ function SpriteSearchForm({
         maxLength={SEARCH_MAX_LENGTH}
         inputValue={typed}
         onInputValueChange={setTyped}
+        // The title rather than `typed`: by the time Ark reports the pick, the
+        // field's state still holds the letters that led to it.
+        onSelect={(item) => commit(item.label)}
       >
         {(item) => (
           <>

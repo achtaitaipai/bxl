@@ -246,8 +246,9 @@ Three consequences, each load-bearing:
   a field writing the URL on every pause would be narrowing a feed nobody can
   see behind the backdrop, and would leave a reader who changed their mind with
   a filter they never asked for. The debounce that remains serves the
-  suggestions alone. A suggestion is a completion, not a destination: picking
-  one fills the field and leaves the reader on the same gesture.
+  suggestions alone. Picking a suggestion validates too, with its title — a
+  search rather than a destination: the wall narrows to it, and the drawing
+  itself is one more click on the wall.
 - The categories open **over** the wall, not under the line, because
   `--app-toolbar` has to stay one number while the page is being read.
 - « Draw a sprite » lives in `app-header`, not here: it is the action of the
