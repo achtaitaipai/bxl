@@ -5,6 +5,7 @@ import { notificationRouter } from '#features/notification/router';
 import { profileRouter } from '#features/profile/router';
 import { reportRouter } from '#features/report/router';
 import { spriteRouter } from '#features/sprite/router';
+import { statsRouter } from '#features/stats/router';
 
 export const appRouter = router({
   health: healthRouter,
@@ -13,6 +14,7 @@ export const appRouter = router({
   profile: profileRouter,
   report: reportRouter,
   sprite: spriteRouter,
+  stats: statsRouter,
 });
 
 export type AppRouter = typeof appRouter;

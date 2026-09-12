@@ -486,6 +486,7 @@ hand.
 | `/sprites/new`            | `sprites.new.tsx`                           |
 | `/sprites/$spriteId/edit` | `_authenticated/sprites.$spriteId.edit.tsx` |
 | `/notifications`          | `_authenticated/notifications.tsx`          |
+| `/stats`                  | `_authenticated/stats.tsx`                  |
 
 `_authenticated.tsx` is a pathless layout route: everything under
 `_authenticated/` inherits its guard, so a protected page never renders for a

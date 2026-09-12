@@ -1,0 +1,1 @@
+ALTER TABLE `daily_visit` ADD `returning_count` integer DEFAULT 0 NOT NULL;

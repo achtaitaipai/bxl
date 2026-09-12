@@ -37,6 +37,9 @@ src/
     ├── moderation/
     │   ├── router.ts
     │   └── service.ts
+    ├── stats/               # daily counts for moderators, and the visit ping
+    │   ├── router.ts
+    │   └── service.ts
     └── sprite/
         ├── preview.ts       # the link preview's read — see below
         ├── preview-image.ts # and its picture, as PNG bytes
@@ -241,6 +244,20 @@ anyway.
 What a moderator can do is take a drawing out of the world and close an
 account, and undo either. `features/moderation` is four mutations and no query:
 what they look at is the site itself, with the banned rows left in.
+
+`features/stats` holds the queries a moderator has that the site does not
+answer anyway. `stats.daily` counts, per UTC day, the sprites published and the
+authors behind them, the likes, the accounts opened — read off the rows as they
+are now, so a deletion takes its day's count down with it — and the visitors,
+from `daily_visit`. Beside the days it counts the range's authors once more, as
+a whole: the one total the days do not add up to. `stats.totals` adds the same rows up since the beginning;
+`stats.categories` and `stats.topSprites` break the range down by category and
+by the likes a sprite got in it, leaving out what the public cannot see.
+
+`daily_visit` is two counters per day — visitors, and how many of them had been
+counted on an earlier day — fed by `stats.recordVisit`, a public mutation the
+browser calls at most once a day with that one boolean. It holds no id of any
+kind.
 
 ### The rule, in one place
 

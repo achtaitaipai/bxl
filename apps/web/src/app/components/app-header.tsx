@@ -17,6 +17,7 @@ import {
   PIXEL_PALETTE,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
+import { USER_ROLE_MODERATOR } from '@repo/contract/moderation';
 
 import { CHROME_BAR_CLASS } from '#/app/chrome';
 import { useSession } from '#/features/auth/api/session';
@@ -86,6 +87,9 @@ export function AppHeader() {
 
   const account = session.data?.user;
   const isGuest = Boolean(account?.isAnonymous);
+  // Only decides whether the stats item is drawn; the page and the query each
+  // check the role again, the query against the row rather than this cache.
+  const isModerator = account?.role === USER_ROLE_MODERATOR;
   /**
    * What the menu is named after: the reader, not their address.
    *
@@ -272,6 +276,13 @@ export function AppHeader() {
                             className={menuItemVariants()}
                           >
                             {t('header.myProfile')}
+                          </Link>
+                        </MenuItem>
+                      )}
+                      {isModerator && (
+                        <MenuItem value="stats" asChild>
+                          <Link to="/stats" className={menuItemVariants()}>
+                            {t('header.stats')}
                           </Link>
                         </MenuItem>
                       )}

@@ -9,7 +9,8 @@
     "./profile": "./src/profile.ts",
     "./report": "./src/report.ts",
     "./slug": "./src/slug.ts",
-    "./sprite": "./src/sprite.ts"
+    "./sprite": "./src/sprite.ts",
+    "./stats": "./src/stats.ts"
   },
   "imports": {
     "#*": [
