@@ -4,6 +4,12 @@ export type { AvatarViewProps } from '#components/avatar-view';
 export { Badge, badgeVariants } from '#components/badge';
 export type { BadgeProps } from '#components/badge';
 
+export { BarChart } from '#components/bar-chart';
+export type { BarChartProps } from '#components/bar-chart';
+
+export { BarList } from '#components/bar-list';
+export type { BarListProps } from '#components/bar-list';
+
 export { Button, buttonVariants } from '#components/button';
 export type { ButtonProps } from '#components/button';
 
