@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Button, ForkIcon, Tooltip, type Sprite } from '@repo/ui';
+import { Button, RemixIcon, Tooltip, type Sprite } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 import type { SpriteCategory } from '@repo/contract/sprite';
 
@@ -31,8 +31,8 @@ type ForkSpriteLinkProps = {
  * followed this through the sign-in screen and landed on the prefilled artboard
  * a page later; the studio is open now, and the session is opened by whichever
  * of its two buttons the author presses. An icon rather than the sentence it
- * used to be — the fiche now has four controls in one row, and « Started from
- * 7 times » beside it is the wording that says what this does.
+ * used to be — the fiche now has four controls in one row, and the tooltip,
+ * « Remix this drawing », is the wording that says what this does.
  */
 export function ForkSpriteLink({
   pixels,
@@ -51,7 +51,7 @@ export function ForkSpriteLink({
           search={{ sprite: pixels, title, category, from: spriteId }}
           aria-label={t('sprite.detail.duplicate')}
         >
-          <ForkIcon className="size-5" />
+          <RemixIcon className="size-5" />
         </Link>
       </Button>
     </Tooltip>

@@ -7,13 +7,13 @@ import {
   CloseIcon,
   DownloadIcon,
   FlagIcon,
-  ForkIcon,
   GridIcon,
   HeartIcon,
   LinkIcon,
   MoreIcon,
   PencilIcon,
   PlusIcon,
+  RemixIcon,
   SearchIcon,
   ShareIcon,
   SignatureIcon,
@@ -23,7 +23,7 @@ import {
 /**
  * The app's own glyphs, drawn in-house rather than pulled from an icon pack —
  * chrome glyphs with square caps to match the pixel voice, quoted glyphs
- * (heart, share, fork) with the rounded caps they are known by. An icon has no
+ * (heart, share, remix) with the rounded caps they are known by. An icon has no
  * size of its own: the caller's `className` is where the dimension lives.
  */
 const meta = {
@@ -42,7 +42,7 @@ const SET: { name: string; icon: React.ReactNode }[] = [
   { name: 'CloseIcon', icon: <CloseIcon className="size-5" /> },
   { name: 'HeartIcon', icon: <HeartIcon className="size-5" /> },
   { name: 'ShareIcon', icon: <ShareIcon className="size-5" /> },
-  { name: 'ForkIcon', icon: <ForkIcon className="size-5" /> },
+  { name: 'RemixIcon', icon: <RemixIcon className="size-5" /> },
   { name: 'BellIcon', icon: <BellIcon className="size-5" /> },
   { name: 'DownloadIcon', icon: <DownloadIcon className="size-5" /> },
   { name: 'PlusIcon', icon: <PlusIcon className="size-5" /> },

@@ -10,7 +10,7 @@ export type IconProps = ComponentProps<'svg'>;
  * they sit in the same pixel voice as the art they stand beside — a rounded
  * stock icon next to an 8×8 drawing looks borrowed. The glyphs that quote a
  * shape the reader already knows from elsewhere (the heart, the share sheet,
- * the fork) keep the rounded caps they are known by.
+ * the copy under the remix) keep the rounded caps they are known by.
  *
  * No size of its own: an icon is always sized by the control it sits in, so the
  * caller's `className` (`size-4`, `size-5`) is the one place a dimension lives.
@@ -89,7 +89,7 @@ export function ShareIcon(props: IconProps) {
 /**
  * The bell of the notification panel.
  *
- * Rounded, with the heart and the fork rather than with the chrome: it stands
+ * Rounded, with the heart and the remix rather than with the chrome: it stands
  * for a thing readers know from every other site they use, and a squared bell
  * would read as a different word. `filled` is what it wears while something is
  * waiting, so the badge beside it is a count and not the news itself.
@@ -114,19 +114,21 @@ export function BellIcon({
 }
 
 /**
- * Two branches leaving a commit — the glyph everyone has already learnt on
- * GitHub, which is what makes it readable without a word beside it.
+ * The remix: a drawing, and a new one taken from it. Borrowed from the copy
+ * glyph every desktop knows, with a plus on the front frame, because the
+ * control does exactly that: it copies the drawing into a new artboard.
+ *
+ * It replaces GitHub's fork, which only reads as a word to people who have
+ * used GitHub. A site for drawing cannot count on that.
  */
-export function ForkIcon(props: IconProps) {
+export function RemixIcon(props: IconProps) {
   return (
     <Icon strokeLinecap="round" strokeLinejoin="round" {...props}>
-      {/* The three nodes: two above, one below. */}
-      <circle cx="6" cy="5" r="2.25" />
-      <circle cx="18" cy="5" r="2.25" />
-      <circle cx="12" cy="19" r="2.25" />
-      {/* And the fork itself — one trunk rising to a split. */}
-      <path d="M12 16.75V14a2 2 0 0 0-2-2H8a2 2 0 0 1-2-2V7.25" />
-      <path d="M12 14a2 2 0 0 1 2-2h2a2 2 0 0 0 2-2V7.25" />
+      {/* The original, behind — only the corner the copy leaves showing. */}
+      <path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2" />
+      {/* And the one about to be made, in front. */}
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M15 12v6M12 15h6" />
     </Icon>
   );
 }
@@ -258,7 +260,7 @@ export function PencilIcon(props: IconProps) {
  * Claiming a drawing nobody signed: a signature over its ruled line.
  *
  * Rounded caps, against the square-capped chrome it sits with in the menu — and
- * deliberately, for the reason the heart and the fork keep theirs: this is not a
+ * deliberately, for the reason the heart and the remix keep theirs: this is not a
  * tool, it is a hand. The stroke is one continuous curve rather than a legible
  * letter, because a signature read at 16px is a gesture and not a name.
  */
