@@ -60,8 +60,7 @@ src/
 │   │   └── components/
 │   ├── notification/
 │   │   ├── api/            # the list, the badge, the two marks, and the live stream
-│   │   ├── components/     # the bell and its panel, shared with /notifications
-│   │   └── format.ts       # « 5 minutes ago », which is how a stream reads
+│   │   └── components/     # the bell and its panel, shared with /notifications
 │   ├── profile/
 │   │   ├── api/            # the profile itself, its avatar, and the way back to one's own
 │   │   └── components/
@@ -74,13 +73,12 @@ src/
 │       ├── components/
 │       ├── constants.ts    # the wording key of each category, sort and colour
 │       ├── form.ts         # what an author fills in: schema, values, empty sprite
-│       ├── format.ts       # the byline's date, shared by the tile and the page
 │       ├── random-title.ts # « fluffy-aardvark », the name a new drawing opens with
 │       ├── tile-size.ts    # how big the home draws its grid — steps, default, classes
 │       └── words/          # the word lists random-title reads — see its own README
 ├── hooks/                  # shared hooks — incl. use-back-to, the way out of a page
 ├── lib/                    # third-party seams only: trpc, query-client
-└── utils/                  # pure helpers: document-title, favicon, preview-image, form-validation
+└── utils/                  # pure helpers: document-title, favicon, format-date, preview-image, form-validation
 ```
 
 Folders bulletproof-react prescribes but this app does not have yet —

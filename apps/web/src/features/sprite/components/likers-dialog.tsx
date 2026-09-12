@@ -4,9 +4,9 @@ import { AvatarView, ErrorText, Tooltip } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useSpriteLikersQuery } from '#/features/sprite/api/get-sprite-likers';
-import { formatSpriteDate } from '#/features/sprite/format';
 import { ListDialog, ListDialogMore } from '#/components/list-dialog';
 import { apiErrorMessage } from '#/utils/api-error';
+import { formatDate } from '#/utils/format-date';
 
 /** The avatar and the name, laid out the same whether or not they are a link. */
 const FACE_CLASS = 'flex min-w-0 flex-1 items-center gap-3';
@@ -123,7 +123,7 @@ export function LikersDialog({ spriteId, likeCount }: LikersDialogProps) {
                   <span className={FACE_CLASS}>{face}</span>
                 )}
                 <span className="shrink-0 font-mono text-label tracking-[0.12em] text-muted-foreground uppercase">
-                  {formatSpriteDate(liker.likedAt)}
+                  {formatDate(liker.likedAt)}
                 </span>
               </li>
             );

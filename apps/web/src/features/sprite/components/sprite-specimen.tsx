@@ -6,7 +6,6 @@ import { useTranslations } from '@repo/i18n/react';
 import { SPRITE_DRAFT } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
-import { formatSpriteDate } from '#/features/sprite/format';
 import { ForkSpriteLink } from '#/features/sprite/components/fork-sprite-link';
 import { ForksDialog } from '#/features/sprite/components/forks-dialog';
 import { LikeBurst } from '#/features/sprite/components/like-burst';
@@ -16,6 +15,7 @@ import { useLikeVote } from '#/features/sprite/api/like-sprite';
 import { useLikeGesture } from '#/features/sprite/like-gesture';
 import { useBackTo } from '#/hooks/use-back-to';
 import type { BackTo } from '#/hooks/use-back-to';
+import { formatDate } from '#/utils/format-date';
 
 type SpriteSpecimenProps = {
   sprite: SpriteDetail;
@@ -200,7 +200,7 @@ export function SpriteSpecimen({
           <span>{t('sprite.card.byline', { author: author.name })}</span>
         )}
         <span aria-hidden>·</span>
-        <span>{formatSpriteDate(createdAt)}</span>
+        <span>{formatDate(createdAt)}</span>
         {/* And, when there is one, the drawing this one was started from. Last
             in the row because it is the only item about another sprite: the
             three before it say what this drawing is, who made it and when, and

@@ -7,7 +7,7 @@ import {
 import { useTranslations } from '@repo/i18n/react';
 import { FlagIcon, SpriteView } from '@repo/ui';
 
-import { formatNotificationDate } from '#/features/notification/format';
+import { formatDate } from '#/utils/format-date';
 
 type NotificationItemProps = {
   notification: NotificationListItem;
@@ -189,7 +189,7 @@ function Line({
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-sm">{sentence}</span>
           <span className="font-mono text-label tracking-[0.12em] text-muted-foreground uppercase">
-            {formatNotificationDate(notification.createdAt)}
+            {formatDate(notification.createdAt)}
           </span>
         </span>
 
