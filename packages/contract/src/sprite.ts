@@ -19,7 +19,7 @@ export const SPRITE_CATEGORIES = [
 
 export type SpriteCategory = (typeof SPRITE_CATEGORIES)[number];
 
-export const TITLE_MIN_LENGTH = 3;
+export const TITLE_MIN_LENGTH = 2;
 
 /**
  * A product decision, like `NAME_MAX_LENGTH` in `#profile` is: the title is

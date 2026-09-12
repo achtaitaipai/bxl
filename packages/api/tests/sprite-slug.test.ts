@@ -85,10 +85,10 @@ describe('sprite.create slug', () => {
   });
 
   it('suffixes the fallback too', async () => {
-    // Two of them: `TITLE_MIN_LENGTH` counts UTF-16 units, and a single emoji
-    // is only two.
-    await expect(publish('🙂🙂')).resolves.toMatchObject({ slug: 'sprite' });
-    await expect(publish('🚀🚀')).resolves.toMatchObject({ slug: 'sprite-2' });
+    // A single emoji is enough: `TITLE_MIN_LENGTH` counts UTF-16 units, and one
+    // is two of them.
+    await expect(publish('🙂')).resolves.toMatchObject({ slug: 'sprite' });
+    await expect(publish('🚀')).resolves.toMatchObject({ slug: 'sprite-2' });
   });
 });
 
