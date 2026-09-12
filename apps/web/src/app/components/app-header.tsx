@@ -10,7 +10,7 @@ import {
   MenuPortal,
   MenuPositioner,
   MenuTrigger,
-  PlusIcon,
+  PencilIcon,
   menuContentVariants,
   menuItemVariants,
   PIXEL_COLOR_NAMES,
@@ -204,7 +204,7 @@ export function AppHeader() {
           {!atTheDoor && (
             <Button size="sm" asChild className="shrink-0">
               <Link to="/sprites/new" aria-label={t('header.newSprite')}>
-                <PlusIcon className="size-3.5 shrink-0" />
+                <PencilIcon className="size-4 shrink-0" />
                 <span className="hidden sm:inline">
                   {t('header.newSprite')}
                 </span>

@@ -33,7 +33,7 @@ export const en = {
   'app.previewAlt': "A wall of sprites drawn on Baxel's eight by eight canvas.",
 
   // Header
-  'header.newSprite': 'Draw a sprite',
+  'header.newSprite': 'Draw',
   'header.signIn': 'Sign in',
   'header.signUp': 'Create an account',
   'header.signOut': 'Sign out',
@@ -231,10 +231,10 @@ export const en = {
   // drawing. Four of them are icons, so each of these is both the tooltip and
   // everything a screen reader is given.
   //
-  // « Start from this drawing » names the gesture rather than the record it
-  // leaves: what the reader does is start from someone's drawing, and « fork » is
-  // a word for the row in the database.
-  'sprite.detail.duplicate': 'Start from this drawing',
+  // « Remix » names the gesture rather than the record it leaves: it is the word
+  // the reader already has for making something of someone else's work, and
+  // « fork » is a word for the row in the database.
+  'sprite.detail.duplicate': 'Remix this drawing',
   'sprite.detail.download': 'Download as PNG',
   'sprite.detail.downloadError': 'Could not download.',
   'sprite.detail.listError': 'Could not load the list: {{message}}',
@@ -289,15 +289,16 @@ export const en = {
   'sprite.publish.confirmSubmit': 'Publish for good',
   'sprite.publish.confirmCancel': 'Back to the drawing',
   'sprite.publish.confirmCategory': 'Category: {{category}}',
-  'sprite.fork.count': 'Started from {{count}} times',
-  'sprite.fork.countOne': 'Started from {{count}} time',
-  'sprite.fork.see': 'See what came of it',
-  'sprite.fork.empty': 'Nobody has started from this drawing yet.',
+  'sprite.fork.count': '{{count}} remixes',
+  'sprite.fork.countOne': '{{count}} remix',
+  'sprite.fork.see': 'See the remixes',
+  'sprite.fork.empty': 'Nobody has remixed this drawing yet.',
   // …and the same parentage read the other way, on the fiche of the fork: the
-  // drawing it was started from, as the link that leads to it. « After », the
-  // word a cartel uses for a work made after another — the byline it sits in is
-  // about where this drawing comes from, and this is the rest of that sentence.
-  'sprite.fork.parent': 'After {{title}}',
+  // drawing it was remixed from, as the link that leads to it. The same word as
+  // the button that made it, so the two ends of the gesture read as one — the
+  // byline it sits in is about where this drawing comes from, and this is the
+  // rest of that sentence.
+  'sprite.fork.parent': 'Remix of {{title}}',
   // One label and no companion: a face is changed by wearing another drawing,
   // so the sprite already worn offers nothing rather than a way back.
   'sprite.avatar.set': 'Make it my avatar',
@@ -522,7 +523,7 @@ export const en = {
   'notification.seeAll': 'See all notifications',
   'notification.unread': 'Unread',
   'notification.like': '{{actor}} liked {{sprite}}',
-  'notification.fork': '{{actor}} drew {{fork}} from your {{sprite}}',
+  'notification.fork': '{{actor}} remixed your {{sprite}} into {{fork}}',
   'notification.badge': '{{count}} unread notifications',
   'notification.badgeOne': '{{count}} unread notification',
   'notification.report': '{{actor}} reported {{target}}',

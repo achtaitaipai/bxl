@@ -161,7 +161,7 @@ an author. Two things follow, and both are load-bearing:
   a sprite they cannot edit. Everything happens in one transaction, so the
   window between the two the SELECT would otherwise open is not there.
 
-The visible consequence is « start from this drawing » in `apps/web`: it copies a
+The visible consequence is « remix this drawing » in `apps/web`: it copies a
 drawing into the editor, and submitting it untouched is refused. The wording
 says so, and the artboard is already open to change it.
 

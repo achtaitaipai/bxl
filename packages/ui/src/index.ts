@@ -56,7 +56,6 @@ export {
   LinkIcon,
   MoreIcon,
   PencilIcon,
-  PlusIcon,
   RemixIcon,
   SearchIcon,
   ShareIcon,

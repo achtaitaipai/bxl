@@ -143,15 +143,6 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
-/** The plus that starts a drawing — a 16-box glyph, like the caret beside it. */
-export function PlusIcon(props: IconProps) {
-  return (
-    <Icon viewBox="0 0 16 16" strokeLinecap="square" {...props}>
-      <path d="M8 3v10M3 8h10" />
-    </Icon>
-  );
-}
-
 /**
  * The caret that says there is more behind a word. Drawn light — at the 12px it
  * is shown at, a 2px stroke is a wedge rather than a chevron. The turn on an
@@ -243,9 +234,11 @@ export function LinkIcon(props: IconProps) {
 }
 
 /**
- * Editing. A pencil over the thing it writes on, square-capped like the rest of
- * the chrome: at 16px a rounded nib is a smudge, and this glyph stands in a
- * column with the caret and the flag rather than with the heart.
+ * Drawing, and editing. A pencil over the thing it writes on, square-capped
+ * like the rest of the chrome: at 16px a rounded nib is a smudge, and this
+ * glyph stands in a column with the caret and the flag rather than with the
+ * heart. It is also what starts a drawing in the header, where a plus only
+ * said « new » and left out what the new thing was.
  */
 export function PencilIcon(props: IconProps) {
   return (
