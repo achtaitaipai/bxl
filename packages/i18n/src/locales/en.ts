@@ -125,7 +125,9 @@ export const en = {
   'auth.rateLimit.retry': 'Too many attempts. Try again in a moment.',
   'auth.rateLimit.retryIn':
     'Too many attempts. Try again in {{seconds}} seconds.',
-  'auth.guest.name': 'Guest',
+  // The adjective is drawn from `NAME_ADJECTIVES` in `@repo/auth` — it is what
+  // tells two guests apart without a number, and the name is their address.
+  'auth.guest.name': '{{adjective}} Guest',
   // The one thing a guest is never told anywhere else, and the fact
   // `packages/auth/README.md` states about them: the cookie in this browser is
   // the whole of their account. Worded as what is true rather than as a threat

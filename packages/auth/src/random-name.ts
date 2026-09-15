@@ -36,6 +36,11 @@
  * what keeps a drawn name clear of `RESERVED_HANDLES`, every one of which is a
  * single word and so cannot be spelled with a hyphen in it. The test in
  * `@repo/api` walks the whole product and pins both.
+ *
+ * The adjectives do a second job: one of them in front of `auth.guest.name` is
+ * what a guest is called — « Sleepy Guest » — and what tells two guests apart
+ * without a number. See `resolveGuestName` in `#profile`; the same test walks
+ * those sixty-four too.
  */
 export const NAME_ADJECTIVES = [
   'amber',
@@ -178,8 +183,7 @@ export const NAME_CREATURES = [
  *
  * Free is not guaranteed and is not checked here. Four thousand pairs against a
  * few hundred accounts makes a collision uncommon rather than impossible, and
- * `resolveName` is what settles it — by numbering, exactly as it already numbers
- * a second guest.
+ * `resolveName` is what settles it — by numbering.
  */
 export function randomName(): string {
   return `${pick(NAME_ADJECTIVES)} ${pick(NAME_CREATURES)}`;
@@ -189,14 +193,20 @@ export function randomName(): string {
  * One word, capitalised.
  *
  * Capitalised here rather than stored capitalised: the lists are the alphabet
- * the fold reads, and how a name is presented is one decision, made once.
+ * the fold reads, and how a name is presented is one decision, made once — for
+ * an account's two words here, and for a guest's one in `resolveGuestName`.
+ */
+export function capitalise(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/**
+ * One word from a list, capitalised.
  *
  * The fallback is unreachable — both lists are sixty-four long — and it is here
  * rather than a `!` because that would be the same claim made where nothing can
  * check it. It reads as half a name rather than as a crash inside a sign-up.
  */
 function pick(words: readonly string[]): string {
-  const word = words[Math.floor(Math.random() * words.length)] ?? '';
-
-  return word.charAt(0).toUpperCase() + word.slice(1);
+  return capitalise(words[Math.floor(Math.random() * words.length)] ?? '');
 }

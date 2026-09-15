@@ -10,6 +10,9 @@ export { transferGuestContent } from '#link-account';
 // the sign-up hook, and the suite walks the two lists to prove every pair they
 // make is an address. See `#random-name`.
 export { NAME_ADJECTIVES, NAME_CREATURES, randomName } from '#random-name';
+// And again: the hook is its one caller, and which of the adjectives it lands
+// on is a question about the rows already there.
+export { resolveGuestName } from '#profile';
 
 // Inferred from the running config, so plugins that extend the session or the
 // user show up here automatically.

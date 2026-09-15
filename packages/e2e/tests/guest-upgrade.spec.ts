@@ -18,10 +18,12 @@ test('a guest keeps their sprites when they open an account', async ({
 
   // Named after the guest and not after the `temp@<uuid>.com` Better Auth
   // minted for them — an address they never chose has no business in the header.
-  // The name comes from the same key `generateName` words it with.
-  const account = page
-    .getByRole('navigation')
-    .getByRole('button', { name: t('auth.guest.name') });
+  // The name comes from the same key the sign-up hook words it with. The
+  // adjective in it is drawn, so the spec matches any word there — and still
+  // through the key, so a change of wording breaks it at the same commit.
+  const account = page.getByRole('navigation').getByRole('button', {
+    name: new RegExp(`^${t('auth.guest.name', { adjective: '\\w+' })}$`),
+  });
   await expect(account).toBeVisible();
 
   await page
@@ -51,7 +53,8 @@ test('a guest keeps their sprites when they open an account', async ({
     publishes: true,
   });
   // A published sprite lands on its author's own profile, which is a public
-  // address built from their handle — a guest's is derived from « Guest ».
+  // address built from their handle — a guest's is derived from « Sleepy
+  // Guest », or whichever adjective they drew.
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 

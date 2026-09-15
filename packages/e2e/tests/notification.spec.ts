@@ -156,7 +156,10 @@ test('an upgraded guest is still told, on the same tab', async ({
 
   const guestMenu = author
     .getByRole('navigation')
-    .getByRole('button', { name: t('auth.guest.name') });
+    // Whichever adjective was drawn — see `guest-upgrade.spec.ts`.
+    .getByRole('button', {
+      name: new RegExp(`^${t('auth.guest.name', { adjective: '\\w+' })}$`),
+    });
   await expect(guestMenu).toBeVisible();
 
   await publish(author, {

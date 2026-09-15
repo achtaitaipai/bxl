@@ -4,6 +4,7 @@ import {
   NAME_MAX_LENGTH,
   handleFromName,
 } from '@repo/contract/profile';
+import { createTranslator, DEFAULT_LOCALE } from '@repo/i18n';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -60,5 +61,41 @@ describe('the drawn account name', () => {
 
     expect(PAIRS).toContain(name.toLowerCase());
     expect(handleFromName(name)).not.toBeNull();
+  });
+});
+
+// Worded the way the sign-up hook words them — see `auth.ts` for why the
+// default locale rather than a request's.
+const t = createTranslator(DEFAULT_LOCALE);
+
+const GUESTS = NAME_ADJECTIVES.map((adjective) =>
+  t('auth.guest.name', { adjective }),
+);
+
+describe('the drawn guest name', () => {
+  it('is an address, whichever adjective is drawn', () => {
+    const unaddressable = GUESTS.filter(
+      (guest) => handleFromName(guest) === null,
+    );
+
+    expect(unaddressable).toEqual([]);
+  });
+
+  it('leaves room for the number a full house hangs off it', () => {
+    const unnumberable = GUESTS.filter(
+      (guest) =>
+        guest.length > NAME_MAX_LENGTH - SUFFIX_BUDGET ||
+        handleFromName(`${guest} 9999`) === null,
+    );
+
+    expect(unnumberable).toEqual([]);
+  });
+
+  it('folds each adjective to an address of its own', () => {
+    // Two adjectives folding alike would be one name offered as two, and the
+    // second pick would collide into a number with the first still free.
+    const handles = new Set(GUESTS.map((guest) => handleFromName(guest)));
+
+    expect(handles.size).toBe(GUESTS.length);
   });
 });

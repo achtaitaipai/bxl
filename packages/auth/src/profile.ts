@@ -10,7 +10,9 @@ import { fold } from '@repo/contract/slug';
 import type { TranslateFn } from '@repo/i18n';
 import { logger } from '@repo/logger';
 import { APIError } from 'better-auth/api';
-import { eq, like } from 'drizzle-orm';
+import { eq, inArray, like } from 'drizzle-orm';
+
+import { capitalise, NAME_ADJECTIVES } from '#random-name';
 
 /**
  * Everything a brand-new account needs before anyone can be pointed at it: a
@@ -25,9 +27,10 @@ import { eq, like } from 'drizzle-orm';
  * links to has to exist. That row is cascaded away when the plugin deletes the
  * guest on account linking, and the account it linked to already has its own.
  *
- * Both callers arrive with a name this code drew rather than one somebody
- * typed: `auth.guest.name` for a guest, `randomName()` for everyone else. That
- * is what lets `resolveName` below have a single answer to a collision.
+ * Every name arriving here is one this code drew rather than one somebody
+ * typed: an adjective in front of `auth.guest.name` for a guest, `randomName()`
+ * for everyone else. That is what lets `resolveName` below have a single answer
+ * to a collision.
  */
 
 /**
@@ -52,7 +55,7 @@ async function handleIsTaken(handle: string): Promise<boolean> {
 /**
  * Every address already claimed under a stem, read in one query.
  *
- * The numbering below asks « is `guest-2` free », then `guest-3`, and so on:
+ * The numbering below asks « is `cobalt-newt-2` free », then `cobalt-newt-3`:
  * one SELECT each would be up to ten thousand round trips inside a sign-up
  * request. They all start with the same folded stem, so one `LIKE` brings back
  * the whole family and the loop walks a set in memory. A handle is `[a-z0-9-]`
@@ -116,8 +119,9 @@ function numberableStem(name: string): string {
  * Nobody chooses a name at creation any more. Google is the only door and it is
  * not asked for a display name at all — see `randomName` in `#random-name` for
  * why — so every name arriving here is one this code drew, guest or not, and
- * there is nothing to refuse. « Cobalt Newt » and « Guest » are numbered by the
- * same loop, from different seeds.
+ * there is nothing to refuse. « Cobalt Newt » is numbered by this loop, and so
+ * is a guest once every adjective is held — `resolveGuestName` below is why
+ * that is the exception for them rather than the rule.
  *
  * The refusal did not disappear; it moved to where it still means something.
  * `updateProfile` in `@repo/api` throws `CONFLICT` on a rename, synchronously,
@@ -137,10 +141,10 @@ export async function resolveName({
 }): Promise<string> {
   const handle = handleFromName(name);
 
-  // Unreachable from either caller: a drawn name is two words of `[a-z]` and
-  // `auth.guest.name` folds to `guest`. It stands as the backstop for the day
-  // one of those two stops being true — a wording change, or a word added to
-  // the lists without running `random-name.test.ts`.
+  // Unreachable from either caller: a drawn name is two words of `[a-z]`, and
+  // so is a guest's — an adjective and `auth.guest.name`. It stands as the
+  // backstop for the day one of those stops being true — a wording change, or a
+  // word added to the lists without running `random-name.test.ts`.
   if (!handle) {
     throw new APIError('UNPROCESSABLE_ENTITY', {
       message: t('error.profile.nameUnaddressable'),
@@ -164,6 +168,62 @@ export async function resolveName({
   throw new APIError('UNPROCESSABLE_ENTITY', {
     message: t('error.profile.nameTaken'),
   });
+}
+
+/**
+ * A guest's name: one of the adjectives in front of `auth.guest.name` —
+ * « Sleepy Guest » — picked among the ones no address holds yet.
+ *
+ * It used to be `auth.guest.name` alone, numbered by `resolveName` like any
+ * collision, and the number was the trouble: `Guest 312` reads as a count of
+ * something and counts nothing, the numbers being freed when a guest signs up
+ * and handed out again. An adjective says « a guest » and nothing more.
+ *
+ * Picked among the free ones rather than drawn and then checked: sixty-four is
+ * few enough that a blind draw would collide once a handful of guests exist,
+ * and every collision would bring the number back. The sixty-four addresses are
+ * known before asking, so one `IN` reads which of them are taken.
+ *
+ * The number is still there for the day all sixty-four are held at once — a
+ * guest row lives until it signs up, so they can be. This then hands a random
+ * one of them to `resolveName`, and « Sleepy Guest 2 » it is.
+ */
+export async function resolveGuestName({
+  t,
+}: {
+  t: TranslateFn;
+}): Promise<string> {
+  const candidates = NAME_ADJECTIVES.map((adjective) => {
+    const name = t('auth.guest.name', { adjective: capitalise(adjective) });
+
+    return { name, handle: handleFromName(name) };
+  });
+
+  const rows = await db
+    .select({ handle: userProfile.handle })
+    .from(userProfile)
+    .where(
+      inArray(
+        userProfile.handle,
+        candidates.flatMap(({ handle }) => (handle ? [handle] : [])),
+      ),
+    );
+  const taken = new Set(rows.map((row) => row.handle));
+
+  const free = candidates.filter(
+    ({ handle }) => handle !== null && !taken.has(handle),
+  );
+  const chosen = randomOf(free);
+
+  if (chosen) return chosen.name;
+
+  // The empty name is unreachable — the list is sixty-four long — and fails in
+  // `resolveName` as unaddressable rather than as a crash inside a sign-up.
+  return resolveName({ name: randomOf(candidates)?.name ?? '', t });
+}
+
+function randomOf<T>(items: readonly T[]): T | undefined {
+  return items[Math.floor(Math.random() * items.length)];
 }
 
 /**

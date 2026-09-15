@@ -26,10 +26,10 @@ drew when they later open one. See **Guests** below.
 
 ## Exports
 
-| Import              | Runs in | Contains                                                                                                  |
-| ------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| `@repo/auth`        | Node    | `auth`, `transferGuestContent` and `randomName` (for their tests alone), and the `Session` / `User` types |
-| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types        |
+| Import              | Runs in | Contains                                                                                                                      |
+| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/auth`        | Node    | `auth`, `transferGuestContent`, `randomName` and `resolveGuestName` (for their tests alone), and the `Session` / `User` types |
+| `@repo/auth/client` | Browser | `authClient`, `signIn` / `signOut` / `useSession` / `getSession`, and the `Session` / `User` types                            |
 
 The two entries are deliberately separate: `src/client.ts` must never import
 `#auth`, or the server runtime (`@repo/db`, `@libsql/client`) would end up in the browser
@@ -70,15 +70,23 @@ own session on the same cadence, and that read is what refreshes the cookie.
 
 The `anonymous` plugin is on, so « continue as a guest » opens a real session
 against a real `user` row — one with `is_anonymous` set, a generated
-`temp@<uuid>.com` address and the name « Guest ». Nothing else distinguishes it:
-`protectedProcedure` narrows a guest's session like any other, so a guest draws,
-publishes and likes exactly as a signed-up reader does.
+`temp@<uuid>.com` address and a name like « Sleepy Guest ». Nothing else
+distinguishes it: `protectedProcedure` narrows a guest's session like any other,
+so a guest draws, publishes and likes exactly as a signed-up reader does.
 
 That name comes from `@repo/i18n` (`auth.guest.name`) like every other string a
 reader sees, through a translator bound to the default locale rather than to the
 request's: it is written to `user.name`, and that row is what everyone reads the
 byline from — one visitor's `Accept-Language` does not get to word it for the
 rest. Selecting the guest in a spec goes through the same key.
+
+The adjective in front is one of `NAME_ADJECTIVES`, picked by `resolveGuestName`
+among the ones no address holds yet. It used to be « Guest » alone, numbered on
+every collision — and `Guest 312` read as a count of something while counting
+nothing, since the numbers are freed when a guest signs up and handed out again.
+Sixty-four adjectives is sixty-four guests at once before a number comes back;
+guests are only ever deleted by signing up, so that is the figure to watch, and
+a longer list is the lever.
 
 **The session cookie is the only thing tying a browser to its guest.** No
 fingerprint, no address — `session.ip_address` and `session.user_agent` are
@@ -161,7 +169,8 @@ Two consequences worth knowing:
   because the name was theirs and they could type another. Nobody types a name
   at creation any more, so there is nothing to refuse. The refusal moved to
   `updateProfile` in `@repo/api`, where a rename is a name somebody just chose
-  and a `CONFLICT` is a sentence they can act on.
+  and a `CONFLICT` is a sentence they can act on. A guest reaches the
+  numbering only once every adjective is held — see **Guests** above.
 - **`/welcome` is an offer, not a gate.** A new account lands there through
   `newUserCallbackURL` and can rename itself with the profile form it already
   has. Skipping is a real answer, because « Cobalt Newt » is a name rather than

@@ -14,7 +14,7 @@ import { anonymous } from 'better-auth/plugins/anonymous';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { authLogger } from '#auth-logger';
 import { transferGuestContent } from '#link-account';
-import { createProfile, resolveName } from '#profile';
+import { createProfile, resolveGuestName, resolveName } from '#profile';
 import { randomName } from '#random-name';
 
 /**
@@ -114,12 +114,11 @@ export const auth = betterAuth({
   onAPIError: { errorURL: `${env.CORS_ORIGIN}/sign-in` },
   plugins: [
     anonymous({
-      // The default is "Anonymous", and `name` is user-visible — the sprite
-      // byline and the header menu would print the library's own string rather
-      // than the app's. Worded from `@repo/i18n` like the rest of it, so the e2e
-      // specs can select the guest by the same key rather than by a literal that
-      // drifts.
-      generateName: () => t('auth.guest.name'),
+      // No `generateName`: whatever it returned, the sign-up hook below would
+      // overwrite — a guest's name depends on which ones are already held, and
+      // that is a question for the database the hook already asks. The
+      // plugin's own « Anonymous » is dropped there too.
+      //
       // The one window in which the two ids exist side by side. The plugin
       // deletes the anonymous user immediately after this returns, and the
       // `on delete cascade` on `sprite.author_id` and `sprite_like.user_id`
@@ -175,7 +174,9 @@ export const auth = betterAuth({
         /**
          * The name is the identity here, so uniqueness is settled before the
          * row is written — `before` can still amend, `after` could only
-         * apologise. A name that is taken is numbered; see `resolveName`.
+         * apologise. A name that is taken is numbered; see `resolveName`. A
+         * guest's is picked among the free ones first, so it rarely is; see
+         * `resolveGuestName`.
          *
          * This is also where the **name an account is born under** is drawn,
          * on the `randomName()` line below. Nothing a provider offers is
@@ -198,17 +199,14 @@ export const auth = betterAuth({
         before: async (data) => ({
           data: {
             ...data,
-            name: await resolveName({
-              // The anonymous plugin sets `isAnonymous` on the row it is about
-              // to write, and it is the whole difference between the two seeds:
-              // a guest keeps the one wording all guests share, so « Guest 2 »
-              // still reads as a guest, where an account gets two words of its
-              // own.
-              name: (data as { isAnonymous?: boolean }).isAnonymous
-                ? data.name
-                : randomName(),
-              t,
-            }),
+            // The anonymous plugin sets `isAnonymous` on the row it is about to
+            // write, and it is the whole difference between the two: a guest
+            // is an adjective in front of the wording all guests share, so
+            // « Sleepy Guest » still reads as a guest, where an account gets
+            // two words of its own.
+            name: (data as { isAnonymous?: boolean }).isAnonymous
+              ? await resolveGuestName({ t })
+              : await resolveName({ name: randomName(), t }),
           },
         }),
         // Every door into the `user` table comes through here — Google, the
