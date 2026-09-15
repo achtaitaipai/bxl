@@ -59,13 +59,17 @@ const stub =
       : answer(route);
 
 /**
- * Draws nothing, names nothing, and sets it aside.
+ * Draws nothing, names it, and sets it aside.
  *
- * An untouched canvas under the suggested title is a sprite the server takes —
- * `sprite_pixels_unique` covers published drawings only — so what the press has
- * to get past is the session and nothing else. The category is the one field an
- * empty form leaves unchosen, and it is answered in the dialog the press opens
- * along with the title the studio suggested.
+ * An untouched canvas is a sprite the server takes — `sprite_pixels_unique`
+ * covers published drawings only — so what the press has to get past is the
+ * session and nothing else. The title and the category are the two fields an
+ * empty form leaves unanswered, and both are answered in the dialog the press
+ * opens: a refused title would stop the press in the form, before the session
+ * this file is about is ever asked for.
+ *
+ * Typed rather than rolled: the die hands its title over as it lands, and a
+ * press sent before that would be refused for the empty field all the same.
  */
 const setAside = async (page: Page) => {
   await page.goto('/sprites/new');
@@ -74,6 +78,7 @@ const setAside = async (page: Page) => {
     .click();
 
   const dialog = ficheDialog(page);
+  await dialog.getByLabel(t('sprite.form.title')).fill('Set aside');
   await dialog
     .getByLabel(t('sprite.form.category'))
     .selectOption({ label: t('sprite.category.objects') });
