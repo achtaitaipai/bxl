@@ -9,7 +9,10 @@ import { dayLabel, numberFormat, percentFormat } from '#/features/stats/format';
 import { apiErrorMessage } from '#/utils/api-error';
 
 /**
- * Visitors first: every other number here is a share of them. Authors beside
+ * Visits first: every other number here is a share of them. « Visits » rather
+ * than « visitors », because a browser is counted once per day it comes and
+ * a range adds the days up — nothing here could tell a regular's thirty days
+ * from thirty people. Authors beside
  * sprites, the two answers to « how much was drawn » — by how many hands.
  */
 const METRICS = [

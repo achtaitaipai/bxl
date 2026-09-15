@@ -577,7 +577,7 @@ export const en = {
   'stats.sprites': 'Sprites published',
   'stats.likes': 'Likes',
   'stats.accounts': 'New accounts',
-  'stats.visits': 'Visitors',
+  'stats.visits': 'Visits',
   'stats.range': 'Last {{days}} days',
   'stats.today': '{{count}} today',
   'stats.utc': 'One bar per day, counted in UTC.',
