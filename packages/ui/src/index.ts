@@ -44,17 +44,21 @@ export {
 } from '#components/dialog-shell';
 export type { DialogShellProps } from '#components/dialog-shell';
 
+export { DiceButton } from '#components/dice-button';
+export type { DiceButtonProps } from '#components/dice-button';
+
 export { ErrorText, errorTextVariants } from '#components/error-text';
 export type { ErrorTextProps } from '#components/error-text';
 
-export { Field } from '#components/field';
-export type { FieldProps } from '#components/field';
+export { Field, FieldAction } from '#components/field';
+export type { FieldActionProps, FieldProps } from '#components/field';
 
 export {
   BanIcon,
   BellIcon,
   ChevronDownIcon,
   CloseIcon,
+  DiceIcon,
   DownloadIcon,
   FlagIcon,
   GridIcon,
@@ -68,7 +72,7 @@ export {
   SignatureIcon,
   TrashIcon,
 } from '#components/icons';
-export type { IconProps } from '#components/icons';
+export type { DieFace, IconProps } from '#components/icons';
 
 export { Input, inputVariants } from '#components/input';
 export type { InputProps } from '#components/input';

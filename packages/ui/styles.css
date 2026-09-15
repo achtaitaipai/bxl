@@ -172,6 +172,47 @@
 }
 
 /*
+ * `DiceButton`'s die, landing.
+ *
+ * The roll itself is frames — the component shows a few faces on the way to
+ * the one it lands on, with nothing between them. This is the hop under them,
+ * which is what makes the frames read as a throw rather than as a glitch: up,
+ * down, and a smaller bounce to settle.
+ *
+ * In whole pixels, for a glyph drawn on a pixel grid. Nothing here runs for a
+ * reader who asked for less motion; the die lands on its face at once.
+ */
+@keyframes die-hop {
+  0% {
+    transform: translateY(0);
+  }
+
+  30% {
+    transform: translateY(-4px);
+  }
+
+  60% {
+    transform: translateY(0);
+  }
+
+  78% {
+    transform: translateY(-1px);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@utility die-hop {
+  animation: die-hop 280ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/*
  * A field on a touch screen never draws its text under 16px.
  *
  * Safari on iOS zooms the page in on any control it focuses whose text is

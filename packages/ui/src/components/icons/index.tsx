@@ -303,3 +303,64 @@ export function FlagIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** The six sides of a die, by the number of pips on each. */
+export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
+
+// The three tracks a pip can sit on, across and down the die's nine squares.
+const NEAR = 2;
+const MIDDLE = 4;
+const FAR = 6;
+
+const CORNERS = [
+  [NEAR, NEAR],
+  [FAR, NEAR],
+  [NEAR, FAR],
+  [FAR, FAR],
+] as const;
+
+const PIPS: Record<DieFace, readonly (readonly [number, number])[]> = {
+  1: [[MIDDLE, MIDDLE]],
+  2: [
+    [FAR, NEAR],
+    [NEAR, FAR],
+  ],
+  3: [
+    [FAR, NEAR],
+    [MIDDLE, MIDDLE],
+    [NEAR, FAR],
+  ],
+  4: CORNERS,
+  5: [...CORNERS, [MIDDLE, MIDDLE]],
+  6: [...CORNERS, [NEAR, MIDDLE], [FAR, MIDDLE]],
+};
+
+/**
+ * A die, drawn the way everything else on this site is drawn: square by square
+ * on a grid of its own — nine by nine — filled with `crispEdges`, like
+ * `GridIcon`. At the 18px it is shown at, one square of it is two pixels of the
+ * screen, which is also the stroke every other glyph here is drawn with.
+ *
+ * The corners are left out rather than rounded, which is how a pixel drawing
+ * rounds anything. `face` is the side that is up: the control that rolls it
+ * lands on a new one every time it is pressed.
+ */
+export function DiceIcon({
+  face = 5,
+  ...props
+}: IconProps & { face?: DieFace }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 9 9"
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      {...props}
+    >
+      <path d="M1 0h7v1H1zM1 8h7v1H1zM0 1h1v7H0zM8 1h1v7H8z" />
+      {PIPS[face].map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} />
+      ))}
+    </svg>
+  );
+}
