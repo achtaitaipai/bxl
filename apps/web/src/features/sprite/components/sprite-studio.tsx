@@ -16,6 +16,7 @@ import { SPRITE_CATEGORIES, TITLE_MAX_LENGTH } from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS, COLOR_LABEL_KEYS } from '#/features/sprite/constants';
 import { LicenseNotice } from '#/features/sprite/components/license-notice';
+import { RandomTitleButton } from '#/features/sprite/components/random-title-button';
 import {
   EMPTY_SPRITE,
   spriteFormInput,
@@ -301,13 +302,18 @@ export function SpriteStudio({
                       label={t('sprite.form.title')}
                       required
                       error={field.state.meta.errors[0]}
+                      action={
+                        <RandomTitleButton
+                          disabled={pending}
+                          onPick={field.handleChange}
+                        />
+                      }
                     >
                       <Input
                         name={field.name}
                         ref={titleRef}
                         required
                         maxLength={TITLE_MAX_LENGTH}
-                        placeholder={t('sprite.form.titlePlaceholder')}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(event) =>

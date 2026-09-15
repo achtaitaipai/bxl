@@ -2,8 +2,8 @@
 
 `predicates.txt` and `objects.txt`, copied verbatim from
 [`friendly-words`](https://github.com/glitchdotcom/friendly-words) v1.3.1
-(`words/`), one word per line. They are what `../random-title.ts` names a new
-drawing with.
+(`words/`), one word per line. They are what `../random-title.ts` draws a title
+from, when the die beside the title field is pressed.
 
 Vendored rather than depended on. The npm package declares `ava` and `express`
 as **runtime** dependencies — an upstream packaging mistake — so installing it

@@ -181,10 +181,10 @@ test.describe('a sprite at its own address', () => {
     // the real one and not a screen that merely has the address: the title
     // comes over with the drawing, a fork being a version of something.
     //
-    // The value it was handed rather than « not empty »: the studio fills a
-    // title it was given nothing for with a suggestion of its own, so a blank
-    // canvas passes that test too. What is asserted is that this one came off
-    // the fiche. Present for certain — the `href` above says `title=[^&]+`.
+    // The value it was handed rather than « not empty »: a blank canvas opens
+    // on an empty title, so « not empty » would pass too, but only the value
+    // says this one came off the fiche. Present for certain — the `href` above
+    // says `title=[^&]+`.
     //
     // Read in the dialog a press opens rather than on the page: the studio is
     // the artboard and nothing else, and the title is asked for at the moment

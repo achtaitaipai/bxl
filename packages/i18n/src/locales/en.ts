@@ -175,7 +175,6 @@ export const en = {
 
   // Sprite form
   'sprite.form.title': 'Title',
-  'sprite.form.titlePlaceholder': 'Castle',
   'sprite.form.canvas': 'Drawing grid',
   'sprite.form.palette': 'Colour',
   'sprite.form.clear': 'Clear the drawing',
@@ -206,6 +205,10 @@ export const en = {
   'sprite.form.deletePending': 'Deleting…',
   'sprite.form.saveTitle': 'Name this drawing',
   'sprite.form.publishTitle': 'Publish this drawing',
+  // « name » rather than « title »: the field it stands beside is labelled
+  // « Title », and a button spelling the same word would be found by every
+  // lookup of that field by its label — a screen reader's and a spec's alike.
+  'sprite.form.titleRandom': 'Pick a name at random',
   'sprite.like.add': 'Like',
   'sprite.like.remove': 'Unlike',
   // Two keys for the count rather than a plural rule, as on the feed below:

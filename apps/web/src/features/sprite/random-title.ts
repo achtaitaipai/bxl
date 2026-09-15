@@ -1,19 +1,19 @@
 import objectList from '#/features/sprite/words/objects.txt?raw';
 import predicateList from '#/features/sprite/words/predicates.txt?raw';
 
-// Split once, at module load: this file is only ever pulled in by the screen
-// that needs a name, and that screen asks for one the moment it renders.
+// Split once, at module load: this file is fetched by the die's first press —
+// see `RandomTitleButton` — and every press after it reads the same arrays.
 const predicates = words(predicateList);
 const objects = words(objectList);
 
 /**
- * A name for a drawing that has none yet — « fluffy-aardvark », in the shape
- * Glitch gives its projects.
+ * A name for a drawing, drawn when its author asks — « fluffy-aardvark », in
+ * the shape Glitch gives its projects.
  *
- * An empty title is the one field an author has to fill in before anything can
+ * A title is the one field an author has to fill in before anything can
  * happen, and the least interesting: it stands between somebody who came here
- * to draw and the artboard. A suggestion turns that into something to accept or
- * to overwrite, and the drawing is what they came for either way.
+ * to draw and the drawing. The field opens empty, and the die beside it is this
+ * — one press, and the question is answered for them.
  *
  * The words are `friendly-words`, the Glitch list — a vocabulary picked so that
  * no pairing of it lands on something unpleasant, which is the whole reason to

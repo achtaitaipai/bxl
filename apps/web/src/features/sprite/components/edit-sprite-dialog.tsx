@@ -16,6 +16,7 @@ import {
 } from '@repo/contract/sprite';
 
 import { useUpdateSprite } from '#/features/sprite/api/update-sprite';
+import { RandomTitleButton } from '#/features/sprite/components/random-title-button';
 import { CATEGORY_KEYS } from '#/features/sprite/constants';
 import {
   spriteDetailsInput,
@@ -128,6 +129,12 @@ function SpriteDetailsForm({
               label={t('sprite.form.title')}
               required
               error={field.state.meta.errors[0]}
+              action={
+                <RandomTitleButton
+                  disabled={update.isPending}
+                  onPick={field.handleChange}
+                />
+              }
             >
               <Input
                 name={field.name}

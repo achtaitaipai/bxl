@@ -18,7 +18,6 @@ import { useGoToMyProfile } from '#/features/profile/api/go-to-my-profile';
 import { useCreateSprite } from '#/features/sprite/api/create-sprite';
 import { SpriteStudio } from '#/features/sprite/components/sprite-studio';
 import { EMPTY_SPRITE, type SpriteFormValues } from '#/features/sprite/form';
-import { randomSpriteTitle } from '#/features/sprite/random-title';
 import { apiErrorMessage } from '#/utils/api-error';
 import { pageTitle } from '#/utils/document-title';
 
@@ -91,12 +90,6 @@ function NewSprite() {
   // is gone the moment the next one starts — see `useEnsureSession`.
   const [sessionFailure, setSessionFailure] = useState<string | null>(null);
 
-  // Drawn once, when the screen opens, and never again while it is up: a name
-  // that changed under a rerender would be a name the author cannot decide to
-  // keep. A lazy initial state rather than a `useMemo`, which is a cache and is
-  // allowed to forget.
-  const [suggestedTitle] = useState(randomSpriteTitle);
-
   // The parentage rides along with whichever of the two buttons is pressed:
   // it is a fact about the drawing, not about where the author decided to send
   // it. A sprite saved as a draft and published a week later is still the fork
@@ -139,15 +132,16 @@ function NewSprite() {
       // names nothing, so it is read only beside the sprite it was the title
       // of, the way `from` is.
       //
-      // The one field that is never left blank is the title. A fork keeps its
-      // parent's, a drawing from scratch gets a suggestion, and both are there
-      // to be typed over. Two sprites may well end up with the same name, and
-      // that is fine: the server derives the address from it and suffixes the
-      // second — see `claimSlug` in `@repo/api`.
+      // A fork keeps its parent's title, being a version of it, and is there to
+      // be typed over. A drawing from scratch opens on an empty one, with a die
+      // beside it for whoever would rather not choose — see
+      // `RandomTitleButton`. Two sprites may well end up with the same name,
+      // and that is fine: the server derives the address from it and suffixes
+      // the second — see `claimSlug` in `@repo/api`.
       defaultValues={{
         ...EMPTY_SPRITE,
         pixels: sprite ?? EMPTY_SPRITE.pixels,
-        title: (sprite ? title : undefined) ?? suggestedTitle,
+        title: (sprite ? title : undefined) ?? EMPTY_SPRITE.title,
         category: (sprite ? category : undefined) ?? EMPTY_SPRITE.category,
       }}
       pending={session.isPending || create.isPending}

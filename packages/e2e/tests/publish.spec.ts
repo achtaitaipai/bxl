@@ -127,10 +127,14 @@ test('a new account can open, draft, publish, edit and delete a sprite', async (
 
   const saveDialog = ficheDialog(page);
   await expect(saveDialog).toBeVisible();
-  // It opens on a name rather than on an empty line — two words of the Glitch
-  // list and a hyphen. Asserted as a shape and not as a value, it being random
-  // by design.
+  // It opens on an empty line, with a die beside it that draws a name — two
+  // words of the Glitch list and a hyphen. Asserted as a shape and not as a
+  // value, it being random by design.
   const titleField = saveDialog.getByLabel(t('sprite.form.title'));
+  await expect(titleField).toHaveValue('');
+  await saveDialog
+    .getByRole('button', { name: t('sprite.form.titleRandom') })
+    .click();
   await expect(titleField).toHaveValue(/^[a-z]+-[a-z]+$/);
 
   await titleField.fill(title);
