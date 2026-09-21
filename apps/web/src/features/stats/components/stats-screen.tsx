@@ -4,6 +4,7 @@ import { useTranslations } from '@repo/i18n/react';
 
 import { useDailyStatsQuery } from '#/features/stats/api/get-daily-stats';
 import { CategoryCard } from '#/features/stats/components/category-card';
+import { ReferrerCard } from '#/features/stats/components/referrer-card';
 import { TopSprites } from '#/features/stats/components/top-sprites';
 import { dayLabel, numberFormat, percentFormat } from '#/features/stats/format';
 import { apiErrorMessage } from '#/utils/api-error';
@@ -125,6 +126,7 @@ export function StatsScreen({ days }: { days: StatsRange }) {
         })}
         <CategoryCard days={days} />
       </div>
+      <ReferrerCard days={days} />
       <TopSprites days={days} />
       <p className="text-label text-muted-foreground">{t('stats.utc')}</p>
     </div>

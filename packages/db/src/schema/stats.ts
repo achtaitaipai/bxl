@@ -1,4 +1,9 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from 'drizzle-orm/sqlite-core';
 
 /**
  * How many browsers opened the app, one row per day.
@@ -21,3 +26,27 @@ export const dailyVisit = sqliteTable('daily_visit', {
   // `returning`: that is a keyword in the SQLite this runs on.
   returningCount: integer('returning_count').notNull().default(0),
 });
+
+/**
+ * How many arrivals each other site sent, per day.
+ *
+ * A counter for the reason `dailyVisit` is one, and kept to the host for the
+ * same one: a full address can name a private thread or carry somebody's
+ * search, where `reddit.com` names nobody. It is also most of what arrives
+ * anyway — browsers send other sites only the origin unless told otherwise.
+ *
+ * Counted per arrival rather than per browser and day: somebody counted as a
+ * visit this morning who comes back through a link this afternoon still came
+ * from that link. So these do not add up to the visits, and are not meant to.
+ */
+export const dailyReferrer = sqliteTable(
+  'daily_referrer',
+  {
+    day: text('day').notNull(),
+    // Lowercase, without a leading `www.` — see `referrerHost` in
+    // `@repo/contract/stats`, which is what both sides spell it with.
+    host: text('host').notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.host] })],
+);

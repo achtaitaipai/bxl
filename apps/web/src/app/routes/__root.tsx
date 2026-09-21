@@ -14,6 +14,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools';
 import { AppHeader } from '#/app/components/app-header';
 import { GuestNotice } from '#/app/components/guest-notice';
 import { useRestoreBackTo } from '#/features/auth/api/pending-back-to';
+import { useRecordReferral } from '#/features/stats/api/record-referral';
 import { useRecordVisit } from '#/features/stats/api/record-visit';
 import { useAutoHideChrome } from '#/hooks/use-auto-hide-chrome';
 
@@ -71,6 +72,7 @@ function RootComponent() {
   // Here for the reason the two above are: whatever address a visit lands on,
   // it lands under the shell. The hook asks at most once a day per browser.
   useRecordVisit();
+  useRecordReferral();
 
   // A column that always fills the viewport, so a page can claim the space left
   // under the header — the fallback screens center themselves in it.

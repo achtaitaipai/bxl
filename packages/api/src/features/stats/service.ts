@@ -1,5 +1,11 @@
 import { db } from '@repo/db';
-import { dailyVisit, sprite, spriteLike, user } from '@repo/db/schema';
+import {
+  dailyReferrer,
+  dailyVisit,
+  sprite,
+  spriteLike,
+  user,
+} from '@repo/db/schema';
 import {
   SPRITE_CATEGORIES,
   SPRITE_PUBLISHED,
@@ -7,6 +13,7 @@ import {
 } from '@repo/contract/sprite';
 import {
   statsDay,
+  type RecordReferralInput,
   type RecordVisitInput,
   type StatsRangeInput,
 } from '@repo/contract/stats';
@@ -29,6 +36,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How long the « most liked » list is. */
 const TOP_SPRITES_LIMIT = 10;
+
+/** How many sites the referrers card names before it sums up the rest. */
+const TOP_REFERRERS_LIMIT = 15;
 
 /** One day of the site, as the stats page draws it. */
 export type DailyStats = {
@@ -74,6 +84,14 @@ export type TopSprite = {
   likes: number;
 };
 
+export type ReferrerStats = {
+  /** The sites that sent the most arrivals over the range, busiest first. */
+  hosts: { host: string; arrivals: number }[];
+  /** The arrivals every site past the list sent, together. */
+  others: number;
+  total: number;
+};
+
 /**
  * An account somebody opened, which a guest is not. `is_anonymous` is nullable
  * in the table Better Auth generates, and a null is an account that never went
@@ -108,6 +126,22 @@ export async function recordVisit({
         count: sql`${dailyVisit.count} + 1`,
         returningCount: sql`${dailyVisit.returningCount} + ${back}`,
       },
+    });
+}
+
+/**
+ * Counts one more arrival from `host` today — an upsert, for the reason
+ * `recordVisit` gives.
+ */
+export async function recordReferral({
+  host,
+}: RecordReferralInput): Promise<void> {
+  await db
+    .insert(dailyReferrer)
+    .values({ day: statsDay(), host, count: 1 })
+    .onConflictDoUpdate({
+      target: [dailyReferrer.day, dailyReferrer.host],
+      set: { count: sql`${dailyReferrer.count} + 1` },
     });
 }
 
@@ -291,4 +325,35 @@ export async function topSprites({
       .orderBy(desc(likes), desc(sprite.likeCount), sprite.id)
       .limit(TOP_SPRITES_LIMIT)
   );
+}
+
+/**
+ * The sites people arrived from over the range, busiest first, and what the
+ * rest sent together — a long tail of one-off hosts is worth a number, not a
+ * row each.
+ *
+ * Every host is read rather than the top ones and a second sum: there are as
+ * many rows as sites times days, which for a moderator's occasional look is
+ * nothing.
+ */
+export async function referrerStats({
+  days,
+}: StatsRangeInput): Promise<ReferrerStats> {
+  const arrivals = sql<number>`sum(${dailyReferrer.count})`;
+
+  const rows = await db
+    .select({ host: dailyReferrer.host, arrivals })
+    .from(dailyReferrer)
+    .where(gte(dailyReferrer.day, statsDay(rangeStart(days))))
+    .groupBy(dailyReferrer.host)
+    .orderBy(desc(arrivals), dailyReferrer.host);
+
+  const total = rows.reduce((all, row) => all + row.arrivals, 0);
+  const hosts = rows.slice(0, TOP_REFERRERS_LIMIT);
+
+  return {
+    hosts,
+    others: total - hosts.reduce((all, row) => all + row.arrivals, 0),
+    total,
+  };
 }

@@ -13,6 +13,7 @@ import { z } from 'zod';
 
 import { categoryStatsQueryOptions } from '#/features/stats/api/get-category-stats';
 import { dailyStatsQueryOptions } from '#/features/stats/api/get-daily-stats';
+import { referrerStatsQueryOptions } from '#/features/stats/api/get-referrer-stats';
 import { statsTotalsQueryOptions } from '#/features/stats/api/get-stats-totals';
 import { topSpritesQueryOptions } from '#/features/stats/api/get-top-sprites';
 import { StatsScreen } from '#/features/stats/components/stats-screen';
@@ -36,13 +37,14 @@ export const Route = createFileRoute('/_authenticated/stats')({
     if (context.session.user.role !== USER_ROLE_MODERATOR) throw notFound();
   },
   loaderDeps: ({ search }) => ({ days: search.days ?? DEFAULT_STATS_RANGE }),
-  // All four at once rather than as each card mounts: the three range-keyed
+  // All five at once rather than as each card mounts: the range-keyed
   // cards render under the daily one, and would otherwise wait for it.
   loader: ({ context: { queryClient }, deps: { days } }) => {
     void queryClient.prefetchQuery(statsTotalsQueryOptions());
     void queryClient.prefetchQuery(dailyStatsQueryOptions(days));
     void queryClient.prefetchQuery(categoryStatsQueryOptions(days));
     void queryClient.prefetchQuery(topSpritesQueryOptions(days));
+    void queryClient.prefetchQuery(referrerStatsQueryOptions(days));
   },
   head: () => ({ meta: pageTitle(t('stats.title')) }),
   component: Stats,

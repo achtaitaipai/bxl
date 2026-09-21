@@ -1,7 +1,11 @@
 import { db } from '@repo/db';
-import { spriteLike } from '@repo/db/schema';
+import { dailyReferrer, spriteLike } from '@repo/db/schema';
 import { SPRITE_CATEGORIES, SPRITE_DRAFT } from '@repo/contract/sprite';
-import { statsDay } from '@repo/contract/stats';
+import {
+  REFERRER_HOST_MAX,
+  referrerHost,
+  statsDay,
+} from '@repo/contract/stats';
 import { describe, expect, it } from 'vitest';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import {
@@ -43,6 +47,7 @@ describe('who may read the stats', () => {
       () => stats.totals(),
       () => stats.categories({ days: 7 }),
       () => stats.topSprites({ days: 7 }),
+      () => stats.referrers({ days: 7 }),
     ]) {
       await expect(read()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     }
@@ -224,5 +229,78 @@ describe('what the period adds up to', () => {
       [loved.id, 2],
       [rediscovered.id, 1],
     ]);
+  });
+});
+
+describe('where visits come from', () => {
+  it('spells a referrer as its host, lowercase and without www', () => {
+    expect(referrerHost('https://www.Reddit.com/r/PixelArt?sort=new')).toBe(
+      'reddit.com',
+    );
+    expect(referrerHost('android-app://com.reddit.frontpage/')).toBe(
+      'com.reddit.frontpage',
+    );
+    expect(referrerHost('http://localhost:4400/s/abc')).toBe('localhost');
+    expect(referrerHost('')).toBeNull();
+    expect(referrerHost('javascript:alert(1)')).toBeNull();
+    expect(referrerHost('file:///etc/hosts')).toBeNull();
+  });
+
+  it('counts each arrival under its host, busiest first', async () => {
+    const moderator = await createModerator();
+
+    await caller().stats.recordReferral({ host: 'reddit.com' });
+    await caller().stats.recordReferral({ host: 'itch.io' });
+    await caller().stats.recordReferral({ host: 'reddit.com' });
+
+    const referrers = await caller(sessionFor(moderator)).stats.referrers({
+      days: 7,
+    });
+
+    expect(referrers).toEqual({
+      hosts: [
+        { host: 'reddit.com', arrivals: 2 },
+        { host: 'itch.io', arrivals: 1 },
+      ],
+      others: 0,
+      total: 3,
+    });
+  });
+
+  it('leaves out the days before the range, and sums up the long tail', async () => {
+    const moderator = await createModerator();
+
+    await db.insert(dailyReferrer).values([
+      { day: statsDay(daysAgo(10)), host: 'old.example', count: 50 },
+      ...Array.from({ length: 16 }, (_, i) => ({
+        day: statsDay(daysAgo(1)),
+        host: `site${String(i).padStart(2, '0')}.example`,
+        count: 1,
+      })),
+    ]);
+
+    const referrers = await caller(sessionFor(moderator)).stats.referrers({
+      days: 7,
+    });
+
+    expect(referrers.hosts).toHaveLength(15);
+    expect(referrers.hosts.some(({ host }) => host === 'old.example')).toBe(
+      false,
+    );
+    expect(referrers.others).toBe(1);
+    expect(referrers.total).toBe(16);
+  });
+
+  it('refuses a host no referrer could have been reduced to', async () => {
+    for (const host of [
+      '',
+      'a b',
+      '<b>x</b>',
+      'x'.repeat(REFERRER_HOST_MAX + 1),
+    ]) {
+      await expect(
+        caller().stats.recordReferral({ host }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
   });
 });

@@ -601,4 +601,8 @@ export const en = {
   'stats.topSpritesEmpty': 'Nothing was liked over this period.',
   'stats.likesGained': '{{count}} likes',
   'stats.likesGainedOne': '{{count}} like',
+  'stats.referrers': 'Where visitors come from',
+  'stats.referrersChart': 'Arrivals per site over the last {{days}} days',
+  'stats.referrersEmpty': 'Nobody arrived from another site over this period.',
+  'stats.referrersOthers': 'Other sites',
 } as const;

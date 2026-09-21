@@ -37,7 +37,7 @@ src/
     ├── moderation/
     │   ├── router.ts
     │   └── service.ts
-    ├── stats/               # daily counts for moderators, and the visit ping
+    ├── stats/               # daily counts for moderators, and the visit and referral pings
     │   ├── router.ts
     │   └── service.ts
     └── sprite/
@@ -253,11 +253,21 @@ from `daily_visit`. Beside the days it counts the range's authors once more, as
 a whole: the one total the days do not add up to. `stats.totals` adds the same rows up since the beginning;
 `stats.categories` and `stats.topSprites` break the range down by category and
 by the likes a sprite got in it, leaving out what the public cannot see.
+`stats.referrers` lists the sites visitors followed a link from, busiest first,
+the tail past fifteen summed into one number.
 
 `daily_visit` is two counters per day — visitors, and how many of them had been
 counted on an earlier day — fed by `stats.recordVisit`, a public mutation the
 browser calls at most once a day with that one boolean. It holds no id of any
 kind.
+
+`daily_referrer` is one counter per day and host, fed by `stats.recordReferral`
+each time a tab arrives from another site. The host comes from
+`document.referrer`, not from the request: the app is static files, and the
+call's own `Referer` is the app. Only the host is kept — `referrerHost` in
+`@repo/contract/stats` reduces the address, and the input refuses anything it
+could not have returned. Counted per arrival rather than per visitor, so it does
+not add up to `daily_visit`.
 
 ### The rule, in one place
 

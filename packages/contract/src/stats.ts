@@ -34,6 +34,56 @@ export const recordVisitInput = z.object({
 
 export type RecordVisitInput = z.infer<typeof recordVisitInput>;
 
+/** The longest name DNS allows, which is the longest host worth counting. */
+export const REFERRER_HOST_MAX = 253;
+
+/**
+ * What a host may be spelled with once `referrerHost` is done with it. The
+ * underscore is for Android package names, which some apps send as theirs.
+ */
+const REFERRER_HOST = /^[a-z0-9_.-]+$/;
+
+/**
+ * The scheme and authority of an address, up to the host. Read with a pattern
+ * rather than `URL`, which this package has no type for — see its tsconfig —
+ * and none is needed: a referrer comes serialized by the browser, not typed by
+ * a person. `android-app:` is what an Android app sends when it opens a link
+ * in the browser — the Reddit app as `android-app://com.reddit.frontpage` — and
+ * says more than no referrer at all.
+ */
+const REFERRER_ORIGIN = /^(?:https?|android-app):\/\/(?:[^@/?#]*@)?([^/?#:]+)/i;
+
+/**
+ * The site an address belongs to, as the stats file it: the host, lowercase,
+ * without a leading `www.` — `www.reddit.com` and `reddit.com` are one site to
+ * whoever reads the list. Null for anything that is not an arrival from a site:
+ * an empty referrer, a `javascript:` or `file:` one, a host this would refuse.
+ *
+ * Here because both sides spell it: the browser to reduce `document.referrer`
+ * to what it sends, the server's input to accept only what this could return.
+ */
+export function referrerHost(address: string): string | null {
+  const host = REFERRER_ORIGIN.exec(address)?.[1]
+    ?.toLowerCase()
+    .replace(/^www\./, '');
+  if (!host || host.length > REFERRER_HOST_MAX || !REFERRER_HOST.test(host)) {
+    return null;
+  }
+
+  return host;
+}
+
+export const recordReferralInput = z.object({
+  /**
+   * The host `referrerHost` made of `document.referrer`. Checked for its shape
+   * again here: anybody can call this, and whatever it holds ends up on a
+   * moderator's screen.
+   */
+  host: z.string().max(REFERRER_HOST_MAX).regex(REFERRER_HOST),
+});
+
+export type RecordReferralInput = z.infer<typeof recordReferralInput>;
+
 /**
  * The day a stat is filed under: `YYYY-MM-DD`, in UTC.
  *
