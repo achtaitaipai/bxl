@@ -165,7 +165,13 @@ jobs:
             echo "$APP/robots.txt is not the API's — the Caddyfile again?" >&2
             exit 1
           }
-          curl -sf "$APP/sitemap.xml" | grep -q '<urlset' || {
+          #
+          # The sitemap goes through a file, not a pipe: `grep -q` leaves at
+          # its first match, and on a body this size curl is still writing —
+          # it dies of the closed pipe, and `pipefail` reports a sitemap that
+          # was read correctly as one that was not.
+          curl -sf "$APP/sitemap.xml" -o sitemap.xml
+          grep -q '<urlset' sitemap.xml || {
             echo "$APP/sitemap.xml is not a sitemap" >&2
             exit 1
           }
