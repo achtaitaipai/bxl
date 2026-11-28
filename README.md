@@ -235,3 +235,17 @@ arrives already verified. Notifications live in the `notification` table and are
 pushed over SSE. The day a transactional mail is genuinely wanted — an account
 closed, a drawing taken down — a transport has to be chosen; until then there is
 no stub pretending one exists.
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). The word lists a random
+title is drawn from are someone else's, under an MIT licence of their own — see
+[`apps/web/src/features/sprite/words/`](apps/web/src/features/sprite/words/LICENSE.md).
+
+The drawings are a separate matter. A sprite published on Baxel is released by
+its author under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), which the server
+stamps on the row at publication; the code's licence says nothing about them.
+
+Contributions are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). To report
+a vulnerability, see [`SECURITY.md`](SECURITY.md) rather than opening an issue.
