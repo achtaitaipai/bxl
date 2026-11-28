@@ -158,5 +158,17 @@ jobs:
             exit 1
           }
 
+          # The other two addresses that same hand-copied file sends to the
+          # API. Left to the bundle they answer index.html with a 200, so the
+          # status proves nothing and the body is what is read.
+          curl -sf "$APP/robots.txt" | grep -q '^Sitemap: ' || {
+            echo "$APP/robots.txt is not the API's — the Caddyfile again?" >&2
+            exit 1
+          }
+          curl -sf "$APP/sitemap.xml" | grep -q '<urlset' || {
+            echo "$APP/sitemap.xml is not a sitemap" >&2
+            exit 1
+          }
+
       - name: Say what is live
         run: echo "${{ inputs.image_tag }} is live at ${{ vars.PUBLIC_WEB_URL }}" >> "$GITHUB_STEP_SUMMARY"

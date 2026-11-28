@@ -30,6 +30,8 @@ pnpm --filter @repo/server check-types
 | `/s/*`                  | `previewRateLimit`, from `src/preview.ts`              |
 | `GET /s/:slug`          | a link preview, from `src/preview.ts`                  |
 | `GET /s/:slug/og.png`   | its picture, same file                                 |
+| `GET /robots.txt`       | from `src/crawl.ts`, under `previewRateLimit`          |
+| `GET /sitemap.xml`      | every published sprite's address, same file            |
 | `/trpc/*`               | `trpcRateLimit`, `trpcBodyLimit`, `src/trpc-limits.ts` |
 | `/trpc/*`               | `appRouter`, through `@hono/trpc-server`               |
 

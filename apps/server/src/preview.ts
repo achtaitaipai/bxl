@@ -30,7 +30,12 @@ import { getClientBucket } from '#/client-ip';
  * So a machine asking for a sprite's address is sent here instead, by a matcher
  * in `deploy/caddy/Caddyfile`, and a person is not.
  *
- * The document below is for that machine and no one else. It carries no script,
+ * Search engines are sent here by the same matcher, and for the same reason:
+ * the page they would otherwise index is an empty `<div>`. That is why the body
+ * says in words what the head says in tags — an unfurler reads only the head,
+ * and a search engine weighs a page by what is on it.
+ *
+ * The document below is for those machines and no one else. It carries no script,
  * no stylesheet and no image of its own, which is what lets the server's
  * `default-src 'none'` stay exactly as strict as it was — a person who reaches
  * it under this server's own name is moved on by a `<meta http-equiv="refresh">`
@@ -286,6 +291,8 @@ function document(
     <meta name="twitter:image" content="${image}" />${refresh}
   </head>
   <body>
+    <h1>${title}</h1>
+    <p>${description}</p>
     <a href="${url}">${title}</a>
   </body>
 </html>

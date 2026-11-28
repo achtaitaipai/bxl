@@ -12,6 +12,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { getClientAddress } from '#/client-ip';
 import { pingDb } from '#/ready';
+import { CRAWL_PATHS, crawl } from '#/crawl';
 import {
   PREVIEW_IMAGE_PATH,
   PREVIEW_PATH,
@@ -141,6 +142,13 @@ app.on(['GET', 'POST'], '/api/auth/*', (c) => {
 // that will do real work for anybody who asks. See `#/preview`.
 app.use(PREVIEW_PATH, previewRateLimit);
 app.route('/', preview);
+
+// What a search engine asks for first, sent here by the same proxy for the same
+// reason — see `apps/server/src/crawl.ts`. Under the preview's limiter and in
+// its bucket: the sitemap reads every published row, and a crawler that asks
+// for these two is the one about to ask for the documents above.
+for (const path of CRAWL_PATHS) app.use(path, previewRateLimit);
+app.route('/', crawl);
 
 // Rate limit first: it is the cheapest refusal there is, and the body a caller
 // sent is worth counting against them whether or not it fits. Better Auth runs

@@ -8,6 +8,9 @@ export { abortSubscriptions } from '#lib/events';
 // /s/<slug> is markup and a picture rather than JSON, so it does not go through
 // tRPC — but what may be seen and what is drawn are still this package's.
 export { getSpritePreview, type SpritePreview } from '#features/sprite/preview';
+// The same again for the sitemap: a list of addresses rather than one, served
+// as XML by apps/server, and still this package's rule about who may see what.
+export { listSitemapSprites } from '#features/sprite/sitemap';
 export {
   PREVIEW_HEIGHT,
   PREVIEW_WIDTH,
