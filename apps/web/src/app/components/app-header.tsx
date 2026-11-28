@@ -286,6 +286,17 @@ export function AppHeader() {
                           </Link>
                         </MenuItem>
                       )}
+                      {/* The one standing way to the terms. The two consent
+                          notices link to them at the moment they decide
+                          something, which leaves nobody a way back afterwards —
+                          and the page now also says where the code is. A
+                          signed-out reader has no menu, and does not need this
+                          one: the sign-in page a click away carries the link. */}
+                      <MenuItem value="terms" asChild>
+                        <Link to="/terms" className={menuItemVariants()}>
+                          {t('header.terms')}
+                        </Link>
+                      </MenuItem>
                       <MenuItem
                         value="sign-out"
                         disabled={signOut.isPending}

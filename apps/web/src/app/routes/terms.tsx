@@ -6,6 +6,12 @@ import { SPRITE_LICENSE_URL } from '@repo/contract/sprite';
 
 import { pageTitle } from '#/utils/document-title';
 
+/**
+ * Where the code lives. Here rather than in `@repo/contract`: the server never
+ * needs it and no input is validated against it — this page is its one reader.
+ */
+const SOURCE_URL = 'https://github.com/achtaitaipai/bxl';
+
 export const Route = createFileRoute('/terms')({
   head: () => ({ meta: pageTitle(t('terms.title')) }),
   component: Terms,
@@ -60,6 +66,20 @@ function Terms() {
 
       <Section title={t('terms.moderation.title')}>
         <p>{t('terms.moderation.body')}</p>
+      </Section>
+
+      <Section title={t('terms.source.title')}>
+        <p>{t('terms.source.body')}</p>
+        <p>
+          <a
+            href={SOURCE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="text-foreground underline"
+          >
+            {t('terms.source.link')}
+          </a>
+        </p>
       </Section>
     </main>
   );

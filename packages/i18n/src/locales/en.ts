@@ -40,6 +40,7 @@ export const en = {
   'header.markColor': 'Change the colour of the square',
   'header.myProfile': 'My profile',
   'header.stats': 'Stats',
+  'header.terms': 'Terms of use',
 
   // Shared wording, reused across screens
   'common.loading': 'Loading…',
@@ -456,6 +457,14 @@ export const en = {
   'terms.moderation.title': 'Removal',
   'terms.moderation.body':
     'A sprite that breaks these rules may be removed from the gallery without notice, and the account that published it closed. Removal holds for the future: the drawing leaves the gallery, but the waiver made in publishing it stays made.',
+  // After the clauses, because it is not one: nothing here is accepted by
+  // publishing. It is on this page all the same, because this is where the
+  // other licence is spelled out, and a reader told the drawings are CC0 is one
+  // sentence away from asking what the code is under.
+  'terms.source.title': 'The code is open',
+  'terms.source.body':
+    'Baxel itself is open source, under the MIT licence: the code that runs this gallery can be read, copied and reused. That licence covers the code only — the drawings are under CC0, as said above.',
+  'terms.source.link': 'Read the code, or report a bug, on GitHub',
 
   // Not found — an unknown URL, or a notFound() thrown by a route
   'notFound.title': 'Page not found',
