@@ -24,13 +24,13 @@ export const en = {
   // crawler is handed says what this is and not only what it is called: every
   // one of them reads the boot title, and none of them runs the router that
   // would have replaced it.
-  'app.tagline': 'A gallery of 8×8 pixel sprites',
+  'app.tagline': 'A gallery of 8×8 pixel drawings',
   // Under 160 characters, which is where a search result stops quoting.
   'app.description':
-    'A public gallery of pixel sprites, eight by eight. Draw one in the browser, publish it under its own address, and it joins a feed anyone can browse.',
+    'A public gallery of pixel drawings, eight by eight. Draw one in the browser, publish it under its own address, and it joins a feed anyone can browse.',
   // The preview image's alternative text, read aloud on a card in Slack or
   // Mastodon by the only readers who never see the picture.
-  'app.previewAlt': "A wall of sprites drawn on Baxel's eight by eight canvas.",
+  'app.previewAlt': "A wall of drawings made on Baxel's eight by eight canvas.",
 
   // Header
   'header.newSprite': 'Draw',
@@ -91,7 +91,7 @@ export const en = {
   // including the fact that » — said the licence was a consequence of signing
   // up. It is not; it is true of both doors.
   'auth.signIn.terms':
-    'Every sprite published here is released into the public domain under the CC0 1.0 licence, and opening an account means accepting the terms of use.',
+    'Every drawing published here is released into the public domain under the CC0 1.0 licence, and opening an account means accepting the terms of use.',
   'auth.signIn.termsLink': 'Read the terms',
   // The guest door's own sentence, which the page had nowhere to say while the
   // terms sat between the two buttons. It is the fact `guest-upgrade.spec.ts`
@@ -167,7 +167,7 @@ export const en = {
   // stands in for the name — wording, where the absence itself is data.
   'sprite.card.bylineUnknown': 'author unknown',
   'sprite.card.slug': '/{{slug}}',
-  'sprite.list.error': 'Could not load the sprites: {{message}}',
+  'sprite.list.error': 'Could not load the drawings: {{message}}',
   // The one place the app lets itself joke, at the foot of a feed the reader
   // has got to the end of — and the one place it drops the register the rest of
   // this file keeps.
@@ -218,7 +218,7 @@ export const en = {
   'sprite.like.countOne': '{{count}} like',
   'sprite.like.error': 'Could not vote: {{message}}',
   'sprite.like.see': 'See who liked it',
-  'sprite.like.empty': 'Nobody has liked this sprite yet.',
+  'sprite.like.empty': 'Nobody has liked this drawing yet.',
   'sprite.like.liked': 'Liked',
 
   // The palette, index-aligned with `PIXEL_COLOR_NAMES` in @repo/ui: a swatch
@@ -333,7 +333,7 @@ export const en = {
   'sprite.preview.description': '{{title}}, by {{author}}',
 
   // Home — the public feed
-  'home.title': 'Every sprite',
+  'home.title': 'Every drawing',
 
   // The line above the grid says where the reader is: how many sprites there
   // are, under which search and category, in which order. The choosing is the
@@ -342,8 +342,8 @@ export const en = {
   // Two keys for the count rather than a plural rule: this wording is a flat
   // map with no machinery behind it, and one is the only count that takes the
   // singular.
-  'home.count': '{{count}} sprites',
-  'home.countOne': '{{count}} sprite',
+  'home.count': '{{count}} drawings',
+  'home.countOne': '{{count}} drawing',
   // What the line and the sidebar say when no category narrows the feed —
   // naming what it is all of, since in the line nothing beside it does.
   'home.filterAllCategories': 'All categories',
@@ -360,15 +360,15 @@ export const en = {
   // needs an item of its own. It says the whole gesture rather than « again »,
   // since nothing beside it says what is being redrawn.
   'home.reshuffle': 'Shuffle again',
-  'home.empty': 'No sprite in this category yet.',
+  'home.empty': 'No drawing in this category yet.',
 
   // The search takes the line's place rather than sitting beside it, so it needs
   // a word for opening it and one for putting it away — on top of the ones the
   // field itself carries.
-  'home.searchOpen': 'Search for a sprite',
+  'home.searchOpen': 'Search for a drawing',
   'home.searchClose': 'Close the search',
   'home.searchLabel': 'Search',
-  'home.searchPlaceholder': 'Search for a sprite…',
+  'home.searchPlaceholder': 'Search for a drawing…',
   'home.searchClear': 'Clear the search',
   // What the query looks like once the field is closed on it: a segment of the
   // sentence like the two below it, quoted, with the clear button beside it. The
@@ -376,7 +376,7 @@ export const en = {
   // language quotes differently.
   'home.searchTerm': '“{{query}}”',
   'home.searchNoSuggestion': 'No suggestion',
-  'home.searchEmpty': 'No sprite matches “{{query}}”.',
+  'home.searchEmpty': 'No drawing matches “{{query}}”.',
 
   // How big the grid draws its sprites: four steps behind one menu, each named
   // one by one, and the menu's own label naming what the four are about. Keyed
@@ -390,8 +390,8 @@ export const en = {
   'home.size.small': 'Small thumbnails',
   'home.size.medium': 'Medium thumbnails',
   'home.size.large': 'Large thumbnails',
-  'home.size.full': 'One sprite per row',
-  'home.searchTitle': 'Search for a sprite',
+  'home.size.full': 'One drawing per row',
+  'home.searchTitle': 'Search for a drawing',
   'home.searchSubmit': 'Search',
   // The panel the feed is browsed from: a sidebar from `lg` up, a sheet below.
   // « Browse » rather than « Filters », because it holds the search, the sort
@@ -407,21 +407,21 @@ export const en = {
   // New sprite
   // Only the tab wears it: the screen is the artboard, and the title an author
   // types on it is the one heading it has room for.
-  'newSprite.title': 'Draw a sprite',
+  'newSprite.title': 'New drawing',
   'newSprite.submit': 'Publish',
   'newSprite.submitDraft': 'Save',
 
   // Edit sprite
-  'editSprite.title': 'Edit the sprite',
+  'editSprite.title': 'Edit the drawing',
   // The address itself and nothing else: it sits in the cartel line beside the
   // category, where a word introducing it would be longer than the thing it
   // introduces — and where a path reads as one. Same shape as the one a card
   // prints, deliberately.
   'editSprite.slug': '/{{slug}}',
   'editSprite.submit': 'Save',
-  'editSprite.notFoundTitle': 'Sprite not found',
-  'editSprite.notFound': 'This sprite cannot be found, or it is not yours.',
-  'editSprite.back': 'Back to my sprites',
+  'editSprite.notFoundTitle': 'Drawing not found',
+  'editSprite.notFound': 'This drawing cannot be found, or it is not yours.',
+  'editSprite.back': 'Back to my drawings',
   'editSprite.publish': 'Save and publish',
   // Why the dialog that opens on a published sprite holds two fields and no
   // artboard — said as the state of the drawing rather than as a refusal, since
@@ -437,12 +437,12 @@ export const en = {
   // that can be linked to.
   'terms.title': 'Terms of use',
   'terms.intro':
-    'Baxel is a gallery of sprites eight pixels by eight. By creating an account, or by publishing a drawing without one, you accept what follows.',
-  'terms.license.title': 'Published sprites are in the public domain',
+    'Baxel is a gallery of drawings eight pixels by eight. By creating an account, or by publishing a drawing without one, you accept what follows.',
+  'terms.license.title': 'Published drawings are in the public domain',
   'terms.license.body':
-    'Every sprite published on Baxel is placed under the CC0 1.0 Universal licence. You waive, as far as the law allows, your rights over the drawing: anyone may copy it, modify it and use it, including for commercial purposes, without asking your permission or crediting you.',
+    'Every drawing published on Baxel is placed under the CC0 1.0 Universal licence. You waive, as far as the law allows, your rights over the drawing: anyone may copy it, modify it and use it, including for commercial purposes, without asking your permission or crediting you.',
   'terms.license.irrevocable':
-    'This waiver is final. Deleting a sprite removes it from the gallery, but does not take back the rights over the copies already made. A draft is under no licence for as long as it is not published: it alone is still entirely yours.',
+    'This waiver is final. Deleting a drawing removes it from the gallery, but does not take back the rights over the copies already made. A draft is under no licence for as long as it is not published: it alone is still entirely yours.',
   'terms.license.link': 'Read the text of the CC0 1.0 licence',
   // No example named, and none to add later: a rule that puts one symbol
   // forward ranks the rest behind it, and every reader who came to argue starts
@@ -462,7 +462,7 @@ export const en = {
   // only thing left to withdraw is the drawing from the gallery and the way in.
   'terms.moderation.title': 'Removal',
   'terms.moderation.body':
-    'A sprite that breaks these rules may be removed from the gallery without notice, and the account that published it closed. Removal holds for the future: the drawing leaves the gallery, but the waiver made in publishing it stays made.',
+    'A drawing that breaks these rules may be removed from the gallery without notice, and the account that published it closed. Removal holds for the future: the drawing leaves the gallery, but the waiver made in publishing it stays made.',
   // After the clauses, because it is not one: nothing here is accepted by
   // publishing. It is on this page all the same, because this is where the
   // other licence is spelled out, and a reader told the drawings are CC0 is one
@@ -484,12 +484,12 @@ export const en = {
   'appError.retry': 'Try again',
 
   // Server-side errors, surfaced as-is by the client
-  'error.sprite.notFound': 'This sprite cannot be found.',
+  'error.sprite.notFound': 'This drawing cannot be found.',
   'error.sprite.malformedCursor': 'Invalid pagination cursor.',
   'error.sprite.duplicatePixels':
-    'This drawing already exists: every sprite is unique.',
+    'This drawing already exists: every drawing is unique.',
   'error.sprite.finalPixels':
-    'The drawing of a published sprite is final: only its title and its category can still be edited.',
+    'A published drawing is final: only its title and its category can still be edited.',
   'error.sprite.claimAsGuest':
     'A guest cannot claim a drawing — open an account first.',
   'error.internal': 'An unexpected error occurred. Try again later.',
@@ -513,15 +513,15 @@ export const en = {
     'You have reported a lot of things lately. Try again in a while.',
   'error.report.malformedCursor': 'Invalid pagination cursor.',
   'profile.title': '{{name}}’s profile',
-  'profile.tabSprites': 'Sprites',
+  'profile.tabSprites': 'Drawings',
   'profile.tabLikes': 'Likes',
   // « Published » would be a claim about a list that also holds this author's
   // drafts when they are the one reading it — and an empty gallery has neither,
   // whoever is looking.
-  'profile.spritesEmpty': 'No sprite yet.',
-  'profile.likesEmpty': 'No liked sprite yet.',
-  'profile.countSprites': '{{count}} sprites',
-  'profile.countSpritesOne': '{{count}} sprite',
+  'profile.spritesEmpty': 'No drawing yet.',
+  'profile.likesEmpty': 'No liked drawing yet.',
+  'profile.countSprites': '{{count}} drawings',
+  'profile.countSpritesOne': '{{count}} drawing',
   'profile.countLikes': '{{count}} likes',
   'profile.countLikesOne': '{{count}} like',
   'profile.edit': 'Edit the profile',
@@ -565,9 +565,9 @@ export const en = {
   // « Close this account » rather than « Ban this user »: it is what happens —
   // the drawings go, the profile goes, the door shuts — and `terms.moderation`
   // already promised it in those words.
-  'moderation.banSprite': 'Ban this sprite',
+  'moderation.banSprite': 'Ban this drawing',
   'moderation.banSpriteConfirm': 'Really ban it',
-  'moderation.unbanSprite': 'Unban this sprite',
+  'moderation.unbanSprite': 'Unban this drawing',
   'moderation.unbanSpriteConfirm': 'Put it back',
   'moderation.banUser': 'Close this account',
   'moderation.banUserConfirm': 'Really close it',
@@ -577,7 +577,7 @@ export const en = {
   'moderation.pending': 'Working…',
   'moderation.error': 'Could not do that: {{message}}',
   'report.action': 'Report',
-  'report.sprite': 'Report this sprite',
+  'report.sprite': 'Report this drawing',
   'report.user': 'Report this profile',
   'report.description':
     'Say in a few words what is wrong. A moderator will read it.',
@@ -592,7 +592,7 @@ export const en = {
   'report.empty': 'Nothing has been reported here.',
   'report.listError': 'Could not load the reports: {{message}}',
   'stats.title': 'Stats',
-  'stats.sprites': 'Sprites published',
+  'stats.sprites': 'Drawings published',
   'stats.likes': 'Likes',
   'stats.accounts': 'New accounts',
   'stats.visits': 'Visits',
@@ -611,7 +611,7 @@ export const en = {
   'stats.barVisits': '{{day}}: {{count}}, {{returning}} returning',
   'stats.categories': 'By category',
   'stats.categoriesChart':
-    'Sprites published per category over the last {{days}} days',
+    'Drawings published per category over the last {{days}} days',
   'stats.topSprites': 'Most liked over the period',
   'stats.topSpritesEmpty': 'Nothing was liked over this period.',
   'stats.likesGained': '{{count}} likes',
