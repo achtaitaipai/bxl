@@ -46,17 +46,14 @@ body {
  * of state the home stacks directly under it.
  *
  * One number at every width, and that is the point rather than a saving. The line
- * is a sentence with two icons at its end — it has never needed a second row, and
- * everything that used to force one has moved: the button that draws a sprite is
- * in the header, the size of the grid is behind one of those icons, and the
- * search takes the sentence's own place instead of standing beside it. See
- * `SpriteFeedBar`.
+ * only says where the reader is — the choosing is the sidebar's from `lg` up, and
+ * a sheet's below it — so it never needs a second row. See `SpriteFeedBar`.
  *
  * Tokens rather than Tailwind classes because more than one file has to agree on
  * them: the strip sizes itself with them, and so does the scroll padding below,
  * which is what keeps a snapped row from coming to rest underneath the strip. It
  * follows that nothing may change this height while the page is being read —
- * which is why the categories open *over* the wall rather than under the line.
+ * which is why the filters stand *beside* the wall rather than under the line.
  */
 :root {
   --app-header: 3.5rem;
@@ -70,6 +67,22 @@ body {
    * the page loads, already scrolled, before anyone has touched it.
    */
   --app-gutter: 2rem;
+}
+
+/*
+ * …except on the feed from Tailwind's `lg` up, where there is no line under the
+ * header: the sidebar beside the grid shows every filter ticked, and a line
+ * repeating them was furniture with nothing left to say. See `SpriteFeedBar`.
+ *
+ * Zeroed rather than left alone because everything pinned is measured against
+ * it — the scroll padding below, and the distance the header slides away. Keyed
+ * on the sidebar being in the document, so the profile, whose line has a job at
+ * every width, keeps its own.
+ */
+@media (width >= 64rem) {
+  :root:has([data-feed-sidebar]) {
+    --app-toolbar: 0rem;
+  }
 }
 
 /* Tailwind's `sm`, where the page gives itself more room. */

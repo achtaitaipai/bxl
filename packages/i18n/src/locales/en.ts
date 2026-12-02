@@ -335,24 +335,20 @@ export const en = {
   // Home — the public feed
   'home.title': 'Every sprite',
 
-  // The line above the grid says where the reader is before it offers to move
-  // them: how many sprites there are, under which category, in which order.
-  // Each of the three is a segment that opens something, so each has to read on
-  // its own — there is no label beside it to lean on any more.
+  // The line above the grid says where the reader is: how many sprites there
+  // are, under which search and category, in which order. The choosing is the
+  // sidebar's, whose sections are headed by the labels below.
   //
   // Two keys for the count rather than a plural rule: this wording is a flat
   // map with no machinery behind it, and one is the only count that takes the
   // singular.
   'home.count': '{{count}} sprites',
   'home.countOne': '{{count}} sprite',
-  // What the category segment says when nothing narrows the feed. Longer than
-  // the chip that means the same thing, on purpose: the chip stands in a row of
-  // categories, where « All » can only be about those, while the segment stands
-  // in a sentence and has to name what it is all of.
+  // What the line and the sidebar say when no category narrows the feed —
+  // naming what it is all of, since in the line nothing beside it does.
   'home.filterAllCategories': 'All categories',
-  // The accessible name of that segment, and of the group of chips it opens.
+  // The heading of the sidebar's categories, and the name of their group.
   'home.filterLabel': 'Category',
-  'home.filterAll': 'All',
   'home.sortLabel': 'Sort',
   // Keyed by the `SPRITE_SORTS` enum values, like the categories above.
   'home.sort.likes': 'Popular',
@@ -397,6 +393,16 @@ export const en = {
   'home.size.full': 'One sprite per row',
   'home.searchTitle': 'Search for a sprite',
   'home.searchSubmit': 'Search',
+  // The panel the feed is browsed from: a sidebar from `lg` up, a sheet below.
+  // « Browse » rather than « Filters », because it holds the search, the sort
+  // and the size as much as the category — and because the home is a place to
+  // wander rather than to query. The keys keep their first name.
+  'home.filtersTitle': 'Browse',
+  'home.filtersOpen': 'Unfold the panel',
+  'home.filtersCollapse': 'Fold the panel away',
+  'home.filtersClose': 'Close the panel',
+  'home.filtersReset': 'Clear the filters',
+  'home.filterClear': 'Show every category',
 
   // New sprite
   // Only the tab wears it: the screen is the artboard, and the title an author

@@ -21,7 +21,7 @@ import {
   spriteListQueryOptions,
   useSpriteListQuery,
 } from '#/features/sprite/api/get-sprites';
-import { SpriteFeedBar } from '#/features/sprite/components/sprite-feed-bar';
+import { SpriteFeedFrame } from '#/features/sprite/components/sprite-feed-frame';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
 import {
   DEFAULT_SPRITE_TILE_SIZE,
@@ -100,51 +100,50 @@ function Home() {
           needs to say what it is. */}
       <h1 className="sr-only">{t('home.title')}</h1>
 
-      {/*
-        The line of state, pinned under the header rather than scrolling away
-        above the grid: the feed is unbounded, and a filter left behind on the
-        first screen is a filter nobody halfway down the page can reach.
-
-        Its height is `--app-toolbar` — one row, at every width — rather than a
-        class of its own: the grid under it snaps, and the scroll padding that
-        keeps a snapped row clear of it has to read the same number. See
-        `src/styles.css`.
-
-        It leaves with the header rather than after it, which is what makes the
-        two read as one bar — see `CHROME_BAR_CLASS`.
-      */}
-      <div
-        data-app-chrome
-        className={`sticky top-[var(--app-header)] z-20 bg-background ${CHROME_BAR_CLASS}`}
-      >
-        <SpriteFeedBar
-          category={category}
-          q={q}
-          // The bar is told what the feed *is*, not what the address says: a
-          // sentence cannot print « nothing », and the ordering an empty address
-          // means is the default one.
-          sort={sort ?? DEFAULT_SPRITE_SORT}
-          size={size ?? DEFAULT_SPRITE_TILE_SIZE}
-          total={count.data?.total}
-          onCategoryChange={(next) => {
+      <SpriteFeedFrame
+        // The frame is told what the feed *is*, not what the address says: a
+        // sentence cannot print « nothing », and the ordering an empty address
+        // means is the default one.
+        filters={{
+          category,
+          q,
+          sort: sort ?? DEFAULT_SPRITE_SORT,
+          size: size ?? DEFAULT_SPRITE_TILE_SIZE,
+        }}
+        total={count.data?.total}
+        // The line above the grid leaves with the header rather than after it,
+        // which is what makes the two read as one bar.
+        barClassName={CHROME_BAR_CLASS}
+        actions={{
+          onCategoryChange: (next) => {
             void navigate({
               // Merged into what is already there rather than replacing it: the
               // ordering is a separate choice and survives this one. An absent
               // key clears the filter, rather than encoding `category=`.
               search: (previous) => ({ ...previous, category: next }),
             });
-          }}
-          onSearch={(next) => {
+          },
+          onSearch: (next) => {
             void navigate({
               // Merged like the others, and stacking like them too: this is
-              // written once per search now — the dialog holds what is being
-              // typed and only commits when the reader validates — so an entry
-              // per query is an entry per decision, and « back » leaves a search
-              // for the feed it was run against.
+              // written once per search — the dialog holds what is being typed
+              // and only commits when the reader validates — so an entry per
+              // query is an entry per decision, and « back » leaves a search for
+              // the feed it was run against.
               search: (previous) => ({ ...previous, q: next }),
             });
-          }}
-          onSortChange={(next) => {
+          },
+          onClear: () => {
+            void navigate({
+              // One navigation for the two, so « back » restores both at once.
+              search: (previous) => ({
+                ...previous,
+                category: undefined,
+                q: undefined,
+              }),
+            });
+          },
+          onSortChange: (next) => {
             void navigate({
               search: (previous) => ({
                 ...previous,
@@ -156,13 +155,13 @@ function Home() {
                 seed: next === 'random' ? drawSeed() : undefined,
               }),
             });
-          }}
-          onReshuffle={() => {
+          },
+          onReshuffle: () => {
             void navigate({
               search: (previous) => ({ ...previous, seed: drawSeed() }),
             });
-          }}
-          onSizeChange={(next) => {
+          },
+          onSizeChange: (next) => {
             void navigate({
               search: (previous) => ({
                 ...previous,
@@ -182,36 +181,35 @@ function Home() {
               // the top of a feed they were halfway down.
               resetScroll: false,
             });
-          }}
-        />
-      </div>
-
-      {/* The gutters are the route's, as on the fiche — so the grid's own line
-          of « no sprite » lands where the drawings it is standing in for
-          would have. */}
-      {/* The vertical gutter is the token rather than a pair of classes: the
-          scroll padding has to add it to the pinned strip to know where a row
-          comes to rest. See `src/styles.css`. */}
-      <div className="px-4 py-[var(--app-gutter)] sm:px-8">
-        <SpriteGrid
-          sprites={sprites}
-          size={size ?? DEFAULT_SPRITE_TILE_SIZE}
-          isPending={query.isPending}
-          error={query.error}
-          // A feed narrowed to nothing by a search says which search, so the
-          // reader can tell « nothing under that word » from « nothing at all ».
-          emptyMessage={
-            q ? t('home.searchEmpty', { query: q }) : t('home.empty')
-          }
-          hasNextPage={query.hasNextPage}
-          isFetchingNextPage={query.isFetchingNextPage}
-          fetchNextPage={query.fetchNextPage}
-          // What lets a cell be liked without being opened. Read here because
-          // `features/auth` is the shell's alone to read — the same reason the
-          // fiche reads it for its like button.
-          ensureSession={ensureSession}
-        />
-      </div>
+          },
+        }}
+      >
+        {/* The gutters are the route's, as on the fiche — so the grid's own
+            line of « no sprite » lands where the drawings it is standing in for
+            would have. The vertical one is the token rather than a pair of
+            classes: the scroll padding has to add it to the pinned strip to know
+            where a row comes to rest. See `src/styles.css`. */}
+        <div className="px-4 py-[var(--app-gutter)] sm:px-8">
+          <SpriteGrid
+            sprites={sprites}
+            size={size ?? DEFAULT_SPRITE_TILE_SIZE}
+            isPending={query.isPending}
+            error={query.error}
+            // A feed narrowed to nothing by a search says which search, so the
+            // reader can tell « nothing under that word » from « nothing at all ».
+            emptyMessage={
+              q ? t('home.searchEmpty', { query: q }) : t('home.empty')
+            }
+            hasNextPage={query.hasNextPage}
+            isFetchingNextPage={query.isFetchingNextPage}
+            fetchNextPage={query.fetchNextPage}
+            // What lets a cell be liked without being opened. Read here because
+            // `features/auth` is the shell's alone to read — the same reason the
+            // fiche reads it for its like button.
+            ensureSession={ensureSession}
+          />
+        </div>
+      </SpriteFeedFrame>
     </main>
   );
 }

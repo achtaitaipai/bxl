@@ -32,6 +32,19 @@ export const TILE_SIZE_KEYS = {
 } satisfies Record<SpriteTileSize, TranslationKey>;
 
 /**
+ * How many tracks each step's `GridIcon` draws — the more of them, the smaller
+ * the sprites. The last one is a single square, which is what that step is: one
+ * sprite per row. Here rather than beside the one control that draws them: the
+ * panel and its folded rail both wear the step in force as this icon.
+ */
+export const TILE_SIZE_TRACKS = {
+  small: 4,
+  medium: 3,
+  large: 2,
+  full: 1,
+} satisfies Record<SpriteTileSize, number>;
+
+/**
  * The RAM pattern — repeat, auto-fill, minmax — which is what three of the four
  * steps are: as many tracks as the width divides into, none narrower than the
  * `--tile` the step sets beside it.

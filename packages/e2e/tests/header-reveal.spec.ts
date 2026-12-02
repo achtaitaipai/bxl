@@ -51,12 +51,14 @@ test.describe('the top chrome', () => {
 
     await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
     await expect(header).not.toBeInViewport();
-    // The home's line of state leaves with it — the two are read as one bar.
-    await expect(
-      page.getByRole('button', {
-        name: new RegExp(`^${t('home.filterLabel')} `),
-      }),
-    ).not.toBeInViewport();
+    // The filters do not leave with it: at this width they are the sidebar,
+    // which climbs into the room the header gave up rather than following it
+    // off the screen.
+    const filters = page.getByRole('complementary', {
+      name: t('home.filtersTitle'),
+    });
+    await expect(filters).toBeInViewport();
+    await expect.poll(async () => (await filters.boundingBox())?.y).toBe(0);
 
     // Turning round brings it back without having to go anywhere near the top.
     await page.mouse.wheel(0, -200);
