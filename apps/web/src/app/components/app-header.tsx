@@ -127,9 +127,13 @@ export function AppHeader() {
     // page goes down all the same — see `useAutoHideChrome` — without giving up
     // the height it occupies; how, and why it is not this file's to decide, is
     // in `CHROME_BAR_CLASS`.
+    //
+    // Ruled in the same grey as the rules under it — the feed's sidebar, the
+    // profile's tabs. An ink line here was the one black edge in a frame of grey
+    // ones, and drew the eye to the furniture rather than to the drawings.
     <header
       data-app-chrome
-      className={`sticky top-0 z-30 h-[var(--app-header)] border-b border-foreground bg-background ${CHROME_BAR_CLASS}`}
+      className={`sticky top-0 z-30 h-[var(--app-header)] border-b border-border bg-background ${CHROME_BAR_CLASS}`}
     >
       {/* Full width rather than centred on a measure: the page under it is
           edge-to-edge, and the two bars have to start on the same line. */}
