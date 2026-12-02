@@ -56,10 +56,12 @@ export type { FieldActionProps, FieldProps } from '#components/field';
 export {
   BanIcon,
   BellIcon,
+  CategoryIcon,
   ChevronDownIcon,
   CloseIcon,
   DiceIcon,
   DownloadIcon,
+  FilterIcon,
   FlagIcon,
   GridIcon,
   HeartIcon,
@@ -69,7 +71,9 @@ export {
   RemixIcon,
   SearchIcon,
   ShareIcon,
+  SidebarIcon,
   SignatureIcon,
+  SortIcon,
   TrashIcon,
 } from '#components/icons';
 export type { DieFace, IconProps } from '#components/icons';
@@ -158,3 +162,4 @@ export { UnderlineTab, underlineTabVariants } from '#components/underline-tab';
 export type { UnderlineTabProps } from '#components/underline-tab';
 
 export { cn, cx, tv, type VariantProps } from '#lib/tv';
+export { useStoredFlag } from '#lib/use-stored-flag';

@@ -30,7 +30,7 @@ import type { PixelTool } from '#components/pixel-editor/pixel-toolbar';
 import { PixelToolbar } from '#components/pixel-editor/pixel-toolbar';
 import { useControllableValue } from '#components/pixel-editor/use-controllable-value';
 import { useHistory } from '#components/pixel-editor/use-history';
-import { useStoredFlag } from '#components/pixel-editor/use-stored-flag';
+import { useStoredFlag } from '#lib/use-stored-flag';
 import { tv } from '#lib/tv';
 
 /**

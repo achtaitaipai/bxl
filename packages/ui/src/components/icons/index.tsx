@@ -52,6 +52,55 @@ export function CloseIcon(props: IconProps) {
 }
 
 /**
+ * A frame with a column ruled off its left side — the sidebar that folds, drawn
+ * as what it is, so the same glyph reads as « open it » and « put it away ».
+ */
+export function SidebarIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M4 4h16v16H4zM9 4v16" />
+    </Icon>
+  );
+}
+
+/**
+ * Settings to adjust: three rules, each with its square knob somewhere along it.
+ * What the filters are when they are not a column — a sheet on a phone opens
+ * from a button that says « filters », not « sidebar ».
+ */
+export function FilterIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+      <path
+        d="M7 4h4v4H7zM13 10h4v4h-4zM9 16h4v4H9z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </Icon>
+  );
+}
+
+/** The categories: four boxes, one of them the one picked. */
+export function CategoryIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" />
+      <path d="M14 14h6v6h-6z" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** An ordering: three rules, each shorter than the one above it. */
+export function SortIcon(props: IconProps) {
+  return (
+    <Icon strokeLinecap="square" {...props}>
+      <path d="M4 6h16M4 12h11M4 18h6" />
+    </Icon>
+  );
+}
+
+/**
  * The like. Rounded rather than squared: this glyph belongs to the reader's
  * whole web, not to this app's chrome, and a pixelated heart reads as a
  * different word. `filled` is the state the control wears once acted on.

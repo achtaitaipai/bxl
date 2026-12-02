@@ -3,7 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 /**
  * A boolean remembered across reloads, for a preference that belongs to the
  * person rather than to the value being edited: the sprite is the form's data,
- * the rules overlay is only how someone likes to look at it.
+ * the rules overlay is only how someone likes to look at it — and the feed's
+ * filters are in the address, whether their sidebar is folded is not.
  *
  * `localStorage` is the store, subscribed to rather than copied into state, so
  * every component reading the same key moves together — two editors side by
