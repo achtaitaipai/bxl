@@ -10,6 +10,26 @@ const HIDE_AFTER = 48;
 const SHOW_AFTER = 24;
 /** How long a wheel or a finger keeps saying which way the reader meant to go. */
 const INTENT_TTL = 500;
+/** How long after a change of layout the scroll it causes is not a gesture. */
+const LAYOUT_TTL = 300;
+
+/** Until when the scroll moves because the page changed shape — see below. */
+let layoutUntil = 0;
+
+/**
+ * Says that the page is about to change shape under the reader, and that the
+ * scroll this moves is not them going anywhere.
+ *
+ * The browser keeps what is on screen where it was when the layout above it
+ * changes — scroll anchoring — and it does so by moving the scroll position. A
+ * grid that loses a column grows rows above the reader, and the page scrolls
+ * down by as much; one that gains a column scrolls up, which this hook would
+ * otherwise read as turning round and bring the header back for. Called by
+ * whoever changes the layout, just before: the feed's sidebar, folding.
+ */
+export function holdChromeThroughLayout() {
+  layoutUntil = performance.now() + LAYOUT_TTL;
+}
 
 /**
  * Slides the top chrome — the header, and the toolbar the home stacks under it —
@@ -52,6 +72,13 @@ export function useAutoHideChrome(resetKey: string) {
       const delta = y - scroll.current.lastY;
       scroll.current.lastY = y;
       if (delta === 0) return;
+
+      // The page moved under the reader rather than the reader down the page:
+      // taken as the new standstill, neither way.
+      if (performance.now() < layoutUntil) {
+        scroll.current.run = 0;
+        return;
+      }
 
       // A jump taller than the screen is a restored offset or an anchor, not a
       // gesture — arrive with the chrome showing and start the run over.

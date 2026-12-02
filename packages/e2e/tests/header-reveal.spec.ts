@@ -67,6 +67,49 @@ test.describe('the top chrome', () => {
     await expect(header).toBeInViewport();
   });
 
+  test('stays aside while the sidebar is folded and unfolded', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('article').first()).toBeVisible();
+    await scrollDown(page);
+    await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
+
+    // Two things could bring the header back here, and neither is the reader
+    // turning round. A click focuses what was clicked, and the sidebar is never
+    // off screen to need revealing. And the grid changes width, so it changes
+    // how many rows it has — the browser moves the scroll to keep the row in
+    // view where it was, and that move reads like scrolling.
+    //
+    // Checked after each of the two, and waited out rather than polled: what
+    // is asserted is that nothing happens, and the two moves go in opposite
+    // directions — one asserted only at the end can be undone by the other.
+    const fold = page.getByRole('button', {
+      name: t('home.filtersCollapse'),
+      exact: true,
+    });
+    const unfold = page.getByRole('button', {
+      name: t('home.filtersOpen'),
+      exact: true,
+    });
+
+    // A reader stops scrolling before they reach for the sidebar. Waited out
+    // here too, for the half second `useAutoHideChrome` keeps trusting the last
+    // wheel: within it, any move upwards is taken for the snap settling rather
+    // than for the reader, and this test would pass for that reason alone.
+    await page.waitForTimeout(600);
+
+    await fold.click();
+    await expect(unfold).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
+
+    await unfold.click();
+    await expect(fold).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(chrome(page)).toHaveAttribute('data-chrome-hidden', '');
+  });
+
   test('is already down on the next screen, not sliding into it', async ({
     page,
   }) => {

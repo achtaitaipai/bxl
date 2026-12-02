@@ -14,6 +14,7 @@ import { useTranslations } from '@repo/i18n/react';
 import { DEFAULT_SPRITE_SORT } from '@repo/contract/sprite';
 
 import { SpriteFilterPanel } from '#/features/sprite/components/sprite-filter-panel';
+import { holdChromeThroughLayout } from '#/hooks/use-auto-hide-chrome';
 import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import type {
   SpriteFeedActions,
@@ -49,9 +50,9 @@ type SpriteFilterSidebarProps = {
  *
  * Pinned like the bars above it, and climbing into their place when they step
  * aside — `chrome-hidden:` moves its top edge with the header, on the same
- * 200ms. It carries `data-app-chrome` for the same reason they do: the keyboard
- * landing in it brings the header back, and a page arriving with the chrome
- * already hidden puts it in place without sliding. See `useAutoHideChrome`.
+ * 200ms — and, like them, without sliding on the way into a page that arrives
+ * with the chrome already hidden. Unlike them, the focus landing in it leaves
+ * the header where it is: see the attribute on the element.
  *
  * Its width snaps rather than easing. Every frame of an animated width is a
  * grid of auto-filled tracks laid out again, drawings jumping from row to row
@@ -64,12 +65,23 @@ export function SpriteFilterSidebar({
   countLabel,
 }: SpriteFilterSidebarProps) {
   const { t } = useTranslations();
-  const [folded, setFolded] = useStoredFlag(FOLDED_KEY, false);
+  const [folded, storeFolded] = useStoredFlag(FOLDED_KEY, false);
+  // The grid beside it changes width, and so its number of rows: the browser
+  // scrolls to keep the reader's row in view, and the header is told that move
+  // was not the reader's.
+  const setFolded = (next: boolean) => {
+    holdChromeThroughLayout();
+    storeFolded(next);
+  };
 
   return (
     <aside
-      data-app-chrome
-      // What `src/styles.css` looks for to stand the line above the grid down.
+      // What `src/styles.css` looks for to stand the line above the grid down,
+      // and to keep this edge still on the way into the page. Not
+      // `data-app-chrome`: that one also brings the header back whenever the
+      // focus lands inside, which is right for a bar that may be off screen and
+      // wrong for a column that never is — every click in it would pull the
+      // header down over a reader who had scrolled it away.
       data-feed-sidebar
       aria-label={t('home.filtersTitle')}
       className={cx(

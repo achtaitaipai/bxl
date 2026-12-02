@@ -144,8 +144,13 @@ html[data-snap] {
  * unfinished. `useAutoHideChrome` puts this on <html> for exactly one reflow
  * while it takes the attribute above off, so the bars are where they belong
  * before anything is painted, and every later move still slides.
+ *
+ * The feed's sidebar follows the header's edge too, so it is held still with
+ * them — by its own attribute, since it is not one of the bars `data-app-chrome`
+ * names: see `SpriteFilterSidebar`.
  */
-html[data-chrome-still] [data-app-chrome] {
+html[data-chrome-still] [data-app-chrome],
+html[data-chrome-still] [data-feed-sidebar] {
   transition: none;
 }
 
