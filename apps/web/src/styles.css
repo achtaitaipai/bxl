@@ -333,3 +333,44 @@ html[data-chrome-still] [data-feed-sidebar] {
     animation: none;
   }
 }
+
+/*
+ * One pixel of the holiday fall — see `FestiveFall`, which says where each one
+ * starts, how far it sways and how long it takes.
+ *
+ * In steps rather than smoothly, and that is the whole look: these are pixels,
+ * and a pixel moves by notches. The timing function applies between two
+ * keyframes, so eight steps over four legs is thirty-two notches to the bottom.
+ *
+ * Past `100vh` at the end, so the largest has left the window before it stops.
+ */
+@keyframes festive-fall {
+  0% {
+    transform: translate(0, 0);
+  }
+
+  25% {
+    transform: translate(var(--sway), 27vh);
+  }
+
+  50% {
+    transform: translate(0, 54vh);
+  }
+
+  75% {
+    transform: translate(calc(var(--sway) * -1), 81vh);
+  }
+
+  100% {
+    transform: translate(0, 108vh);
+  }
+}
+
+@utility festive-fall {
+  animation: festive-fall 3s steps(8) both;
+
+  /* Not drawn at all, rather than drawn and left standing. */
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
