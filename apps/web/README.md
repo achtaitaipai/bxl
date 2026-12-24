@@ -47,6 +47,8 @@ src/
 ├── styles.css
 ├── app/                    # the application shell
 │   ├── components/         # chrome rendered by the shell, e.g. app-header
+│   ├── festive-fall.ts     # when pixels fall over the holidays, and which ones
+│   ├── festive-snowfall.ts # the screensaver's falling pixels, and the heap they make
 │   ├── guest-notice.ts     # how long the guest notice stays closed, per browser
 │   ├── provider.tsx        # QueryClientProvider
 │   ├── router.tsx          # createRouter + the `declare module` registration
