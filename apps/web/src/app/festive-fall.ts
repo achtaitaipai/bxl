@@ -17,13 +17,14 @@ const SIZES = [4, 8, 12] as const;
 type ColorName = (typeof PIXEL_COLOR_NAMES)[number];
 
 /*
- * Named rather than indexed, for the reason the header's `NEUTRALS` are. The
- * repeats are weights. Snow is not white alone because the page is nearly as
- * pale: over it, a white pixel has only its shadow to be seen by.
- * Blue stays rare: a touch of it in the air, but a mosaic once piled up.
+ * Named rather than indexed, for the reason the header's `NEUTRALS` are.
+ *
+ * Snow is white alone, on a page nearly as pale. Its shadow is what draws it in
+ * the air, and the drawings it covers are what show the heap: with grey or blue
+ * mixed in, the heap turned into a mosaic.
  */
 const COLORS: Record<FestiveSeason, readonly ColorName[]> = {
-  snow: ['White', 'White', 'White', 'White', 'Grey', 'Grey', 'Grey', 'Blue'],
+  snow: ['White'],
   confetti: ['Blue', 'Red', 'Yellow', 'Orange', 'Green', 'Pink'],
 };
 
@@ -58,7 +59,7 @@ function festiveSeason(date: Date): FestiveSeason | null {
   return month === 11 || (month === 0 && day === 2) ? 'snow' : null;
 }
 
-/** The colours that fall today, repeats included, or `null` out of season. */
+/** The colours that fall today, or `null` out of season. */
 export function festiveColors(): string[] | null {
   const season = festiveSeason(new Date());
   if (season === null) return null;
