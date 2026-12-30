@@ -125,7 +125,11 @@ in memory, and finds two kinds:
 - the ones **named** after it, compared on `sprite.search_key` — the title folded
   by the same function as the query, so neither accents nor case count;
 - the ones **similar** to it, compared on vectors `apps/search` made out of the
-  drawing and its title.
+  drawing and, for half as much, its title.
+
+A title that _is_ the query comes first. The rest is one list in the order of
+their scores, a title merely containing the query being sure of a place in it and
+not of a good one.
 
 The second needs `SEARCH_SERVICE_URL` and a service behind it. Without either the
 first is the whole search: `lib/search-client.ts` answers `null` rather than

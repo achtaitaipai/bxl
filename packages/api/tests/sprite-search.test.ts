@@ -214,6 +214,24 @@ describe('sprite.search by meaning', () => {
     expect(total).toBe(3);
   });
 
+  it('ranks a title that only contains the query by its looks', async () => {
+    const author = await createUser();
+    await embedded(author.id, 'Grandma would love', vector(0, 0));
+    await embedded(author.id, 'Heart', vector(5, 0));
+    await embedded(author.id, 'Love tank', vector(3, 0));
+    await embedded(author.id, 'Love', vector(2, 0));
+    understands({ vector: vector(1, 0) });
+
+    const { items } = await caller().sprite.search({ q: 'love' });
+
+    expect(titles(items)).toEqual([
+      'Love',
+      'Heart',
+      'Love tank',
+      'Grandma would love',
+    ]);
+  });
+
   it('takes the bias off, so what looks like everything ranks last', async () => {
     const author = await createUser();
     await embedded(author.id, 'Carré', vector(9, 0), { bias: 7 });
@@ -321,6 +339,43 @@ describe('sprite.search by meaning', () => {
     });
 
     expect(items.map(({ id }) => id)).toEqual([high.id, low.id]);
+  });
+
+  it('finishes a list on the ranking it was begun on', async () => {
+    const author = await createUser();
+    await embedded(author.id, 'Puma un', vector(1, 0));
+    await embedded(author.id, 'Puma deux', vector(9, 0));
+    await embedded(author.id, 'Puma trois', vector(5, 0));
+
+    // The service is away for the first page, and back for the second.
+    const first = await caller().sprite.search({ q: 'puma', limit: 2 });
+    understands({ vector: vector(1, 0) });
+    const second = await caller().sprite.search({
+      q: 'puma',
+      limit: 2,
+      cursor: first.nextCursor ?? undefined,
+    });
+
+    const ids = [...first.items, ...second.items].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids).toHaveLength(3);
+  });
+
+  it('has a page asked for again when the service left meanwhile', async () => {
+    const author = await createUser();
+    const { id } = await embedded(author.id, 'Lynx', vector(5, 0));
+
+    await expect(
+      caller().sprite.search({ q: 'lynx', cursor: `1|${id}|meaning` }),
+    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+  });
+
+  it('makes nothing of a second space', async () => {
+    understands({ vector: vector(1, 0) });
+
+    const { corrected } = await caller().sprite.search({ q: 'gros  minou' });
+
+    expect(corrected).toBeNull();
   });
 
   it('refuses a cursor that is not one', async () => {

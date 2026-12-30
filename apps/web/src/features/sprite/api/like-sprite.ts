@@ -102,8 +102,17 @@ export function useToggleSpriteLike() {
       // A refetch already in flight would land after the patch below and undo
       // it, so it is cancelled first — and the snapshot has to be taken with
       // nothing else writing to these entries.
+      //
+      // Only where there is something to undo. A list still waiting for its
+      // first page has no card to patch, and cancelled it would wait for ever:
+      // nothing asks again for a query whose key has not changed.
       await Promise.all([
-        ...feeds().map((filter) => queryClient.cancelQueries(filter)),
+        ...feeds().map((filter) =>
+          queryClient.cancelQueries({
+            ...filter,
+            predicate: ({ state }) => state.data !== undefined,
+          }),
+        ),
         queryClient.cancelQueries(rows()),
       ]);
 

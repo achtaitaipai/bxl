@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { SEARCH_MAX_LENGTH, spritePixels } from '@repo/contract/sprite';
 import { z } from 'zod';
 
-import { calibrate } from '#/calibration';
+import { calibrate, TITLE_WEIGHT } from '#/calibration';
 import { encodeDrawings } from '#/image-encoder';
 import {
   hasModel,
@@ -79,7 +79,9 @@ const pack = (vector: Float32Array) =>
   );
 
 async function loadSearch() {
-  const model = readModelVersion();
+  // The weight is in the name because it is in the vectors: changing it is what
+  // makes the API ask for all of them again.
+  const model = `${readModelVersion()}/title-${TITLE_WEIGHT}`;
   const words = readFloats('calibration.bin');
   const spell = loadSpelling(
     JSON.parse(readFileSync(modelFile('words.json'), 'utf8')) as Dictionary,

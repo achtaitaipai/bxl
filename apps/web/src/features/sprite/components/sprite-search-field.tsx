@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CloseIcon, SearchIcon, Tooltip, cx, inputVariants } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
-import { SEARCH_MAX_LENGTH } from '@repo/contract/sprite';
+import { SEARCH_MAX_LENGTH, normalizeSearch } from '@repo/contract/sprite';
 
 /** Long enough not to search every letter, short enough not to be waited on. */
 const PAUSE_MS = 300;
@@ -55,7 +55,7 @@ export function SpriteSearchField({
     search.current = onSearch;
   });
 
-  const query = typed.trim();
+  const query = normalizeSearch(typed);
   useEffect(() => {
     if (query === sent) return;
     const timer = setTimeout(() => {

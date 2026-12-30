@@ -203,9 +203,13 @@ export const spriteSeedInput = z.number().int().min(1).max(SPRITE_SEED_MAX);
  */
 export const SEARCH_MAX_LENGTH = TITLE_MAX_LENGTH;
 
+/** One space between words and none around them: how many there are says nothing. */
+export const normalizeSearch = (text: string) =>
+  text.trim().replace(/\s+/g, ' ');
+
 export const spriteSearchInput = z
   .string()
-  .trim()
+  .overwrite(normalizeSearch)
   .min(1)
   .max(SEARCH_MAX_LENGTH);
 

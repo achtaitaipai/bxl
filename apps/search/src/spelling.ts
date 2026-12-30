@@ -89,9 +89,13 @@ export function loadSpelling({ keys, words }: Dictionary) {
 
   const nearest = (word: string, titles: ReadonlySet<string>): string => {
     const key = foldWord(word);
-    if (key.length < MIN_LENGTH || dictionary.has(key) || titles.has(key)) {
-      return word;
-    }
+    // Part by part, as titles are handed over: « e-mail » is two known words.
+    const isKnown = (part: string) =>
+      part.length < MIN_LENGTH || dictionary.has(part) || titles.has(part);
+    if (key.split('-').every(isKnown)) return word;
+
+    // The beginning of a title is a title being typed, not a mistake.
+    for (const title of titles) if (title.startsWith(key)) return word;
 
     const max = key.length > 7 ? 2 : 1;
     const keySound = sound(key);

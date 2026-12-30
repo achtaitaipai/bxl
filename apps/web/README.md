@@ -245,9 +245,8 @@ that follow from it are load-bearing:
   answer nobody waits for any more is aborted.
 - A search has its own ordering, `?by=`, best match unless told otherwise. The
   feed's `?sort=` is left alone and found again once the search is cleared.
-- « Best match » puts the drawings _named_ after the query first and the similar
-  ones after them, in one wall and without a word about which is which: they all
-  answer the search.
+- « Best match » is one wall, without a word about which drawings were found by
+  their title and which by their looks: they all answer the search.
 - A corrected query says so above the wall, with the way to refuse it
   (`?exact=true`).
 

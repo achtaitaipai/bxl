@@ -16,7 +16,21 @@ export const DIMENSIONS = 768;
 
 export const modelFile = (name: string) => join(MODEL_DIR, name);
 
-export const hasModel = () => existsSync(modelFile('model.json'));
+/**
+ * Whether all of it is there. A copy cut short leaves some of the files, and
+ * opening those would end in a container that fails and restarts for ever.
+ */
+export const hasModel = () =>
+  [
+    'model.json',
+    'text.onnx',
+    'image.onnx',
+    'tokens.bin',
+    'token-scales.bin',
+    'vocabulary.bin',
+    'calibration.bin',
+    'words.json',
+  ].every((name) => existsSync(modelFile(name)));
 
 /**
  * What names the model in a stored vector. Two vectors only compare when the

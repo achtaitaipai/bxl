@@ -9,6 +9,7 @@ import {
 } from '@repo/contract/sprite';
 import { TRPCError } from '@trpc/server';
 import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
 
 import { loadVectors } from '#features/sprite/embedding';
 import { listSpritesAmong, readSpritesInOrder } from '#features/sprite/service';
@@ -64,11 +65,12 @@ const singular = (key: string) =>
     .join('-');
 
 /**
- * How a title holds the query: as whole words, as the start of one, somewhere
+ * How a title holds the query: as all it says, as whole words, as the start of one, somewhere
  * inside, or not at all. Both arrive folded by `searchKey`.
  */
 function titleMatch(title: string, query: string) {
   if (!query) return null;
+  if (singular(title) === singular(query)) return 'exact';
   if (`-${singular(title)}-`.includes(`-${singular(query)}-`)) return 'whole';
   if (`-${title}`.includes(`-${query}`)) return 'start';
   return title.includes(query) ? 'inside' : null;
@@ -77,8 +79,10 @@ function titleMatch(title: string, query: string) {
 type Candidate = { id: string; key: string };
 
 /**
- * Which sprites answer, best first: the ones *named* after the query, then the
- * ones that look or sound like it.
+ * Which sprites answer, best first: the ones whose title *is* the query, then
+ * everything that looks or sounds like it. A title that merely contains the query
+ * is always among those, at the place its score gives it — « Grandma would love »
+ * answers « love », but not before a heart does.
  *
  * A title only half holding the query — « Château » for « chat » — is a guess,
  * and what it is worth depends on the query. When its words are real ones it goes
@@ -112,36 +116,61 @@ function rank(
     // rather than subtracted: two infinities have no difference.
     .sort((a, b) => (a.score === b.score ? 0 : a.score < b.score ? 1 : -1));
 
+  const same = scored.filter(({ title }) => title === 'exact');
   const whole = scored.filter(({ title }) => title === 'whole');
   const partial = [
     ...scored.filter(({ title }) => title === 'start'),
     ...scored.filter(({ title }) => title === 'inside'),
   ];
-  const named = understood?.known ? whole : [...whole, ...partial];
-
-  const seen = new Set(named.map(({ id }) => id));
   const similar = scored
-    .filter(({ id, score }) => !seen.has(id) && score >= SIMILAR_MIN_SCORE)
+    .filter(
+      ({ title, score }) => title !== 'exact' && score >= SIMILAR_MIN_SCORE,
+    )
     .slice(0, SIMILAR_MAX);
-  for (const { id } of similar) seen.add(id);
-  const guesses = partial.filter(({ id }) => !seen.has(id));
 
-  return [...named, ...similar, ...guesses].map(({ id }) => id);
+  const ranked = understood?.known
+    ? [
+        ...same,
+        ...scored.filter(
+          (one) => one.title === 'whole' || similar.includes(one),
+        ),
+        ...partial,
+      ]
+    : [...same, ...whole, ...partial, ...similar];
+
+  // A Set keeps the first place each of them was given.
+  return [...new Set(ranked.map(({ id }) => id))];
 }
 
 /**
- * Where a page of matches starts. The cursor holds the last sprite shown and the
- * place it had: by the sprite, a drawing published meanwhile shifts nothing, and
- * by the place, one deleted meanwhile does not end the list.
+ * Where the next page of matches starts, and what they were ranked by.
+ *
+ * It holds the last sprite shown and the place it had: by the sprite, a drawing
+ * published meanwhile shifts nothing, and by the place, one deleted meanwhile
+ * does not end the list. And it holds whether the service had answered, because a
+ * list begun on titles alone has to be finished on them: the two rankings have
+ * nothing in common to resume from.
  */
-function startAfter(ids: string[], cursor: string, message: string): number {
-  const [place = '', id] = cursor.split('|');
-  if (!/^\d{1,9}$/.test(place) || !spriteId.safeParse(id).success) {
-    throw new TRPCError({ code: 'BAD_REQUEST', message });
+const cursorFields = z.tuple([
+  z
+    .string()
+    .regex(/^\d{1,9}$/)
+    .transform(Number),
+  spriteId,
+  z.enum(['meaning', 'titles']),
+]);
+
+function parseCursor(cursor: string, t: TranslateFn) {
+  const fields = cursorFields.safeParse(cursor.split('|'));
+  if (!fields.success) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: t('error.sprite.malformedCursor'),
+    });
   }
 
-  const found = ids.indexOf(id ?? '');
-  return found >= 0 ? found + 1 : Number(place);
+  const [place, id, by] = fields.data;
+  return { place, id, by };
 }
 
 /**
@@ -162,6 +191,9 @@ export async function searchSprites({
   reader,
   t,
 }: SearchSpritesInput & { reader: Reader; t: TranslateFn }) {
+  // The feed's own orderings bring their own cursors.
+  const from = cursor && sort === 'match' ? parseCursor(cursor, t) : null;
+
   const rows = await db
     .select({
       id: sprite.id,
@@ -175,15 +207,23 @@ export async function searchSprites({
 
   // Punctuation alone asks for nothing. An emoji does, and the model reads them.
   const asks = /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(q);
-  const understood = asks
-    ? await understand({
-        q,
-        exact,
-        // Before the category narrows them: a name is a name in all of them.
-        titleWords: [...new Set(rows.flatMap(({ key }) => key.split('-')))],
-        reader,
-      })
-    : null;
+  const understood =
+    asks && from?.by !== 'titles'
+      ? await understand({
+          q,
+          exact,
+          // Before the category narrows them: a name is a name in all of them.
+          titleWords: [...new Set(rows.flatMap(({ key }) => key.split('-')))],
+          reader,
+        })
+      : null;
+  if (from?.by === 'meaning' && !understood) {
+    // Not a page of something else: the browser asks again by itself.
+    throw new TRPCError({
+      code: 'SERVICE_UNAVAILABLE',
+      message: t('error.internal'),
+    });
+  }
   const used = understood?.used ?? q;
 
   const ids = rank(
@@ -198,15 +238,17 @@ export async function searchSprites({
       return listSpritesAmong({ ids, sort, seed, limit, cursor, reader, t });
     }
 
-    const start = cursor
-      ? startAfter(ids, cursor, t('error.sprite.malformedCursor'))
-      : 0;
+    const found = from ? ids.indexOf(from.id) : -1;
+    const start = found >= 0 ? found + 1 : (from?.place ?? 0);
     const end = start + limit;
     const last = ids[end - 1];
 
     return {
       items: await readSpritesInOrder(ids.slice(start, end), reader),
-      nextCursor: last && end < ids.length ? `${end}|${last}` : null,
+      nextCursor:
+        last && end < ids.length
+          ? `${end}|${last}|${understood ? 'meaning' : 'titles'}`
+          : null,
     };
   };
   const { items, nextCursor } = await page();

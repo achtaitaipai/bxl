@@ -48,6 +48,18 @@ describe('spelling', () => {
     expect(correct('pikachuu', ['pikachu']).used).toBe('pikachu');
   });
 
+  it('leaves alone the beginning of a title, still being typed', () => {
+    expect(correct('drape', ['drapes'])).toEqual({
+      used: 'drape',
+      known: false,
+    });
+  });
+
+  it('knows a compound word by its parts', () => {
+    expect(correct('drap-eau', ['drap', 'eau']).used).toBe('drap-eau');
+    expect(correct('l’éléphant').used).toBe('l’éléphant');
+  });
+
   it('leaves alone what is too short or too far from anything', () => {
     expect(correct('cha')).toEqual({ used: 'cha', known: false });
     expect(correct('xylophone')).toEqual({ used: 'xylophone', known: false });

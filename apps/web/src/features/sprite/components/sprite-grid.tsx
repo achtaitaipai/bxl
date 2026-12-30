@@ -108,7 +108,9 @@ export function SpriteGrid({
 
   const errorMessage = error ? apiErrorMessage(t, error) : undefined;
 
-  if (isPending) {
+  // An empty wall being replaced is one still loading: « nothing matches » would
+  // be said of a search that has not been answered.
+  if (isPending || (isStale && sprites.length === 0)) {
     return <Note>{t('common.loading')}</Note>;
   }
 

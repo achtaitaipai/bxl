@@ -354,6 +354,7 @@ only when `apps/search/scripts/export_model.py` changes:
 
 ```sh
 uv run apps/search/scripts/export_model.py data/search-model
+ssh deploy@<ip> mkdir -p /srv/baxel/search-model
 rsync -av data/search-model/ deploy@<ip>:/srv/baxel/search-model/
 scp deploy/app/docker-compose.yml deploy@<ip>:/srv/baxel/
 ```
