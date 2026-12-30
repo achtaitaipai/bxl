@@ -77,7 +77,15 @@ export async function embedPendingSprites(signal?: AbortSignal) {
 
         // The title it was read under, not the one it may have by now: a rename
         // in between leaves the row stale, and so back in the queue.
-        const values = { ...read, title, model, embeddedAt };
+        const values = {
+          vector: read.drawing.vector,
+          bias: read.drawing.bias,
+          titleVector: read.title.vector,
+          titleBias: read.title.bias,
+          title,
+          model,
+          embeddedAt,
+        };
         await tx
           .insert(spriteEmbedding)
           .values({ spriteId: id, ...values })
@@ -128,13 +136,22 @@ export function startSpriteEmbedding(): () => void {
   };
 }
 
+/**
+ * What a title weighs beside its drawing, tried on the real gallery. Lower, and
+ * what the model fails to recognise in 64 squares is not made up for: « japan »
+ * loses its samurai. At par, a title naming any country is closer to « france »
+ * than the right three colours are, and the Swiss flag comes first.
+ */
+const TITLE_WEIGHT = 0.75;
+
 type StoredVector = { vector: Float32Array; bias: number; model: string };
 
 const vectors = new Map<string, StoredVector>();
 let newest = new Date(0);
 
 /**
- * Every stored vector, by sprite.
+ * Every sprite as one vector, its drawing and its title added up: a query scored
+ * against the sum scores the same as against each of them, for half the work.
  *
  * Kept in memory because a search compares its query to all of them, and three
  * kilobytes a drawing is little next to reading them all from the disk at every
@@ -151,8 +168,19 @@ export async function loadVectors(): Promise<
     // Not strictly after: a batch shares one instant, and could be read by half.
     .where(gte(spriteEmbedding.embeddedAt, newest));
 
-  for (const { spriteId, vector, bias, model, embeddedAt } of fresh) {
-    vectors.set(spriteId, { vector: toFloats(vector), bias, model });
+  for (const row of fresh) {
+    const { spriteId, model, embeddedAt, titleVector, titleBias } = row;
+    // From before the two were apart. Its turn to be read again will come.
+    if (!titleVector || titleBias === null) continue;
+
+    const title = toFloats(titleVector);
+    vectors.set(spriteId, {
+      vector: toFloats(row.vector).map(
+        (value, index) => value + (title[index] ?? 0) * TITLE_WEIGHT,
+      ),
+      bias: row.bias + titleBias * TITLE_WEIGHT,
+      model,
+    });
     if (embeddedAt > newest) newest = embeddedAt;
   }
 

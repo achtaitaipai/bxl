@@ -355,7 +355,9 @@ export const spriteLike = sqliteTable(
 
 /**
  * What a published sprite *means*, as the search compares it: its drawing and its
- * title, read by `apps/search` and folded into one vector.
+ * title, each read by `apps/search` into a vector of its own. Apart, so that how
+ * much one weighs beside the other is a constant to change rather than a gallery
+ * to read again.
  *
  * Also the queue of the ones still to read, without a second table to keep in
  * step: a sprite is waiting when it has no row here, or when the row was made
@@ -372,11 +374,15 @@ export const spriteEmbedding = sqliteTable(
     spriteId: text('sprite_id')
       .primaryKey()
       .references(() => sprite.id, { onDelete: 'cascade' }),
-    // 768 floats, little-endian, as `apps/search` sent them.
+    // The drawing. 768 floats, little-endian, as `apps/search` sent them.
     vector: blob('vector', { mode: 'buffer' }).notNull(),
     // Taken off the score of this drawing, whatever the query: some look a
     // little like everything, and this is by how much.
     bias: real('bias').notNull(),
+    // The same two for the title. Null on the rows from when the drawing and the
+    // title shared one vector, which are waiting to be read again.
+    titleVector: blob('title_vector', { mode: 'buffer' }),
+    titleBias: real('title_bias'),
     // What the vector was made from, which is what tells a stale one.
     title: text('title').notNull(),
     model: text('model').notNull(),

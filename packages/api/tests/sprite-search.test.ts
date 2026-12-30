@@ -181,13 +181,19 @@ async function embedded(
   authorId: string,
   title: string,
   floats: Float32Array,
-  { bias = 0, model = MODEL }: { bias?: number; model?: string } = {},
+  {
+    bias = 0,
+    model = MODEL,
+    named = vector(0, 0),
+  }: { bias?: number; model?: string; named?: Float32Array } = {},
 ) {
   const row = await createSpriteRow({ authorId, title });
   await db.insert(spriteEmbedding).values({
     spriteId: row.id,
     vector: Buffer.from(floats.buffer),
     bias,
+    titleVector: Buffer.from(named.buffer),
+    titleBias: 0,
     title,
     model,
     embeddedAt: new Date(),
@@ -230,6 +236,21 @@ describe('sprite.search by meaning', () => {
       'Love tank',
       'Grandma would love',
     ]);
+  });
+
+  it('counts the title, for less than the drawing', async () => {
+    const author = await createUser();
+    const none = vector(0, 0);
+    await embedded(author.id, 'Bien nommé', none, { named: vector(4, 0) });
+    await embedded(author.id, 'Bien dessiné', vector(4, 0));
+    await embedded(author.id, 'Les deux', vector(4, 0), {
+      named: vector(4, 0),
+    });
+    understands({ vector: vector(1, 0) });
+
+    const { items } = await caller().sprite.search({ q: 'ocelot' });
+
+    expect(titles(items)).toEqual(['Les deux', 'Bien dessiné', 'Bien nommé']);
   });
 
   it('takes the bias off, so what looks like everything ranks last', async () => {
@@ -388,15 +409,17 @@ describe('sprite.search by meaning', () => {
 });
 
 describe('embedPendingSprites', () => {
+  const reading = {
+    drawing: { vector: Buffer.from(vector(1, 1).buffer), bias: 0.5 },
+    title: { vector: Buffer.from(vector(1, 0).buffer), bias: 0.5 },
+  };
+
   beforeEach(() => {
     searchModel.mockResolvedValue(MODEL);
     readSprites.mockImplementation((sprites) =>
       Promise.resolve({
         model: MODEL,
-        vectors: sprites.map(() => ({
-          vector: Buffer.from(vector(1, 1).buffer),
-          bias: 0.5,
-        })),
+        vectors: sprites.map(() => reading),
       }),
     );
   });
@@ -432,7 +455,7 @@ describe('embedPendingSprites', () => {
     searchModel.mockResolvedValue('test/2');
     readSprites.mockResolvedValueOnce({
       model: 'test/2',
-      vectors: [{ vector: Buffer.from(vector(1, 1).buffer), bias: 0 }],
+      vectors: [reading],
     });
     expect(await embedPendingSprites()).toBe(1);
 
@@ -447,7 +470,7 @@ describe('embedPendingSprites', () => {
       await db.delete(sprite).where(eq(sprite.id, id));
       return {
         model: MODEL,
-        vectors: sprites.map(() => ({ vector: Buffer.alloc(8), bias: 0 })),
+        vectors: sprites.map(() => reading),
       };
     });
 

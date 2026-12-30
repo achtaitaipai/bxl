@@ -80,13 +80,26 @@ export async function searchModel(): Promise<string> {
   return model;
 }
 
-/** One vector per sprite, in the order they were given. Throws on failure. */
+type Calibrated<T> = { vector: T; bias: number };
+
+/** What a sprite was read into, a drawing and a title being read apart. */
+export type SpriteReading<T = Buffer> = {
+  drawing: Calibrated<T>;
+  title: Calibrated<T>;
+};
+
+const unpack = ({ vector, bias }: Calibrated<string>) => ({
+  vector: Buffer.from(vector, 'base64'),
+  bias,
+});
+
+/** One reading per sprite, in the order they were given. Throws on failure. */
 export async function readSprites(
   sprites: { pixels: string; title: string }[],
-): Promise<{ model: string; vectors: { vector: Buffer; bias: number }[] }> {
+): Promise<{ model: string; vectors: SpriteReading[] }> {
   const { model, vectors } = await call<{
     model: string;
-    vectors: { vector: string; bias: number }[];
+    vectors: SpriteReading<string>[];
   }>('/sprites', SPRITES_TIMEOUT_MS, { sprites });
 
   if (vectors.length !== sprites.length) {
@@ -95,9 +108,9 @@ export async function readSprites(
 
   return {
     model,
-    vectors: vectors.map(({ vector, bias }) => ({
-      vector: Buffer.from(vector, 'base64'),
-      bias,
+    vectors: vectors.map(({ drawing, title }) => ({
+      drawing: unpack(drawing),
+      title: unpack(title),
     })),
   };
 }
