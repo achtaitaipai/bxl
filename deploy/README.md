@@ -385,7 +385,7 @@ ssh deploy@<ip> 'cd /srv/baxel \
 ```
 
 The restart is what starts the reading at once rather than within the hour. Until
-it is done, about forty minutes for 1,500 drawings, the ones still waiting are
+it is done, about an hour for 1,500 drawings, the ones still waiting are
 found by their titles alone.
 
 Too heavy after all? `docker compose stop search` gives the memory back and
