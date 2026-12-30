@@ -33,9 +33,10 @@ loses nothing.
 - **A drawing is enlarged smoothly** before it is shown to the model, eight hard
   squares a side being recognised less often than the blur they make. See
   `src/picture.ts`.
-- **Its title counts too.** Both are measured against a sample of ordinary words,
-  so that a drawing a little like everything does not head every search, and
-  added into one vector, the title for half as much. See `src/calibration.ts`.
+- **Its title is read too**, into a vector of its own. Both are measured against a
+  sample of ordinary words, so that a drawing a little like everything does not
+  head every search. See `src/calibration.ts`. How much the title then weighs is
+  `@repo/api`'s to say.
 - **A misspelt word is put back** into the nearest one that exists before the
   model sees it. See `src/spelling.ts`.
 
@@ -64,4 +65,4 @@ of this repository; whoever hands the folder around hands that licence along.
 
 **A changed export needs a new `VERSION`** in the script. It is stored with every
 vector, and it is what makes the API read the whole gallery again rather than
-compare numbers two models wrote. `TITLE_WEIGHT` is part of that name already.
+compare numbers two models wrote.

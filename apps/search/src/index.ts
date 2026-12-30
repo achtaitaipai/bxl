@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { SEARCH_MAX_LENGTH, spritePixels } from '@repo/contract/sprite';
 import { z } from 'zod';
 
-import { calibrate, TITLE_WEIGHT } from '#/calibration';
+import { calibrate, type Calibrated } from '#/calibration';
 import { encodeDrawings } from '#/image-encoder';
 import {
   hasModel,
@@ -78,10 +78,13 @@ const pack = (vector: Float32Array) =>
     'base64',
   );
 
+const packed = ({ vector, bias }: Calibrated) => ({
+  vector: pack(vector),
+  bias,
+});
+
 async function loadSearch() {
-  // The weight is in the name because it is in the vectors: changing it is what
-  // makes the API ask for all of them again.
-  const model = `${readModelVersion()}/title-${TITLE_WEIGHT}`;
+  const model = readModelVersion();
   const words = readFloats('calibration.bin');
   const spell = loadSpelling(
     JSON.parse(readFileSync(modelFile('words.json'), 'utf8')) as Dictionary,
@@ -114,8 +117,10 @@ async function loadSearch() {
         for (const [index, { title }] of sprites.entries()) {
           const image = images[index];
           if (!image) throw new Error('A drawing came back without a vector.');
-          const { vector, bias } = calibrate(image, await encode(title), words);
-          vectors.push({ vector: pack(vector), bias });
+          vectors.push({
+            drawing: packed(calibrate(image, words)),
+            title: packed(calibrate(await encode(title), words)),
+          });
         }
 
         return { model, vectors };

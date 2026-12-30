@@ -125,7 +125,9 @@ in memory, and finds two kinds:
 - the ones **named** after it, compared on `sprite.search_key` — the title folded
   by the same function as the query, so neither accents nor case count;
 - the ones **similar** to it, compared on vectors `apps/search` made out of the
-  drawing and, for half as much, its title.
+  drawing and out of its title, the title counting for three quarters as much:
+  `TITLE_WEIGHT`, in `embedding.ts`. Changing it takes a restart and nothing
+  else, the two being stored apart.
 
 A title that _is_ the query comes first. The rest is one list in the order of
 their scores, a title merely containing the query being sure of a place in it and
