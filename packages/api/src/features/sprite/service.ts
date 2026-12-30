@@ -12,6 +12,7 @@ import {
   eq,
   exists,
   isNull,
+  inArray,
   like,
   or,
   sql,
@@ -492,32 +493,9 @@ function toSpriteItem(row: SpriteRow) {
 export type SpriteListItem = ReturnType<typeof toSpriteItem>;
 
 /**
- * « The title contains this », compared on the folded key.
- *
- * Not on `title`: SQLite's LIKE folds ASCII case and nothing else — no accents,
- * no collation to borrow — so « cafe » would not find « Café » there.
- * `search_key` is the title already folded by `searchKey`, the very function
- * applied to the query here, so both sides of the comparison speak one
- * alphabet. Nor on the slug, which it used to be: the slug is the title as it
- * stood at creation and never moves, so a renamed sprite went on answering to
- * its old name. Neither `%` nor `_` survives `fold`, so the pattern has nothing
- * to escape against — the same reason `claimSlug` gives further down.
- *
- * A query that folds away to nothing — punctuation, emoji, a script this strips
- * — filters on nothing rather than on the empty string, which every key
- * contains.
- */
-function matchesQuery(q: string | undefined) {
-  const folded = q ? searchKey(q) : '';
-
-  return folded ? like(sprite.searchKey, `%${folded}%`) : undefined;
-}
-
-/**
- * What the reader themself narrowed the feed by: the category they picked, and
- * the words they typed. Filters rather than orderings, both of them — the cursor
- * is cut from the sort's own key either way, so a feed still paginates under
- * both.
+ * What the reader themself narrowed the feed by: the category they picked. A
+ * filter rather than an ordering — the cursor is cut from the sort's own key
+ * either way, so a feed still paginates under it.
  *
  * Shared with `countSprites` because the two have to be about the same rows: the
  * line above the grid says how many there are, and a filter that reached one of
@@ -525,14 +503,35 @@ function matchesQuery(q: string | undefined) {
  * Everything else `querySprites` narrows by — an author, a parentage, a draft —
  * is the caller's rather than the reader's, and stays there.
  */
-function readerFilters({
-  category,
-  q,
-}: Pick<ListSpritesInput, 'category' | 'q'>) {
-  return [
-    category ? eq(sprite.category, category) : undefined,
-    matchesQuery(q),
-  ];
+function readerFilters({ category }: Pick<ListSpritesInput, 'category'>) {
+  return category ? eq(sprite.category, category) : undefined;
+}
+
+/**
+ * The SELECT behind every page of sprites, joins included — what `spriteColumns`
+ * needs around it. The caller brings the WHERE and the order.
+ */
+function selectSprites(reader: Reader, sortKey: SQL<number | null>) {
+  return (
+    db
+      .select({ ...spriteColumns(reader), sortKey })
+      .from(sprite)
+      // Left, like the two below it: a sprite may have no author at all — see
+      // `spriteColumns`, and `sprite.author_id` in `@repo/db`. Which is also
+      // what keeps `readableSprites` correct on such a row: it asks
+      // `user.banned_at is null`, and an absent row answers that on its own.
+      .leftJoin(user, eq(sprite.authorId, user.id))
+      .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
+      .leftJoin(
+        avatarSprite,
+        and(
+          eq(userProfile.avatarSpriteId, avatarSprite.id),
+          // On the join and not in the WHERE: a banned face must cost its owner
+          // their avatar, never their place in the list. See `aliasReadable`.
+          aliasReadable(avatarSprite.bannedAt, reader),
+        ),
+      )
+  );
 }
 
 /**
@@ -553,7 +552,7 @@ function readerFilters({
  */
 async function querySprites({
   category,
-  q,
+  ids,
   sort,
   seed = DEFAULT_SHUFFLE_SEED,
   limit,
@@ -565,6 +564,8 @@ async function querySprites({
   includeDrafts,
   t,
 }: ListSpritesInput & {
+  /** Narrows the list to these — what a search found, read in another order. */
+  ids?: string[];
   authorId?: string;
   /**
    * Narrows the list to the sprites drawn out of one drawing — the fiche's own
@@ -600,27 +601,11 @@ async function querySprites({
       )
     : undefined;
 
-  const rows = await db
-    .select({ ...spriteColumns(reader), sortKey: sortKeyColumn(sort, seed) })
-    .from(sprite)
-    // Left, like the two below it: a sprite may have no author at all — see
-    // `spriteColumns`, and `sprite.author_id` in `@repo/db`. Which is also
-    // what keeps `readableSprites` correct on such a row: it asks
-    // `user.banned_at is null`, and an absent row answers that on its own.
-    .leftJoin(user, eq(sprite.authorId, user.id))
-    .leftJoin(userProfile, eq(sprite.authorId, userProfile.userId))
-    .leftJoin(
-      avatarSprite,
-      and(
-        eq(userProfile.avatarSpriteId, avatarSprite.id),
-        // On the join and not in the WHERE: a banned face must cost its owner
-        // their avatar, never their place in the list. See `aliasReadable`.
-        aliasReadable(avatarSprite.bannedAt, reader),
-      ),
-    )
+  const rows = await selectSprites(reader, sortKeyColumn(sort, seed))
     .where(
       and(
-        ...readerFilters({ category, q }),
+        readerFilters({ category }),
+        ids ? inArray(sprite.id, ids) : undefined,
         authorId ? eq(sprite.authorId, authorId) : undefined,
         forkedFromId ? eq(sprite.forkedFromId, forkedFromId) : undefined,
         likedByUserId
@@ -654,9 +639,29 @@ async function querySprites({
 export function listSprites(
   input: ListSpritesInput & { reader: Reader; t: TranslateFn },
 ) {
-  // The search and the suggestions come through here too, so a draft is out of
-  // all three at once.
   return querySprites({ ...input, includeDrafts: false });
+}
+
+/** A search read in one of the feed's own orders. See `search.ts`. */
+export function listSpritesAmong(
+  input: ListSpritesInput & { ids: string[]; reader: Reader; t: TranslateFn },
+) {
+  return querySprites({ ...input, includeDrafts: false });
+}
+
+/**
+ * These sprites, in the order they are named — the one ordering no column holds,
+ * a search having worked it out. Whoever calls this has already decided that the
+ * reader may see them.
+ */
+export async function readSpritesInOrder(ids: string[], reader: Reader) {
+  const rows = await selectSprites(reader, sql<null>`null`).where(
+    inArray(sprite.id, ids),
+  );
+  const items = new Map(rows.map((row) => [row.id, toSpriteItem(row)]));
+
+  // One deleted since the search ran is simply not there.
+  return ids.flatMap((id) => items.get(id) ?? []);
 }
 
 /**
@@ -691,7 +696,7 @@ export async function countSprites(
     .leftJoin(user, eq(sprite.authorId, user.id))
     .where(
       and(
-        ...readerFilters(input),
+        readerFilters(input),
         eq(sprite.status, SPRITE_PUBLISHED),
         readableSprites(input.reader),
       ),

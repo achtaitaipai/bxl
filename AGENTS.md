@@ -22,6 +22,7 @@ package.
 
 ```
 apps/
+  search/     Turns queries and drawings into vectors, for the search; optional
   server/     Hono HTTP transport only — headers, CORS, limits, /health, Better Auth, tRPC mount
   web/        React SPA (Vite, TanStack Router + Query, tRPC client)
 packages/
@@ -61,6 +62,10 @@ rather than importing it, and takes only `@repo/i18n` and `@repo/env`.
   length, the zod object a procedure validates with. Both sides import the same
   object, so a limit exists exactly once. Anything the browser needs as a
   _value_ goes there rather than being retyped next to the form.
+- **`apps/search` is optional and stateless.** `@repo/api` calls it over HTTP
+  when `SEARCH_SERVICE_URL` is set and searches titles alone otherwise, so
+  nothing may come to depend on its answering. Its model is not in the
+  repository — see `apps/search/README.md`.
 - **`apps/web` mirrors that split** — `app/` shell, `features/<name>/{api,components}`,
   then a shared tier. See `apps/web/README.md` for the rules that go with it.
 - **Internal imports use the `#` alias**: `#/lib/trpc` in the apps,

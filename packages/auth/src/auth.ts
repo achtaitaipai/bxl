@@ -396,6 +396,11 @@ export const auth = betterAuth({
         ? {
             '/sign-in/oauth2': { window: 60, max: 60 },
             '/oauth2/callback/*': { window: 60, max: 60 },
+            // One read per page load, against a default of a hundred that only
+            // starts over after ten quiet seconds — which a suite never leaves
+            // it. Every spec past the hundredth load would be refused its
+            // session, wherever that lands.
+            '/get-session': { window: 60, max: 1000 },
           }
         : {}),
     },

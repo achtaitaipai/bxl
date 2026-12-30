@@ -1,15 +1,12 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import {
-  CloseIcon,
-  GridIcon,
-  SearchIcon,
-  Tooltip,
-  cx,
-  inputVariants,
-} from '@repo/ui';
+import { GridIcon, Tooltip, cx } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
-import { SPRITE_CATEGORIES, SPRITE_SORTS } from '@repo/contract/sprite';
+import {
+  SPRITE_CATEGORIES,
+  SPRITE_SEARCH_SORTS,
+  SPRITE_SORTS,
+} from '@repo/contract/sprite';
 
 import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import {
@@ -26,12 +23,12 @@ import {
 type SpriteFilterPanelProps = {
   filters: SpriteFeedFilters;
   actions: SpriteFeedActions;
-  /** The search is still asked for over the page — see `SpriteSearchDialog`. */
-  onSearchOpen: () => void;
 };
 
 /**
- * Every way of narrowing or arranging the feed, laid out at once.
+ * Every way of narrowing or arranging the feed but the search, laid out at once.
+ * The search has a field of its own, in sight at every width — see
+ * `SpriteSearchField`.
  *
  * A line above the grid used to be all there was, a sentence whose words opened
  * what they named. That kept the page quiet, but it put each choice one click
@@ -49,65 +46,13 @@ type SpriteFilterPanelProps = {
 export function SpriteFilterPanel({
   filters,
   actions,
-  onSearchOpen,
 }: SpriteFilterPanelProps) {
   const { t } = useTranslations();
-  const termId = useId();
+  // « Best match » is offered with a query to match, and is then the default.
+  const sorts = filters.q ? SPRITE_SEARCH_SORTS : SPRITE_SORTS;
 
   return (
     <div className="flex flex-col gap-6">
-      {/* A field in looks only: typing happens in the dialog, which is where
-          the suggestions are, so this is the button that opens it wearing the
-          query in force. One way to search rather than two that disagree.
-
-          The cross beside it is the only way to drop the query without also
-          dropping the category — clearing not being the same gesture as
-          searching again, it is a control of its own rather than an empty
-          submission. */}
-      <div
-        className={cx(
-          inputVariants({ size: 'sm' }),
-          'items-stretch px-0 focus-within:ring-2 focus-within:ring-ring',
-        )}
-      >
-        <button
-          type="button"
-          // Named after the gesture, described by what it shows: a screen
-          // reader landing here is told what the feed is searched for, which
-          // is what the sighted reader reads off the field — while the name
-          // stays one thing to find it by, whatever the query.
-          aria-label={t('home.searchOpen')}
-          aria-describedby={termId}
-          onClick={onSearchOpen}
-          className="flex min-w-0 flex-1 cursor-text items-center gap-2 pl-2.5 text-left outline-none"
-        >
-          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-          <span
-            id={termId}
-            className={cx(
-              'truncate',
-              filters.q ? 'italic' : 'text-muted-foreground',
-            )}
-          >
-            {filters.q
-              ? t('home.searchTerm', { query: filters.q })
-              : t('home.searchPlaceholder')}
-          </span>
-        </button>
-        {filters.q && (
-          <Tooltip label={t('home.searchClear')}>
-            <button
-              type="button"
-              aria-label={t('home.searchClear')}
-              onClick={() => actions.onSearch(undefined)}
-              className="flex shrink-0 cursor-pointer items-center px-2 text-muted-foreground outline-none hover:text-foreground"
-            >
-              <CloseIcon className="size-4" />
-            </button>
-          </Tooltip>
-        )}
-      </div>
-
       <FilterSection title={t('home.filterLabel')}>
         <FilterOption
           current={filters.category === undefined}
@@ -127,7 +72,7 @@ export function SpriteFilterPanel({
       </FilterSection>
 
       <FilterSection title={t('home.sortLabel')}>
-        {SPRITE_SORTS.map((value) => (
+        {sorts.map((value) => (
           <FilterOption
             key={value}
             current={value === filters.sort}

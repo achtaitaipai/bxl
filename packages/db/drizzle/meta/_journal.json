@@ -134,6 +134,13 @@
       "when": 1790003812719,
       "tag": "0018_daily_referrer",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798630247292,
+      "tag": "0019_sprite_embedding",
+      "breakpoints": true
     }
   ]
 }

@@ -27,11 +27,12 @@ type SpriteFeed = InfiniteData<{ items: SpriteListItem[] }>;
 export function useToggleSpriteLike() {
   const queryClient = useQueryClient();
 
-  // The two paginated lists, named rather than matched on `sprite.pathKey()`:
+  // The paginated lists, named rather than matched on `sprite.pathKey()`:
   // that key also covers the single-row reads, which have no pages to walk.
-  // Both can be showing the same sprite, so both are touched.
+  // All of them can be showing the same sprite, so all are touched.
   const feeds = () => [
     trpc.sprite.list.infiniteQueryFilter(),
+    trpc.sprite.search.infiniteQueryFilter(),
     // A profile's two tabs are the same rows under another filter, and they
     // carry the same button. The « likes » tab is the odd one: unliking from it
     // rewrites a card that no longer belongs to the list it is in. Left where it

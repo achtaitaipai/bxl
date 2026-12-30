@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { t } from '@repo/i18n';
 
 // The labels come from the wording the app renders, so a copy change breaks
@@ -195,152 +195,108 @@ test.describe('the public feed', () => {
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
-  test('searches by title through the URL, accents aside', async ({ page }) => {
-    await page.goto('/');
+  test('searches as the reader types, accents aside', async ({ page }) => {
+    await page.goto('/?sort=likes');
 
-    // The field is not standing beside the line: the search is asked for over
-    // the page, and there is nothing to type into until it is.
-    await page
-      .getByRole('button', { name: t('home.searchOpen'), exact: true })
-      .click();
-
-    // By role rather than by label: the label names the popup listbox as well as
-    // the input, so `getByLabel` would find both.
-    const search = page.getByRole('combobox', {
-      name: t('home.searchLabel'),
+    // The service that reads the drawings is not part of this stack, so what is
+    // driven here is the search on titles — which is also what production falls
+    // back to without it.
+    const search = visibleSearch(page);
+    const sort = page.getByRole('group', { name: t('home.sortLabel') });
+    const clear = page.getByRole('button', {
+      name: t('home.searchClear'),
       exact: true,
     });
+
     // « Café » is one of the seeded sprites — see `packages/seed`. The title
     // is data rather than wording, which is why it is written out here and not
-    // read from `@repo/i18n` like every selector around it.
+    // read from `@repo/i18n` like every selector around it. Typed without its
+    // accent and found anyway: both sides are folded the same way.
     await search.fill('cafe');
 
-    // Typed without its accent and found anyway: the query and the column
-    // it is compared against are folded the same way. The suggestions are the
-    // one thing a pause still buys, so this is also what says that debounce
-    // lands — and that the popup opens inside the dialog, where the focus trap
-    // can reach it.
-    await expect(
-      page.getByRole('option').filter({ hasText: 'Café' }),
-    ).toBeVisible();
-
-    // And the feed behind is untouched meanwhile: what is being typed is the
-    // reader's until they validate it, so nothing has been written to the
-    // address yet.
-    await expect(page).not.toHaveURL(/[?&]q=/);
-
-    await page
-      .getByRole('button', { name: t('home.searchSubmit'), exact: true })
-      .click();
-
-    // Validating is what closes the dialog, writes the query and narrows the
-    // wall — one gesture, one history entry.
-    await expect(search).toBeHidden();
+    // Nothing validates it: the pause does, and the wall follows.
     await expect(page).toHaveURL(/[?&]q=cafe/);
     await expect(
       page.getByRole('article').getByRole('heading', { name: 'Café' }),
     ).toBeVisible();
+    // A search is read by its best match, whatever the feed was read by.
+    await expect(
+      sort.getByRole('button', { pressed: true }),
+    ).toHaveAccessibleName(t('home.sort.match'));
 
-    // The query comes back down into the sidebar's field, quoted, which is
-    // what says the search is still on while nothing is being typed — read off
-    // the description, the name being the gesture whatever the query.
-    const open = page.getByRole('button', {
-      name: t('home.searchOpen'),
-      exact: true,
-    });
-    const term = t('home.searchTerm', { query: 'cafe' });
-    await expect(open).toHaveAccessibleDescription(term);
-
-    // And dropping it is the cross inside that field — a different gesture
-    // from searching again, so a different control. The filter leaves nothing
-    // behind, not even an empty `q=`.
-    await page
-      .getByRole('button', { name: t('home.searchClear'), exact: true })
-      .click();
-
-    await expect(open).toHaveAccessibleDescription(t('home.searchPlaceholder'));
+    // Clearing leaves nothing behind, not even an empty `q=` — and the feed is
+    // found again in the order it was left in, with the field ready for another.
+    await clear.click();
     await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(search).toBeFocused();
+    await expect(
+      sort.getByRole('button', { pressed: true }),
+    ).toHaveAccessibleName(t('home.sort.likes'));
     await expect(page.getByRole('article').first()).toBeVisible();
   });
 
-  test('validates the search with the suggestion picked', async ({ page }) => {
+  test('is one step of history, however much was typed', async ({ page }) => {
     await page.goto('/');
+    const search = visibleSearch(page);
+
+    await search.fill('sword');
+    await expect(page).toHaveURL(/[?&]q=sword/);
+    await search.fill('cafe');
+    // Enter does not wait for the pause.
+    await search.press('Enter');
+    await expect(page).toHaveURL(/[?&]q=cafe/);
+
+    // Back to the feed and not to the previous word, the field following.
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(search).toHaveValue('');
+  });
+
+  test('offers a way on from a search that finds nothing', async ({ page }) => {
+    await page.goto('/?q=zzzz');
+    await expect(
+      page.getByText(t('home.searchEmpty', { query: 'zzzz' })),
+    ).toBeVisible();
+
+    const idea = t('home.searchIdea.monster');
+    await page.getByRole('button', { name: idea, exact: true }).click();
+
+    await expect(page).toHaveURL(new RegExp(`[?&]q=${idea}`));
+    await expect(visibleSearch(page)).toHaveValue(idea);
+  });
+
+  test('opens the folded sidebar onto the field', async ({ page }) => {
+    await page.goto('/');
+    await page
+      .getByRole('button', { name: t('home.filtersCollapse'), exact: true })
+      .click();
+    await expect(visibleSearch(page)).toHaveCount(0);
 
     await page
       .getByRole('button', { name: t('home.searchOpen'), exact: true })
       .click();
-    const search = page.getByRole('combobox', {
-      name: t('home.searchLabel'),
-      exact: true,
-    });
-    await search.fill('cafe');
 
-    // Picking is committing: no button to press after it, and the dialog is
-    // gone with the click.
-    await page.getByRole('option').filter({ hasText: 'Café' }).click();
-    await expect(search).toBeHidden();
+    await expect(visibleSearch(page)).toBeFocused();
+  });
 
-    // The title rather than the letters that led to it — read off the parsed
-    // address, since the accent reaches the URL percent-encoded.
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get('q'))
-      .toBe('Café');
+  test('keeps the search above the wall on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+
+    await visibleSearch(page).fill('cafe');
+
+    await expect(page).toHaveURL(/[?&]q=cafe/);
     await expect(
       page.getByRole('article').getByRole('heading', { name: 'Café' }),
     ).toBeVisible();
   });
-
-  test('commits on Enter, and dismissing leaves the query alone', async ({
-    page,
-  }) => {
-    await page.goto('/');
-
-    const open = page.getByRole('button', {
-      name: t('home.searchOpen'),
-      exact: true,
-    });
-    const search = page.getByRole('combobox', {
-      name: t('home.searchLabel'),
-      exact: true,
-    });
-
-    await open.click();
-    // Enter in the field is the same commitment as the button beside it. Typed
-    // and validated inside the same quarter second, which the test above never
-    // is: nothing is waiting on a debounce to reach the address any more.
-    await search.fill('cafe');
-    await search.press('Enter');
-    await expect(search).toBeHidden();
-    await expect(page).toHaveURL(/[?&]q=cafe/);
-    await expect(open).toHaveAccessibleDescription(
-      t('home.searchTerm', { query: 'cafe' }),
-    );
-
-    // Reopening starts from the query in force rather than from an empty field.
-    await open.click();
-    await expect(search).toBeFocused();
-    await expect(search).toHaveValue('cafe');
-
-    // Typed over and then dismissed: dismissing is not validating, so the
-    // address keeps the query that was actually run.
-    await search.fill('sword');
-    await page
-      .getByRole('button', { name: t('home.searchClose'), exact: true })
-      .click();
-
-    await expect(search).toBeHidden();
-    await expect(page).toHaveURL(/[?&]q=cafe/);
-
-    // Escape is the other way out, on a field with no popup under it — the
-    // combobox takes the ones that have a list to close, and only those.
-    await open.click();
-    await expect(search).toBeFocused();
-    await search.press('Escape');
-
-    await expect(search).toBeHidden();
-    // And the focus goes back onto what opened the dialog, rather than to the
-    // top of the document.
-    await expect(open).toBeFocused();
-    await expect(page).toHaveURL(/[?&]q=cafe/);
-  });
 });
+
+/**
+ * The search field on screen. The page holds two, the sidebar's and the one
+ * above the grid, and a width shows one of them.
+ */
+const visibleSearch = (page: Page) =>
+  page
+    .getByRole('searchbox', { name: t('home.searchLabel'), exact: true })
+    .filter({ visible: true });

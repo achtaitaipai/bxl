@@ -112,8 +112,9 @@ window — so what it spends is what the limiter sees at once:
 | -------------------- | ------: | ----: | ------------------------------------------------------------------------ |
 | `/sign-in/oauth2`    |      60 |     9 | every spec that opens an account, plus `returning` a second time         |
 | `/sign-in/anonymous` |      20 |     6 | `guest`, `guest-intent` (twice), `guest-upgrade`, `notification` (twice) |
+| `/get-session`       |    1000 |   100 | every page load                                                          |
 
-Roomier than it was, and deliberately so on both rows: the sign-in path is the
+Roomier than it was, and deliberately so on the first two rows: the sign-in path is the
 suite's own provider, which guards nothing, and the guest path was raised in
 `packages/auth` for a reason that has nothing to do with tests — see the comment
 on `/sign-in/anonymous` there.

@@ -350,7 +350,9 @@ export const en = {
   // The heading of the sidebar's categories, and the name of their group.
   'home.filterLabel': 'Category',
   'home.sortLabel': 'Sort',
-  // Keyed by the `SPRITE_SORTS` enum values, like the categories above.
+  // Keyed by the `SPRITE_SEARCH_SORTS` enum values, like the categories above.
+  // The first is only offered during a search.
+  'home.sort.match': 'Best match',
   'home.sort.likes': 'Popular',
   'home.sort.recent': 'Recent',
   'home.sort.color': 'By colour',
@@ -362,21 +364,28 @@ export const en = {
   'home.reshuffle': 'Shuffle again',
   'home.empty': 'No drawing in this category yet.',
 
-  // The search takes the line's place rather than sitting beside it, so it needs
-  // a word for opening it and one for putting it away — on top of the ones the
-  // field itself carries.
+  // The search is a field that is always there, so all it needs to say of itself
+  // is its name, what goes in it and how to empty it. « Open » is the folded
+  // sidebar's button, which unfolds onto the field.
   'home.searchOpen': 'Search for a drawing',
-  'home.searchClose': 'Close the search',
   'home.searchLabel': 'Search',
   'home.searchPlaceholder': 'Search for a drawing…',
   'home.searchClear': 'Clear the search',
-  // What the query looks like once the field is closed on it: a segment of the
-  // sentence like the two below it, quoted, with the clear button beside it. The
-  // quotation marks are the wording's rather than the component's — another
-  // language quotes differently.
+  // The query as that button's tooltip quotes it. The quotation marks are the
+  // wording's rather than the component's — another language quotes differently.
   'home.searchTerm': '“{{query}}”',
-  'home.searchNoSuggestion': 'No suggestion',
+  // Two halves of one line: what was searched for in place of a misspelt query,
+  // and the button that refuses the correction.
+  'home.searchCorrected': 'Showing results for “{{query}}”.',
+  'home.searchExact': 'Search for “{{query}}” instead',
   'home.searchEmpty': 'No drawing matches “{{query}}”.',
+  // Before a few words that do find something, each of them a button: what it
+  // says is what it searches for.
+  'home.searchTry': 'Try',
+  'home.searchIdea.cat': 'cat',
+  'home.searchIdea.flag': 'flag',
+  'home.searchIdea.monster': 'monster',
+  'home.searchIdea.food': 'food',
 
   // How big the grid draws its sprites: four steps behind one menu, each named
   // one by one, and the menu's own label naming what the four are about. Keyed
@@ -391,8 +400,6 @@ export const en = {
   'home.size.medium': 'Medium thumbnails',
   'home.size.large': 'Large thumbnails',
   'home.size.full': 'One drawing per row',
-  'home.searchTitle': 'Search for a drawing',
-  'home.searchSubmit': 'Search',
   // The panel the feed is browsed from: a sidebar from `lg` up, a sheet below.
   // « Browse » rather than « Filters », because it holds the search, the sort
   // and the size as much as the category — and because the home is a place to

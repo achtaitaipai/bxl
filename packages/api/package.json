@@ -29,6 +29,7 @@
   "dependencies": {
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
+    "@repo/env": "workspace:*",
     "@repo/i18n": "workspace:*",
     "@repo/logger": "workspace:*",
     "@repo/png": "workspace:*",
@@ -39,7 +40,6 @@
   },
   "devDependencies": {
     "@libsql/client": "catalog:",
-    "@repo/env": "workspace:*",
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
