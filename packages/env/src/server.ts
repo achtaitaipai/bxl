@@ -122,6 +122,10 @@ export const env = createEnv({
     // without it the search compares titles and nothing else, which is also what
     // it falls back to whenever that service is down.
     SEARCH_SERVICE_URL: z.url().optional(),
+    // What finds other words for a title, so that « Megot » answers
+    // « cigarette ». Optional too, and it costs money: without it no title is
+    // tagged, and the search goes on with the tags it already has.
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     // Pino's levels, in order. `debug` adds the request line for /health,
     // which is why it is not the default.
     LOG_LEVEL: z

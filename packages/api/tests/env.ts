@@ -50,6 +50,8 @@ export function applyTestEnv(): void {
   // service that happens to be running. `sprite-search.test.ts` writes its own
   // answers.
   process.env.SEARCH_SERVICE_URL = '';
+  // The same, for what would cost them money.
+  process.env.ANTHROPIC_API_KEY = '';
   // Thirty-two characters because the schema says so. Nothing is signed with
   // it: no test here goes through the Better Auth runtime.
   //

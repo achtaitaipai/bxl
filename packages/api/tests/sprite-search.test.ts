@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { sprite, spriteEmbedding } from '@repo/db/schema';
+import { sprite, spriteEmbedding, titleTag } from '@repo/db/schema';
 import { SEARCH_MAX_LENGTH } from '@repo/contract/sprite';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -116,6 +116,18 @@ describe('sprite.search by title', () => {
     expect(items.map((item) => item.id)).toEqual([tile.id]);
   });
 
+  it('finds a title by its tags with no service to ask', async () => {
+    const author = await createUser();
+    await titled(author.id, 'Megot', 'megot');
+    await db
+      .insert(titleTag)
+      .values({ titleKey: 'megot', tags: 'cigarette-butt', version: 'test' });
+
+    const { items } = await caller().sprite.search({ q: 'cigarette' });
+
+    expect(items.map(({ title }) => title)).toEqual(['Megot']);
+  });
+
   it('answers nothing to punctuation, which asks for nothing', async () => {
     const author = await createUser();
     await titled(author.id, 'Château fort', 'chateau-fort');
@@ -201,6 +213,9 @@ async function embedded(
   return row;
 }
 
+const tagged = (titleKey: string, tags: string) =>
+  db.insert(titleTag).values({ titleKey, tags, version: 'test' });
+
 const titles = (items: { title: string }[]) => items.map(({ title }) => title);
 
 // Every query below is a different word: the service remembers what it was
@@ -251,6 +266,22 @@ describe('sprite.search by meaning', () => {
     const { items } = await caller().sprite.search({ q: 'ocelot' });
 
     expect(titles(items)).toEqual(['Les deux', 'Bien dessiné', 'Bien nommé']);
+  });
+
+  it('finds a title by its tags, ahead of what looks a little like them', async () => {
+    const author = await createUser();
+    await embedded(author.id, 'Megot', vector(1, 0));
+    await embedded(author.id, 'Marteau', vector(3, 0));
+    await embedded(author.id, 'Briquet', vector(6, 0));
+    await embedded(author.id, 'Camion', vector(0, 9));
+    await tagged('megot', 'cigarette-butt clope');
+    understands({ vector: vector(1, 0) });
+
+    const { items } = await caller().sprite.search({ q: 'cigarettes' });
+
+    expect(titles(items)).toEqual(['Briquet', 'Megot', 'Marteau']);
+    // Known to the spelling as well, which would change the word otherwise.
+    expect(understandQuery.mock.lastCall?.[0].titleWords).toContain('clope');
   });
 
   it('takes the bias off, so what looks like everything ranks last', async () => {

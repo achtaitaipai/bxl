@@ -17,9 +17,10 @@ export {
   renderSpritePreview,
 } from '#features/sprite/preview-image';
 
-// The passes that read new drawings for the search, which last as long as the
+// The passes that read new drawings and titles for the search, which last as long as the
 // process does — so apps/server starts them, and stops them with itself.
 export { startSpriteEmbedding } from '#features/sprite/embedding';
+export { startTitleTagging } from '#features/sprite/tagging';
 
 // Type-only, deliberately: the web app needs this shape, but importing any
 // *value* from this package would pull the routers — and with them @repo/db and

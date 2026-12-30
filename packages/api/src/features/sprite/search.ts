@@ -1,5 +1,5 @@
 import { db } from '@repo/db';
-import { sprite, user } from '@repo/db/schema';
+import { sprite, titleTag, user } from '@repo/db/schema';
 import type { TranslateFn } from '@repo/i18n';
 import {
   SPRITE_PUBLISHED,
@@ -24,6 +24,13 @@ import { understandQuery, type Understood } from '#lib/search-client';
 const SIMILAR_MIN_SCORE = 1.5;
 /** …and how many of those a search shows, past which they stop being answers. */
 const SIMILAR_MAX = 60;
+
+/**
+ * What one of its tags being the query adds to a drawing's score. Enough to pass
+ * what only looks a little like it, and not what looks a lot like it: a tag is a
+ * guess made from the title, by someone who has not seen the drawing.
+ */
+const TAG_BONUS = 3;
 
 /** Queries already understood. A search is retyped, shared, and paginated. */
 const REMEMBERED_MAX = 500;
@@ -76,13 +83,18 @@ function titleMatch(title: string, query: string) {
   return title.includes(query) ? 'inside' : null;
 }
 
-type Candidate = { id: string; key: string };
+/** Whether one of the tags holds the query, as whole words. */
+const isTagged = (tags: string[], query: string) =>
+  tags.some((tag) => ['exact', 'whole'].includes(titleMatch(tag, query) ?? ''));
+
+type Candidate = { id: string; key: string; tags: string[] };
 
 /**
  * Which sprites answer, best first: the ones whose title *is* the query, then
  * everything that looks or sounds like it. A title that merely contains the query
  * is always among those, at the place its score gives it — « Grandma would love »
- * answers « love », but not before a heart does.
+ * answers « love », but not before a heart does. So is one tagged with it, further
+ * up: « Megot » answers « cigarette ».
  *
  * A title only half holding the query — « Château » for « chat » — is a guess,
  * and what it is worth depends on the query. When its words are real ones it goes
@@ -107,17 +119,22 @@ function rank(
   };
 
   const scored = candidates
-    .map((candidate) => ({
-      id: candidate.id,
-      score: score(candidate),
-      title: titleMatch(candidate.key, query),
-    }))
+    .map((candidate) => {
+      const tagged = isTagged(candidate.tags, query);
+      return {
+        id: candidate.id,
+        score: score(candidate) + (tagged ? TAG_BONUS : 0),
+        title: titleMatch(candidate.key, query),
+        tagged,
+      };
+    })
     // Stable, so that with nothing to score by the newest stay first. Compared
     // rather than subtracted: two infinities have no difference.
     .sort((a, b) => (a.score === b.score ? 0 : a.score < b.score ? 1 : -1));
 
   const same = scored.filter(({ title }) => title === 'exact');
   const whole = scored.filter(({ title }) => title === 'whole');
+  const tagged = scored.filter((one) => one.tagged);
   const partial = [
     ...scored.filter(({ title }) => title === 'start'),
     ...scored.filter(({ title }) => title === 'inside'),
@@ -132,11 +149,11 @@ function rank(
     ? [
         ...same,
         ...scored.filter(
-          (one) => one.title === 'whole' || similar.includes(one),
+          (one) => one.title === 'whole' || one.tagged || similar.includes(one),
         ),
         ...partial,
       ]
-    : [...same, ...whole, ...partial, ...similar];
+    : [...same, ...whole, ...tagged, ...partial, ...similar];
 
   // A Set keeps the first place each of them was given.
   return [...new Set(ranked.map(({ id }) => id))];
@@ -194,16 +211,22 @@ export async function searchSprites({
   // The feed's own orderings bring their own cursors.
   const from = cursor && sort === 'match' ? parseCursor(cursor, t) : null;
 
-  const rows = await db
+  const found = await db
     .select({
       id: sprite.id,
       key: sprite.searchKey,
       category: sprite.category,
+      tags: titleTag.tags,
     })
     .from(sprite)
+    .leftJoin(titleTag, eq(titleTag.titleKey, sprite.searchKey))
     .leftJoin(user, eq(sprite.authorId, user.id))
     .where(and(eq(sprite.status, SPRITE_PUBLISHED), readableSprites(reader)))
     .orderBy(desc(sprite.createdAt), desc(sprite.id));
+  const rows = found.map((row) => ({
+    ...row,
+    tags: row.tags?.split(' ').filter(Boolean) ?? [],
+  }));
 
   // Punctuation alone asks for nothing. An emoji does, and the model reads them.
   const asks = /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(q);
@@ -213,7 +236,14 @@ export async function searchSprites({
           q,
           exact,
           // Before the category narrows them: a name is a name in all of them.
-          titleWords: [...new Set(rows.flatMap(({ key }) => key.split('-')))],
+          // The tags with them, or a word only they know would be corrected.
+          titleWords: [
+            ...new Set(
+              rows.flatMap(({ key, tags }) =>
+                [key, ...tags].flatMap((one) => one.split('-')),
+              ),
+            ),
+          ],
           reader,
         })
       : null;
@@ -238,8 +268,8 @@ export async function searchSprites({
       return listSpritesAmong({ ids, sort, seed, limit, cursor, reader, t });
     }
 
-    const found = from ? ids.indexOf(from.id) : -1;
-    const start = found >= 0 ? found + 1 : (from?.place ?? 0);
+    const seen = from ? ids.indexOf(from.id) : -1;
+    const start = seen >= 0 ? seen + 1 : (from?.place ?? 0);
     const end = start + limit;
     const last = ids[end - 1];
 

@@ -391,6 +391,22 @@ found by their titles alone.
 Too heavy after all? `docker compose stop search` gives the memory back and
 leaves the site searching titles.
 
+## The title tags
+
+Other words for the titles, so that « Megot » is found by « cigarette ». They are
+asked of Claude and need a key, in its own workspace of the
+[Console](https://platform.claude.com) with a low spend limit. It goes in
+`/srv/baxel/.env`, and the server has to be recreated to read it:
+
+```sh
+ANTHROPIC_API_KEY=…                                  # the line to add
+docker compose up -d --force-recreate server
+docker compose logs server | grep 'titles tagged'
+```
+
+Without it nothing breaks: no new title is tagged, and the search goes on with
+the tags it has.
+
 ## Rolling back
 
 The same button, with the sha of the commit you want back in `image_tag`. It

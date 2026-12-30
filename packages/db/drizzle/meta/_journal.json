@@ -148,6 +148,13 @@
       "when": 1798641053157,
       "tag": "0020_sprite_embedding_title",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798654314405,
+      "tag": "0021_title_tag",
+      "breakpoints": true
     }
   ]
 }

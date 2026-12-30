@@ -120,21 +120,24 @@ The context also carries `locale` and a `t` bound to it, both built by
 `sprite.search` is a procedure of its own rather than a filter on the feed: it has
 an ordering the feed has not, and answers with a total and a correction beside its
 page. `features/sprite/search.ts` weighs every readable sprite against the query,
-in memory, and finds two kinds:
+in memory, and finds three kinds:
 
 - the ones **named** after it, compared on `sprite.search_key` — the title folded
   by the same function as the query, so neither accents nor case count;
 - the ones **similar** to it, compared on vectors `apps/search` made out of the
   drawing and out of its title, the title counting for three quarters as much:
   `TITLE_WEIGHT`, in `embedding.ts`. Changing it takes a restart and nothing
-  else, the two being stored apart.
+  else, the two being stored apart;
+- the ones **tagged** with it: other words for their title, in both languages,
+  that Claude was asked for. They are what the model above misses — slang, a
+  misspelt name, a character — so that « Megot » answers « cigarette ».
 
 A title that _is_ the query comes first. The rest is one list in the order of
 their scores, a title merely containing the query being sure of a place in it and
-not of a good one.
+not of a good one. A tag does better, adding `TAG_BONUS` to the score.
 
-The second needs `SEARCH_SERVICE_URL` and a service behind it. Without either the
-first is the whole search: `lib/search-client.ts` answers `null` rather than
+The similar ones need `SEARCH_SERVICE_URL` and a service behind it. Without
+either, names and tags are the whole search: `lib/search-client.ts` answers `null` rather than
 throwing, and nothing above it treats that as a failure.
 
 **The queue is the absence of a row.** A published sprite with no row in
@@ -142,6 +145,14 @@ throwing, and nothing above it treats that as a failure.
 to be read; `features/sprite/embedding.ts` looks for those once an hour and at
 boot. No write has to enqueue anything, so none can forget to, and a new gallery
 or a new model needs no import: everything is simply waiting.
+
+**Tags belong to a title, not to a sprite.** `title_tag` is keyed by
+`sprite.search_key`, so it is a cache too: every « Cat » is one question, asked
+once. `features/sprite/tagging.ts` asks for the titles without a row, on the same
+hourly pass, when `ANTHROPIC_API_KEY` is set. Only the titles of published sprites
+leave the server, without their drawing or their author. The prompt is in
+`lib/title-tagger.ts`; a change to it wants a new `TAGS_VERSION`, which has every
+title asked about again, for less than ten cents at 1,500 drawings.
 
 ## The sprite slug
 

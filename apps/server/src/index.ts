@@ -5,6 +5,7 @@ import {
   appRouter,
   createTRPCContext,
   startSpriteEmbedding,
+  startTitleTagging,
 } from '@repo/api';
 import { auth, CLIENT_IP_HEADER } from '@repo/auth';
 import { closeDb, runMigrations } from '@repo/db';
@@ -201,7 +202,7 @@ app.onError((error, c) => {
 // server from opening its port without interrupting a schema change halfway.
 let server: ReturnType<typeof serve> | undefined;
 let shutdownRequested = false;
-let stopSpriteEmbedding: (() => void) | undefined;
+let stopPasses: (() => void)[] = [];
 
 /**
  * How long a stream that does not take its abort gets before its socket is
@@ -237,7 +238,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     abortSubscriptions();
 
     // Between two batches at the latest; what is left is found again at boot.
-    stopSpriteEmbedding?.();
+    for (const stop of stopPasses) stop();
 
     if (!server) {
       // runMigrations() owns a separate connection. Let it finish; main()
@@ -314,7 +315,7 @@ async function main(): Promise<void> {
   });
 
   // After the port: nobody should wait on it, and it waits on nothing here.
-  stopSpriteEmbedding = startSpriteEmbedding();
+  stopPasses = [startSpriteEmbedding(), startTitleTagging()];
 }
 
 try {
