@@ -1,7 +1,7 @@
 name: Deploy
 
-# By hand, from the Actions tab. `ci.yml` publishes a pair of images for every
-# green commit on main; this is what decides which pair is live.
+# By hand, from the Actions tab. `ci.yml` publishes a set of images for every
+# green commit on main; this is what decides which set is live.
 #
 # The separation is what makes a rollback cheap: naming an older tag here is a
 # pull and a restart, where reverting the commit would be another full build.
@@ -114,6 +114,11 @@ jobs:
             }
             check ghcr.io/${{ github.repository }}/server:${{ inputs.image_tag }} baxel-server
             check ghcr.io/${{ github.repository }}/web:${{ inputs.image_tag }} baxel-web
+            # Only where the compose file has it: that file is copied up by hand,
+            # and one from before the search existed still runs the site.
+            if docker compose config --services | grep -qx search; then
+              check ghcr.io/${{ github.repository }}/search:${{ inputs.image_tag }} baxel-search
+            fi
 
             docker image prune -f
           '

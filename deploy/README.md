@@ -2,20 +2,21 @@
 
 Baxel runs on one DigitalOcean droplet with 1 GB of memory. That number decides
 the shape of everything here: **the droplet compiles nothing.** GitHub Actions
-builds both images and pushes them to the registry; the machine only pulls and
+builds the images and pushes them to the registry; the machine only pulls and
 runs. `pnpm install` over the workspace and `vite build` do not fit in 1 GB, and
 a deployment that needs them would fail on the day the app grew, not on the day
 someone chose the droplet.
 
 ## What lives where
 
-|                    |                                                    |
-| ------------------ | -------------------------------------------------- |
-| Source             | GitHub, `achtaitaipai/bxl`                         |
-| Images             | `ghcr.io/achtaitaipai/bxl/{server,web}`, private   |
-| Production secrets | `/srv/baxel/.env` on the droplet, nowhere else     |
-| SQLite database    | Docker volume `baxel_data`, mounted at `/app/data` |
-| TLS certificates   | Docker volume `caddy_data`                         |
+|                    |                                                         |
+| ------------------ | ------------------------------------------------------- |
+| Source             | GitHub, `achtaitaipai/bxl`                              |
+| Images             | `ghcr.io/achtaitaipai/bxl/{server,web,search}`, private |
+| Production secrets | `/srv/baxel/.env` on the droplet, nowhere else          |
+| SQLite database    | Docker volume `baxel_data`, mounted at `/app/data`      |
+| Search model       | `/srv/baxel/search-model`, read-only, copied by hand    |
+| TLS certificates   | Docker volume `caddy_data`                              |
 
 Two compose stacks, joined by a Docker network named `web`:
 
@@ -29,9 +30,11 @@ hostname, so it listens on every interface; a port mapping would put it on the
 internet past ufw, because Docker writes its own iptables rules upstream of the
 firewall's. The proxy is the only way in.
 
-Two images rather than one: `apps/server` is the API, `apps/web` is the static
+Separate images rather than one: `apps/server` is the API, `apps/web` is the static
 bundle, and the server does not serve the bundle. They share one `IMAGE_TAG`,
 because a browser app and the API it calls have to be the same commit.
+`apps/search` is the third, on a network of its own with the server and with no
+way to the Internet. It is the only one the site can do without.
 
 ## Addresses
 
@@ -275,7 +278,7 @@ preview names a site that is not this one.
 Nothing is needed for registry access — the workflow authenticates with the
 run's own ephemeral `GITHUB_TOKEN`, so no durable token sits on the droplet.
 
-Then push to `main`. That publishes a pair of images tagged with the commit, and
+Then push to `main`. That publishes a set of images tagged with the commit, and
 stops there. **Publishing is not deploying**: what goes live is chosen by hand,
 from the Actions tab — workflow **Deploy**, _Run workflow_, `image_tag` left at
 `latest`.
@@ -342,6 +345,36 @@ minutes.
 
 **Do not seed production.** `@repo/seed` is not in the image, and the demo
 accounts exist to fill a local feed.
+
+## The search model
+
+The search finds drawings by what they show thanks to a model of about 390 MB,
+which is in neither the repository nor the image. It is copied up once, and again
+only when `apps/search/scripts/export_model.py` changes:
+
+```sh
+uv run apps/search/scripts/export_model.py data/search-model
+rsync -av data/search-model/ deploy@<ip>:/srv/baxel/search-model/
+scp deploy/app/docker-compose.yml deploy@<ip>:/srv/baxel/
+```
+
+The last line is for a droplet set up before the search existed: like `.env`, the
+compose file is copied by hand. **Copy both just before deploying the release that
+brings the search**, so that the deployment is what starts it. In any other order
+nothing breaks, the site searching titles until both are there; the service looks
+for its model when it starts, so a model that arrived late wants a
+`docker compose restart search`.
+
+The server then reads the whole gallery on its own, in batches, and every new or
+renamed drawing within the hour:
+
+```sh
+docker compose logs server | grep 'sprites read'
+docker stats --no-stream baxel-search
+```
+
+Too heavy after all? `docker compose stop search` gives the memory back and
+leaves the site searching titles.
 
 ## Rolling back
 
