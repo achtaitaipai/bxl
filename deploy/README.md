@@ -374,6 +374,20 @@ docker compose logs server | grep 'sprites read'
 docker stats --no-stream baxel-search
 ```
 
+A changed model is swapped in the same way, into a folder beside the first so that
+no search meets half of it:
+
+```sh
+rsync -av data/search-model/ deploy@<ip>:/srv/baxel/search-model-next/
+ssh deploy@<ip> 'cd /srv/baxel \
+  && mv search-model search-model-old && mv search-model-next search-model \
+  && docker compose up -d --force-recreate search && docker compose restart server'
+```
+
+The restart is what starts the reading at once rather than within the hour. Until
+it is done, about an hour for 1,500 drawings, the ones still waiting are
+found by their titles alone.
+
 Too heavy after all? `docker compose stop search` gives the memory back and
 leaves the site searching titles.
 

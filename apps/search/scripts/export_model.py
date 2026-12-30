@@ -4,6 +4,7 @@
 #   "huggingface-hub",
 #   "numpy",
 #   "onnx",
+#   "onnx-ir",
 #   "onnxruntime",
 #   "torch",
 #   "transformers>=5",
@@ -31,15 +32,16 @@ import unicodedata
 from pathlib import Path
 
 import numpy as np
+import onnx
 import torch
 from huggingface_hub import snapshot_download
-from onnxruntime.quantization import QuantType, quantize_dynamic
+from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
 from transformers import AutoModel, AutoTokenizer
 from wordfreq import top_n_list
 
 MODEL = "google/siglip2-base-patch16-224"
 REVISION = "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2"
-VERSION = "siglip2-base-patch16-224/1"
+VERSION = "siglip2-base-patch16-224/2"
 
 TOKENS = 64
 DIMENSIONS = 768
@@ -75,7 +77,7 @@ class Image(torch.nn.Module):
         return self.vision(pixel_values=picture).pooler_output
 
 
-def export(module, example, name, target, **options):
+def export(module, example, name, target):
     """To ONNX, then to eight bits: a quarter of the size, for the same answers."""
     with tempfile.TemporaryDirectory() as folder:
         full = Path(folder) / "full.onnx"
@@ -88,9 +90,21 @@ def export(module, example, name, target, **options):
             dynamo=False,
             opset_version=17,
         )
-        quantize_dynamic(
-            full, target, weight_type=QuantType.QInt8, per_channel=True, **options
+        # Weights in blocks of 128, and what they are multiplied with scaled row by
+        # row (accuracy level 4). The usual `quantize_dynamic` scales a whole layer
+        # at once, and loses too much here: on the droplet's processor, six of the
+        # fifteen best answers were the ones the full model gives, against
+        # fourteen this way. It looked fine on a Mac, whose own routines work row
+        # by row whatever they are told — so measure a change to this over there.
+        quantizer = MatMulNBitsQuantizer(
+            onnx.load(full),
+            bits=8,
+            block_size=128,
+            is_symmetric=False,
+            accuracy_level=4,
         )
+        quantizer.process()
+        quantizer.model.save_model_to_file(str(target), False)
 
 
 def fold(word):
@@ -135,8 +149,6 @@ def main(target):
         torch.zeros(1, 3, PICTURE, PICTURE),
         "p",
         target / "image.onnx",
-        # Everything but the one convolution it opens on.
-        op_types_to_quantize=["MatMul", "Gemm"],
     )
 
     # The vocabulary, sorted by its bytes: a count, offsets, ids, then the pieces.
