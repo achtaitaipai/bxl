@@ -2,6 +2,7 @@ import {
   countSpritesInput,
   createSpriteInput,
   listSpritesInput,
+  searchSpritesInput,
   spriteForksInput,
   spriteIdInput,
   spriteLikersInput,
@@ -15,6 +16,7 @@ import {
   publicProcedure,
   router,
 } from '#lib/trpc';
+import { searchSprites } from '#features/sprite/search';
 import { readerFrom } from '#features/sprite/visibility';
 import {
   claimSprite,
@@ -51,6 +53,14 @@ export const spriteRouter = router({
     .input(countSpritesInput)
     .query(({ ctx, input }) =>
       countSprites({ ...input, reader: readerFrom(ctx.session) }),
+    ),
+
+  // The same gallery, asked a question. Apart from `list` because the answer is
+  // of another shape — see `searchSpritesInput`.
+  search: publicProcedure
+    .input(searchSpritesInput)
+    .query(({ ctx, input }) =>
+      searchSprites({ ...input, reader: readerFrom(ctx.session), t: ctx.t }),
     ),
 
   // The address the feed advertises, and the only other public read: an author

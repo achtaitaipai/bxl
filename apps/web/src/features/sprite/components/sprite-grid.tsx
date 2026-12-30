@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
+import type { ReactNode } from 'react';
 import type { SpriteListItem } from '@repo/api';
-import { Button, ErrorText } from '@repo/ui';
+import { Button, ErrorText, cx } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
 
 import { useBackTo } from '#/hooks/use-back-to';
@@ -21,6 +22,10 @@ type SpriteGridProps = {
   error?: unknown;
   /** Translated by the calling route: what « nothing » means depends on the screen. */
   emptyMessage: string;
+  /** Under that message, when there is a way on from nothing. */
+  emptyHint?: ReactNode;
+  /** What is on screen answers a question the reader has since changed. */
+  isStale?: boolean;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   /** Ignored result: see the same prop on `useInfiniteScroll`. */
@@ -62,6 +67,8 @@ export function SpriteGrid({
   isPending,
   error,
   emptyMessage,
+  emptyHint,
+  isStale = false,
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
@@ -101,7 +108,9 @@ export function SpriteGrid({
 
   const errorMessage = error ? apiErrorMessage(t, error) : undefined;
 
-  if (isPending) {
+  // An empty wall being replaced is one still loading: « nothing matches » would
+  // be said of a search that has not been answered.
+  if (isPending || (isStale && sprites.length === 0)) {
     return <Note>{t('common.loading')}</Note>;
   }
 
@@ -111,26 +120,36 @@ export function SpriteGrid({
     return errorMessage ? (
       <Note alert>{t('sprite.list.error', { message: errorMessage })}</Note>
     ) : (
-      <Note>{emptyMessage}</Note>
+      <>
+        <Note>{emptyMessage}</Note>
+        {emptyHint}
+      </>
     );
   }
 
   return (
     <>
-      <ul className={`${GRID_CLASS} ${TILE_GRID_CLASS[size]}`}>
-        {sprites.map((sprite) => (
-          // Every cell is a snap position, which for a grid means every row is
-          // one: the cells of a row share a top edge, so the scroller comes to
-          // rest on the row rather than on whichever cell it was nearest.
-          <li key={sprite.id} className="snap-start">
-            <SpriteTile
-              sprite={sprite}
-              from={from}
-              ensureSession={ensureSession}
-            />
-          </li>
-        ))}
-      </ul>
+      {/* Dimmed rather than replaced while the next answer is on its way: a
+          wall that empties at every letter is one nobody can look at. */}
+      <div
+        aria-busy={isStale}
+        className={cx('transition-opacity', isStale && 'opacity-50')}
+      >
+        <ul className={`${GRID_CLASS} ${TILE_GRID_CLASS[size]}`}>
+          {sprites.map((sprite) => (
+            // Every cell is a snap position, which for a grid means every row is
+            // one: the cells of a row share a top edge, so the scroller comes to
+            // rest on the row rather than on whichever cell it was nearest.
+            <li key={sprite.id} className="snap-start">
+              <SpriteTile
+                sprite={sprite}
+                from={from}
+                ensureSession={ensureSession}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {/* Watched by the observer, and kept out of the list so it is not
           announced as a cell. Unmounted while the last fetch is in error, or

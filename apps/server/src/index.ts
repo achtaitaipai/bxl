@@ -1,6 +1,11 @@
 import { serve } from '@hono/node-server';
 import { trpcServer } from '@hono/trpc-server';
-import { abortSubscriptions, appRouter, createTRPCContext } from '@repo/api';
+import {
+  abortSubscriptions,
+  appRouter,
+  createTRPCContext,
+  startSpriteEmbedding,
+} from '@repo/api';
 import { auth, CLIENT_IP_HEADER } from '@repo/auth';
 import { closeDb, runMigrations } from '@repo/db';
 import { env } from '@repo/env/server';
@@ -196,6 +201,7 @@ app.onError((error, c) => {
 // server from opening its port without interrupting a schema change halfway.
 let server: ReturnType<typeof serve> | undefined;
 let shutdownRequested = false;
+let stopSpriteEmbedding: (() => void) | undefined;
 
 /**
  * How long a stream that does not take its abort gets before its socket is
@@ -229,6 +235,9 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     // event is what it reads as the subscription being over for good. A deploy
     // should not sign everyone out of their notifications.
     abortSubscriptions();
+
+    // Between two batches at the latest; what is left is found again at boot.
+    stopSpriteEmbedding?.();
 
     if (!server) {
       // runMigrations() owns a separate connection. Let it finish; main()
@@ -303,6 +312,9 @@ async function main(): Promise<void> {
   server = serve({ fetch: app.fetch, port: env.SERVER_PORT }, (info) => {
     logger.info({ port: info.port }, 'server listening');
   });
+
+  // After the port: nobody should wait on it, and it waits on nothing here.
+  stopSpriteEmbedding = startSpriteEmbedding();
 }
 
 try {

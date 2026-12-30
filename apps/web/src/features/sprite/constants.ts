@@ -1,6 +1,9 @@
 import type { TranslationKey } from '@repo/i18n';
 import { PIXEL_COLOR_NAMES } from '@repo/ui';
-import { type SpriteCategory, type SpriteSort } from '@repo/contract/sprite';
+import {
+  type SpriteCategory,
+  type SpriteSearchSort,
+} from '@repo/contract/sprite';
 
 /**
  * The wording key of each category. `Record<SpriteCategory, TranslationKey>` is
@@ -25,15 +28,16 @@ export const CATEGORY_KEYS = {
 
 /**
  * The wording key of each way the feed can be ordered — same arrangement as the
- * categories above, and the same guard: a sort added to `SPRITE_SORTS` without a
- * key here fails the type-check rather than rendering an empty option.
+ * categories above, and the same guard: a sort added to `SPRITE_SEARCH_SORTS`
+ * without a key here fails the type-check rather than rendering an empty option.
  */
 export const SORT_KEYS = {
+  match: 'home.sort.match',
   likes: 'home.sort.likes',
   recent: 'home.sort.recent',
   color: 'home.sort.color',
   random: 'home.sort.random',
-} satisfies Record<SpriteSort, TranslationKey>;
+} satisfies Record<SpriteSearchSort, TranslationKey>;
 
 /**
  * The wording key of each palette colour, keyed by the English name `@repo/ui`

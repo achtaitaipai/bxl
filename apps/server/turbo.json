@@ -27,6 +27,7 @@
     },
     "dev": {
       "env": [
+        "SEARCH_SERVICE_URL",
         "SERVER_PORT",
         // CORS_ORIGIN, PUBLIC_WEB_URL and PUBLIC_SERVER_URL fall back to
         // these two outside production, so the ports are an input even when the

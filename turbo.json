@@ -45,6 +45,8 @@
         // here signs in. See `tests/env.ts`.
         "GOOGLE_CLIENT_ID",
         "GOOGLE_CLIENT_SECRET",
+        // Emptied by `tests/env.ts`: no test reaches a real search service.
+        "SEARCH_SERVICE_URL",
         "LOG_LEVEL"
       ]
     },

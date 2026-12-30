@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -11,9 +12,13 @@ import {
   useStoredFlag,
 } from '@repo/ui';
 import { useTranslations } from '@repo/i18n/react';
-import { DEFAULT_SPRITE_SORT } from '@repo/contract/sprite';
+import {
+  DEFAULT_SPRITE_SEARCH_SORT,
+  DEFAULT_SPRITE_SORT,
+} from '@repo/contract/sprite';
 
 import { SpriteFilterPanel } from '#/features/sprite/components/sprite-filter-panel';
+import { SpriteSearchField } from '#/features/sprite/components/sprite-search-field';
 import { holdChromeThroughLayout } from '#/hooks/use-auto-hide-chrome';
 import { CATEGORY_KEYS, SORT_KEYS } from '#/features/sprite/constants';
 import type {
@@ -28,7 +33,6 @@ const FOLDED_KEY = 'baxel:feed-filters-folded';
 type SpriteFilterSidebarProps = {
   filters: SpriteFeedFilters;
   actions: SpriteFeedActions;
-  onSearchOpen: () => void;
   /** How many sprites the filters let through, worded; absent until known. */
   countLabel?: string;
 };
@@ -61,11 +65,13 @@ type SpriteFilterSidebarProps = {
 export function SpriteFilterSidebar({
   filters,
   actions,
-  onSearchOpen,
   countLabel,
 }: SpriteFilterSidebarProps) {
   const { t } = useTranslations();
   const [folded, storeFolded] = useStoredFlag(FOLDED_KEY, false);
+  // Unfolded by the rail's search button, which asks for the field and not for
+  // the panel: the focus goes where the reader was heading.
+  const [searchAsked, setSearchAsked] = useState(false);
   // The grid beside it changes width, and so its number of rows: the browser
   // scrolls to keep the reader's row in view, and the header is told that move
   // was not the reader's.
@@ -93,8 +99,14 @@ export function SpriteFilterSidebar({
       {folded ? (
         <Rail
           filters={filters}
-          onUnfold={() => setFolded(false)}
-          onSearchOpen={onSearchOpen}
+          onUnfold={() => {
+            setSearchAsked(false);
+            setFolded(false);
+          }}
+          onSearchOpen={() => {
+            setSearchAsked(true);
+            setFolded(false);
+          }}
         />
       ) : (
         <>
@@ -125,12 +137,14 @@ export function SpriteFilterSidebar({
               </Button>
             </Tooltip>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <SpriteFilterPanel
-              filters={filters}
-              actions={actions}
-              onSearchOpen={onSearchOpen}
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
+            <SpriteSearchField
+              value={filters.q ?? ''}
+              onSearch={actions.onSearch}
+              autoFocus={searchAsked}
+              className="shrink-0"
             />
+            <SpriteFilterPanel filters={filters} actions={actions} />
           </div>
         </>
       )}
@@ -141,11 +155,10 @@ export function SpriteFilterSidebar({
 /**
  * The sidebar folded: what each filter is, and whether it narrows the feed.
  *
- * Every icon but the search unfolds the panel rather than opening a menu of its
- * own. A rail of four menus would be the old line again, turned on its side;
- * the point of folding is to keep the room, not to change how choosing works.
- * The search is the exception because it was never in the panel either — it is
- * asked for over the page whichever way in the reader takes.
+ * Every icon unfolds the panel rather than opening a menu of its own. A rail of
+ * four menus would be the old line again, turned on its side; the point of
+ * folding is to keep the room, not to change how choosing works. The search does
+ * one thing more: it puts the reader in the field.
  */
 function Rail({
   filters,
@@ -178,6 +191,7 @@ function Rail({
             filters.q ? t('home.searchTerm', { query: filters.q }) : undefined
           }
           active={filters.q !== undefined}
+          expanded={false}
           onClick={onSearchOpen}
         >
           <SearchIcon className="size-4" />
@@ -200,7 +214,10 @@ function Rail({
           hint={t(SORT_KEYS[filters.sort])}
           // Marked when it is not the default: an ordering does not narrow the
           // feed, but a reader who forgot they chose one is as puzzled by it.
-          active={filters.sort !== DEFAULT_SPRITE_SORT}
+          active={
+            filters.sort !==
+            (filters.q ? DEFAULT_SPRITE_SEARCH_SORT : DEFAULT_SPRITE_SORT)
+          }
           expanded={false}
           onClick={onUnfold}
         >

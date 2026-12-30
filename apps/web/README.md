@@ -233,33 +233,30 @@ the line is drawn on the very box that height is set on — `box-sizing` is
 padding does not know about, and under `mandatory` that is a page which opens
 already scrolled.
 
-**The line above the wall is a sentence, not a toolbar.** `SpriteFeedBar` prints
-how many sprites there are, under which category, in which order — « 248 sprites
-· All categories · Recent » — and each of those words opens what it names.
-The home is a place to wander rather than to query, so what is permanently on
-screen says where the reader is, and the ways elsewhere are one click inside it.
-Three consequences, each load-bearing:
+**The search is a field, and the wall is its answer.** `SpriteSearchField` stands
+in the sidebar from `lg` up and in `SpriteFeedBar`, the line above the grid,
+below that. There is nothing to open and nothing to validate, and the choices
+that follow from it are load-bearing:
 
-- The search is asked for **over** the page rather than inside the line.
-  `SpriteSearchDialog` opens above the wall, so the sentence stays whole and
-  legible behind it instead of being swapped for a field; what comes back down
-  into the sentence is the settled query, as one more segment, quoted, with the
-  way to drop it beside it. The query reaches `?q=` **once, on validation** —
-  a field writing the URL on every pause would be narrowing a feed nobody can
-  see behind the backdrop, and would leave a reader who changed their mind with
-  a filter they never asked for. The debounce that remains serves the
-  suggestions alone. Picking a suggestion validates too, with its title — a
-  search rather than a destination: the wall narrows to it, and the drawing
-  itself is one more click on the wall.
-- The categories open **over** the wall, not under the line, because
-  `--app-toolbar` has to stay one number while the page is being read.
-- « Draw a sprite » lives in `app-header`, not here: it is the action of the
-  site rather than a filter of the feed, and it is offered on every page.
+- What is typed reaches `?q=` on a pause of 300 ms, and the drawings themselves
+  are the suggestions. A whole search is one entry of history, however many
+  words it went through, so « back » leaves it for the feed.
+- The wall is dimmed and not emptied while the next answer is on its way, and an
+  answer nobody waits for any more is aborted.
+- A search has its own ordering, `?by=`, best match unless told otherwise. The
+  feed's `?sort=` is left alone and found again once the search is cleared.
+- « Best match » is one wall, without a word about which drawings were found by
+  their title and which by their looks: they all answer the search.
+- A corrected query says so above the wall, with the way to refuse it
+  (`?exact=true`).
 
-The count behind the first segment is `sprite.count`, its own query — keyed on
-the two filters and not on the ordering, so changing sort leaves it alone. It is
-prefetched by the route beside the feed, or the sentence would arrive one word
-short.
+`SpriteFeedBar` keeps to one height, `--app-toolbar` having to stay one number
+while the page is being read. What else there is to say below `lg` — how many
+drawings, under which category — is on lines under it that scroll away.
+
+The count is `sprite.count` for the feed, its own query, keyed on the category and
+not on the ordering, so changing sort leaves it alone. A search brings its own
+along with its first page.
 
 **Leaving a feed for a fiche and coming back is one journey, and three things
 have to survive it** — the feed, the reader's place in it, and the drawings

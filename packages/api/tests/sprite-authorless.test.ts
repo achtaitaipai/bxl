@@ -59,7 +59,7 @@ describe('a sprite with no author', () => {
       slug: 'chateau-fort',
     });
 
-    const found = await caller().sprite.list({ limit: 50, q: 'chateau' });
+    const found = await caller().sprite.search({ limit: 50, q: 'chateau' });
 
     expect(ids(found)).toContain(row.id);
   });

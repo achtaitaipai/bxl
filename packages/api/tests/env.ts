@@ -46,6 +46,10 @@ export function applyTestEnv(): void {
   process.env.NODE_ENV = 'test';
   // `fatal` is the quietest level the schema accepts; there is no `silent`.
   process.env.LOG_LEVEL ??= 'fatal';
+  // Set and empty, so that a developer's own .env cannot send a test to a search
+  // service that happens to be running. `sprite-search.test.ts` writes its own
+  // answers.
+  process.env.SEARCH_SERVICE_URL = '';
   // Thirty-two characters because the schema says so. Nothing is signed with
   // it: no test here goes through the Better Auth runtime.
   //

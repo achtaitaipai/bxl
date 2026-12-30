@@ -1,7 +1,7 @@
 name: Deploy
 
-# By hand, from the Actions tab. `ci.yml` publishes a pair of images for every
-# green commit on main; this is what decides which pair is live.
+# By hand, from the Actions tab. `ci.yml` publishes a set of images for every
+# green commit on main; this is what decides which set is live.
 #
 # The separation is what makes a rollback cheap: naming an older tag here is a
 # pull and a restart, where reverting the commit would be another full build.
@@ -86,6 +86,31 @@ jobs:
               }
             done
 
+            # Pulled before anything is written down: a tag that is not there has
+            # to leave the machine as it was, its .env included.
+            export IMAGE_TAG="${{ inputs.image_tag }}"
+            docker compose pull server web
+
+            # The search is the one image a release can lack — every one from
+            # before it existed does, and rolling back to those has to work. It
+            # is then taken down, and the site searches titles.
+            #
+            # Only where the compose file has it, too: that file is copied up by
+            # hand, and an older one still runs the site.
+            services="server web"
+            if docker compose config --services | grep -qx search; then
+              if docker compose pull search; then
+                services="$services search"
+                # Ours before Docker makes it, as root, which it does with any
+                # folder it is asked to mount and does not find — and then the
+                # model could not be copied in.
+                mkdir -p search-model
+              else
+                echo "no search image for this release: searching titles alone" >&2
+                docker compose rm -sf search
+              fi
+            fi
+
             # Written into the file rather than passed for one command, so the
             # droplet itself records what is live — a container the daemon
             # restarts later comes back as the same release, and anyone reading
@@ -93,8 +118,7 @@ jobs:
             sed -i "/^#\? *IMAGE_TAG=/d" .env
             echo "IMAGE_TAG=${{ inputs.image_tag }}" >> .env
 
-            docker compose pull
-            docker compose up -d
+            docker compose up -d $services
 
             # What each container is actually running, against what was asked
             # for. Both sides of a stale deployment stay consistent with each
@@ -114,6 +138,11 @@ jobs:
             }
             check ghcr.io/${{ github.repository }}/server:${{ inputs.image_tag }} baxel-server
             check ghcr.io/${{ github.repository }}/web:${{ inputs.image_tag }} baxel-web
+            case "$services" in
+              *search*)
+                check ghcr.io/${{ github.repository }}/search:${{ inputs.image_tag }} baxel-search
+                ;;
+            esac
 
             docker image prune -f
           '

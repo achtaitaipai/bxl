@@ -118,6 +118,10 @@ export const env = createEnv({
     // source: `apps/server`'s bundle inlines @repo/db, so nothing there can
     // resolve `packages/db/drizzle` on its own. The image sets this.
     DRIZZLE_MIGRATIONS_DIR: z.string().optional(),
+    // Where `apps/search` answers, inside the machine. Optional, and really so:
+    // without it the search compares titles and nothing else, which is also what
+    // it falls back to whenever that service is down.
+    SEARCH_SERVICE_URL: z.url().optional(),
     // Pino's levels, in order. `debug` adds the request line for /health,
     // which is why it is not the default.
     LOG_LEVEL: z

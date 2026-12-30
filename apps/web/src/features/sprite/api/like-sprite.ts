@@ -27,11 +27,12 @@ type SpriteFeed = InfiniteData<{ items: SpriteListItem[] }>;
 export function useToggleSpriteLike() {
   const queryClient = useQueryClient();
 
-  // The two paginated lists, named rather than matched on `sprite.pathKey()`:
+  // The paginated lists, named rather than matched on `sprite.pathKey()`:
   // that key also covers the single-row reads, which have no pages to walk.
-  // Both can be showing the same sprite, so both are touched.
+  // All of them can be showing the same sprite, so all are touched.
   const feeds = () => [
     trpc.sprite.list.infiniteQueryFilter(),
+    trpc.sprite.search.infiniteQueryFilter(),
     // A profile's two tabs are the same rows under another filter, and they
     // carry the same button. The « likes » tab is the odd one: unliking from it
     // rewrites a card that no longer belongs to the list it is in. Left where it
@@ -101,8 +102,17 @@ export function useToggleSpriteLike() {
       // A refetch already in flight would land after the patch below and undo
       // it, so it is cancelled first — and the snapshot has to be taken with
       // nothing else writing to these entries.
+      //
+      // Only where there is something to undo. A list still waiting for its
+      // first page has no card to patch, and cancelled it would wait for ever:
+      // nothing asks again for a query whose key has not changed.
       await Promise.all([
-        ...feeds().map((filter) => queryClient.cancelQueries(filter)),
+        ...feeds().map((filter) =>
+          queryClient.cancelQueries({
+            ...filter,
+            predicate: ({ state }) => state.data !== undefined,
+          }),
+        ),
         queryClient.cancelQueries(rows()),
       ]);
 

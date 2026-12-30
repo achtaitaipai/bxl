@@ -2,10 +2,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { t } from '@repo/i18n';
 import { useTranslations } from '@repo/i18n/react';
 import {
+  DEFAULT_SPRITE_SEARCH_SORT,
   DEFAULT_SPRITE_SORT,
   SPRITE_SEED_MAX,
   spriteCategoryInput,
   spriteSearchInput,
+  spriteSearchSortInput,
   spriteSeedInput,
   spriteSortInput,
 } from '@repo/contract/sprite';
@@ -21,8 +23,13 @@ import {
   spriteListQueryOptions,
   useSpriteListQuery,
 } from '#/features/sprite/api/get-sprites';
+import {
+  spriteSearchQueryOptions,
+  useSpriteSearchQuery,
+} from '#/features/sprite/api/search-sprites';
 import { SpriteFeedFrame } from '#/features/sprite/components/sprite-feed-frame';
 import { SpriteGrid } from '#/features/sprite/components/sprite-grid';
+import { SpriteSearchIdeas } from '#/features/sprite/components/sprite-search-ideas';
 import {
   DEFAULT_SPRITE_TILE_SIZE,
   SPRITE_TILE_SIZES,
@@ -38,10 +45,17 @@ import { pageTitle } from '#/utils/document-title';
 // round-trip.
 const searchInput = z.object({
   category: spriteCategoryInput.optional().catch(undefined),
-  // What the search field is narrowed by, in the URL for the same reasons the
-  // filter is — a search worth doing is worth sharing, and worth surviving a
-  // reload. Written only once the reader validates; see `SpriteSearchDialog`.
+  // What the reader is searching for, in the URL for the same reasons the filter
+  // is — a search worth doing is worth sharing, and worth surviving a reload.
+  // Written as they type; see `SpriteSearchField`.
   q: spriteSearchInput.optional().catch(undefined),
+  // Two more that only mean something beside it, and leave with it. `exact` is
+  // the correction refused…
+  exact: z.literal(true).optional().catch(undefined),
+  // …and `by` the order the answers are read in. Not `sort`, which is how the
+  // feed is read: a search opens on its best match whatever that says, and the
+  // feed is found again in its own order once the search is cleared.
+  by: spriteSearchSortInput.optional().catch(undefined),
   sort: spriteSortInput.optional().catch(undefined),
   // Which shuffle « at random » is showing. It is in the URL for the same
   // reason the sort is, and for one more: the feed is paginated, and a seed
@@ -59,38 +73,78 @@ export const Route = createFileRoute('/')({
   validateSearch: searchInput,
   // The loader is keyed on the feed, so switching category or ordering re-runs
   // it rather than serving the previous one's warm entry.
-  loaderDeps: ({ search: { category, q, sort, seed } }) => ({
+  loaderDeps: ({ search: { category, q, exact, by, sort, seed } }) => ({
     category,
     q,
+    exact,
+    by,
     sort,
     seed,
   }),
   loader: ({ context: { queryClient }, deps }) => {
-    void queryClient.prefetchInfiniteQuery(spriteListQueryOptions(deps));
+    const { q, exact, by, category, sort, seed } = deps;
+
+    // The one or the other: a search brings its own count along.
+    if (q !== undefined) {
+      void queryClient.prefetchInfiniteQuery(
+        spriteSearchQueryOptions({ q, exact, category, sort: by, seed }),
+      );
+      return;
+    }
+
+    void queryClient.prefetchInfiniteQuery(
+      spriteListQueryOptions({ category, sort, seed }),
+    );
     // The number the line above the grid opens on. Warmed here like the feed
     // itself, or the sentence would arrive one word short and fill in a moment
     // later. It is keyed on less than the feed is — the ordering does not change
     // how many there are — so switching sort finds this entry already there.
-    void queryClient.prefetchQuery(
-      spriteCountQueryOptions({ category: deps.category, q: deps.q }),
-    );
+    void queryClient.prefetchQuery(spriteCountQueryOptions({ category }));
   },
   head: () => ({ meta: pageTitle(t('home.title')) }),
   component: Home,
 });
 
 function Home() {
-  const { category, q, sort, seed, size } = Route.useSearch();
+  const { category, q, exact, by, sort, seed, size } = Route.useSearch();
   const { t } = useTranslations();
   const navigate = Route.useNavigate();
   // For the grid's double-tap, which opens a session for a reader who has none
   // — the feed is the one screen where a vote can be cast without ever leaving
   // it. Read here because `features/auth` is the shell's alone to read.
   const { ensure: ensureSession } = useEnsureSession();
-  const query = useSpriteListQuery({ category, q, sort, seed });
-  const count = useSpriteCountQuery({ category, q });
+  const searching = q !== undefined;
+  const feed = useSpriteListQuery(
+    { category, sort, seed },
+    { enabled: !searching },
+  );
+  const count = useSpriteCountQuery({ category }, { enabled: !searching });
+  const search = useSpriteSearchQuery({ q, exact, category, sort: by, seed });
 
+  // Until the first search is answered the feed it was typed over stays put,
+  // dimmed; each search after that stays until the next one is.
+  const isStale = searching && (search.isPending || search.isPlaceholderData);
+  const query = searching && !search.isPending ? search : feed;
   const sprites = query.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const answer = searching ? search.data?.pages[0] : undefined;
+  const searchSort = by ?? DEFAULT_SPRITE_SEARCH_SORT;
+
+  /** Searches for something else, whatever the last search was told. */
+  const searchFor = (next: string | undefined) => {
+    void navigate({
+      search: (previous) =>
+        withSeed({
+          ...previous,
+          q: next,
+          exact: undefined,
+          by: next === undefined ? undefined : previous.by,
+        }),
+      // One entry for the whole search and not one per pause in the typing:
+      // « back » leaves it for the feed it was typed over.
+      replace: searching && next !== undefined,
+    });
+  };
 
   return (
     <main className="w-full">
@@ -107,10 +161,16 @@ function Home() {
         filters={{
           category,
           q,
-          sort: sort ?? DEFAULT_SPRITE_SORT,
+          sort: searching ? searchSort : (sort ?? DEFAULT_SPRITE_SORT),
           size: size ?? DEFAULT_SPRITE_TILE_SIZE,
         }}
-        total={count.data?.total}
+        total={searching ? answer?.total : count.data?.total}
+        corrected={isStale ? undefined : answer?.corrected}
+        onSearchExact={() => {
+          void navigate({
+            search: (previous) => ({ ...previous, exact: true }),
+          });
+        }}
         // The line above the grid leaves with the header rather than after it,
         // which is what makes the two read as one bar.
         barClassName={CHROME_BAR_CLASS}
@@ -123,37 +183,39 @@ function Home() {
               search: (previous) => ({ ...previous, category: next }),
             });
           },
-          onSearch: (next) => {
-            void navigate({
-              // Merged like the others, and stacking like them too: this is
-              // written once per search — the dialog holds what is being typed
-              // and only commits when the reader validates — so an entry per
-              // query is an entry per decision, and « back » leaves a search for
-              // the feed it was run against.
-              search: (previous) => ({ ...previous, q: next }),
-            });
-          },
+          onSearch: searchFor,
           onClear: () => {
             void navigate({
               // One navigation for the two, so « back » restores both at once.
-              search: (previous) => ({
-                ...previous,
-                category: undefined,
-                q: undefined,
-              }),
+              search: (previous) =>
+                withSeed({
+                  ...previous,
+                  category: undefined,
+                  q: undefined,
+                  exact: undefined,
+                  by: undefined,
+                }),
             });
           },
           onSortChange: (next) => {
             void navigate({
-              search: (previous) => ({
-                ...previous,
+              search: (previous) => {
                 // The default ordering is what an address that says nothing
                 // means, so it is written by leaving it out.
-                sort: next === DEFAULT_SPRITE_SORT ? undefined : next,
-                // A shuffle is drawn on the way into « at random », and dropped
-                // on the way out — no other sort reads it.
-                seed: next === 'random' ? drawSeed() : undefined,
-              }),
+                if (searching) {
+                  return withSeed({
+                    ...previous,
+                    by: next === DEFAULT_SPRITE_SEARCH_SORT ? undefined : next,
+                  });
+                }
+                return withSeed({
+                  ...previous,
+                  sort:
+                    next === DEFAULT_SPRITE_SORT || next === 'match'
+                      ? undefined
+                      : next,
+                });
+              },
             });
           },
           onReshuffle: () => {
@@ -194,13 +256,17 @@ function Home() {
             sprites={sprites}
             size={size ?? DEFAULT_SPRITE_TILE_SIZE}
             isPending={query.isPending}
+            isStale={isStale}
             error={query.error}
             // A feed narrowed to nothing by a search says which search, so the
             // reader can tell « nothing under that word » from « nothing at all ».
             emptyMessage={
               q ? t('home.searchEmpty', { query: q }) : t('home.empty')
             }
-            hasNextPage={query.hasNextPage}
+            emptyHint={q && <SpriteSearchIdeas onSearch={searchFor} />}
+            // The end of a wall that is about to be replaced is not one to
+            // fetch past.
+            hasNextPage={query.hasNextPage && !isStale}
             isFetchingNextPage={query.isFetchingNextPage}
             fetchNextPage={query.fetchNextPage}
             // What lets a cell be liked without being opened. Read here because
@@ -221,3 +287,16 @@ function Home() {
  * fall inside, and this is the only place that draws one.
  */
 const drawSeed = () => 1 + Math.floor(Math.random() * SPRITE_SEED_MAX);
+
+/**
+ * The seed an address needs, given its two orderings: one drawn on the way into
+ * « at random », kept for as long as either of them is, and dropped after — no
+ * other sort reads it, and it would split their cache for nothing.
+ */
+const withSeed = <T extends z.infer<typeof searchInput>>(search: T): T => ({
+  ...search,
+  seed:
+    search.sort === 'random' || search.by === 'random'
+      ? (search.seed ?? drawSeed())
+      : undefined,
+});

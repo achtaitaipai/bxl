@@ -203,9 +203,13 @@ export const spriteSeedInput = z.number().int().min(1).max(SPRITE_SEED_MAX);
  */
 export const SEARCH_MAX_LENGTH = TITLE_MAX_LENGTH;
 
+/** One space between words and none around them: how many there are says nothing. */
+export const normalizeSearch = (text: string) =>
+  text.trim().replace(/\s+/g, ' ');
+
 export const spriteSearchInput = z
   .string()
-  .trim()
+  .overwrite(normalizeSearch)
   .min(1)
   .max(SEARCH_MAX_LENGTH);
 
@@ -228,9 +232,6 @@ export function searchKey(text: string): string {
 
 export const listSpritesInput = z.object({
   category: spriteCategoryInput.optional(),
-  // Absent rather than empty when the field is cleared: `q=` in an address
-  // would be a search for nothing, and this is a filter that simply is not on.
-  q: spriteSearchInput.optional(),
   sort: spriteSortInput.default(DEFAULT_SPRITE_SORT),
   // Read by `random` alone, and optional even there: without one the feed still
   // comes back shuffled, only always the same way.
@@ -248,7 +249,7 @@ export const listSpritesInput = z.object({
  *
  * Picked out of the list's own input rather than restated: it is the same feed,
  * asked how long it is instead of asked for its first page. Picking is what
- * keeps the two in step — a third filter added above has to be picked here or
+ * keeps the two in step — a second filter added above has to be picked here or
  * deliberately left out, and either way it is a decision somebody makes rather
  * than a drift nothing catches.
  *
@@ -256,9 +257,31 @@ export const listSpritesInput = z.object({
  * many of them are handed over at a time, change nothing about how many there
  * are.
  */
-export const countSpritesInput = listSpritesInput.pick({
-  category: true,
-  q: true,
+export const countSpritesInput = listSpritesInput.pick({ category: true });
+
+/**
+ * The orderings a search can be read in: the feed's own, and the one only a
+ * search has — how well each drawing answers it.
+ */
+export const SPRITE_SEARCH_SORTS = ['match', ...SPRITE_SORTS] as const;
+
+export type SpriteSearchSort = (typeof SPRITE_SEARCH_SORTS)[number];
+
+export const DEFAULT_SPRITE_SEARCH_SORT = 'match' satisfies SpriteSearchSort;
+
+export const spriteSearchSortInput = z.enum(SPRITE_SEARCH_SORTS);
+
+/**
+ * A search of the gallery. A procedure of its own rather than one more filter on
+ * the feed: it has an ordering the feed has not, and answers with more than a
+ * page — how many there are, and what the query was understood as.
+ */
+export const searchSpritesInput = listSpritesInput.extend({
+  q: spriteSearchInput,
+  // Search for what was typed, spelling included. Set when the reader refuses
+  // the correction they were offered.
+  exact: z.boolean().default(false),
+  sort: spriteSearchSortInput.default(DEFAULT_SPRITE_SEARCH_SORT),
 });
 
 /**
@@ -404,6 +427,7 @@ export const spriteForksInput = spriteIdInput.extend(relationPage);
 
 export type ListSpritesInput = z.infer<typeof listSpritesInput>;
 export type CountSpritesInput = z.infer<typeof countSpritesInput>;
+export type SearchSpritesInput = z.infer<typeof searchSpritesInput>;
 export type CreateSpriteInput = z.infer<typeof createSpriteInput>;
 export type UpdateSpriteInput = z.infer<typeof updateSpriteInput>;
 export type SpriteLikersInput = z.infer<typeof spriteLikersInput>;

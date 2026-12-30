@@ -41,9 +41,11 @@ src/
     │   ├── router.ts
     │   └── service.ts
     └── sprite/
+        ├── embedding.ts     # reads new drawings for the search, hourly
         ├── preview.ts       # the link preview's read — see below
         ├── preview-image.ts # and its picture, as PNG bytes
         ├── router.ts
+        ├── search.ts        # titles and look-alikes — see The search below
         ├── service.ts
         └── visibility.ts    # who may read what — see Moderation below
 ```
@@ -98,9 +100,9 @@ are among the ones being counted. It used to read none at all, on the grounds
 that how long the feed is is a fact about the page rather than about whoever is
 on it; moderation ended that, because a moderator's grid holds the banned tiles
 and a count that left them out would be a number the reader can see is wrong.
-Nothing else about them reaches it: no `likedByMe`, no drafts. It takes the two filters
+Nothing else about them reaches it: no `likedByMe`, no drafts. It takes the one filter
 `listSpritesInput` takes and neither the ordering nor the page — `countSpritesInput`
-is _picked_ from the list's own input rather than restated, so a third filter has
+is _picked_ from the list's own input rather than restated, so a second filter has
 to be picked here or deliberately left out. Both go through `readerFilters` in
 the service for the same reason: the home prints the count directly above the
 rows, and a filter that reached one and not the other would show a number the
@@ -112,6 +114,32 @@ every screen scrolled past, and go stale on the pages nobody scrolls back to.
 
 The context also carries `locale` and a `t` bound to it, both built by
 `apps/server` from the request's `Accept-Language`.
+
+## The search
+
+`sprite.search` is a procedure of its own rather than a filter on the feed: it has
+an ordering the feed has not, and answers with a total and a correction beside its
+page. `features/sprite/search.ts` weighs every readable sprite against the query,
+in memory, and finds two kinds:
+
+- the ones **named** after it, compared on `sprite.search_key` — the title folded
+  by the same function as the query, so neither accents nor case count;
+- the ones **similar** to it, compared on vectors `apps/search` made out of the
+  drawing and, for half as much, its title.
+
+A title that _is_ the query comes first. The rest is one list in the order of
+their scores, a title merely containing the query being sure of a place in it and
+not of a good one.
+
+The second needs `SEARCH_SERVICE_URL` and a service behind it. Without either the
+first is the whole search: `lib/search-client.ts` answers `null` rather than
+throwing, and nothing above it treats that as a failure.
+
+**The queue is the absence of a row.** A published sprite with no row in
+`sprite_embedding`, or one made from another title or by another model, is waiting
+to be read; `features/sprite/embedding.ts` looks for those once an hour and at
+boot. No write has to enqueue anything, so none can forget to, and a new gallery
+or a new model needs no import: everything is simply waiting.
 
 ## The sprite slug
 

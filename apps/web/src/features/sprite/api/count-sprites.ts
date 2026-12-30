@@ -7,7 +7,7 @@ import { trpc } from '#/lib/trpc';
 /**
  * How long a feed is, asked apart from its pages.
  *
- * The two filters and nothing else — the ordering does not change how many there
+ * The category and nothing else — the ordering does not change how many there
  * are, and a shuffle changes it least of all. Which is also why this is not part
  * of `SpriteFeed` in `get-sprites`: the same page holds two queries, and this one
  * is deliberately keyed on less, so switching sort leaves the number alone
@@ -15,25 +15,23 @@ import { trpc } from '#/lib/trpc';
  */
 export type SpriteCountInput = {
   category?: SpriteCategory;
-  q?: string;
 };
 
-export const spriteCountQueryOptions = ({
-  category,
-  q,
-}: SpriteCountInput = {}) =>
+export const spriteCountQueryOptions = ({ category }: SpriteCountInput = {}) =>
   trpc.sprite.count.queryOptions(
-    { category, q },
+    { category },
     {
       staleTime: FEED_STALE_TIME,
-      // The number sits in a sentence the reader is looking at while they type.
-      // Without this it goes blank between two keystrokes and the words after it
-      // jump left, then back — so the previous count holds until the new one
-      // lands, the way the suggestions do.
+      // Without this the number goes blank between two categories, and whatever
+      // stands beside it jumps left, then back.
       placeholderData: keepPreviousData,
     },
   );
 
-export function useSpriteCountQuery(input: SpriteCountInput) {
-  return useQuery(spriteCountQueryOptions(input));
+/** Not asked for during a search, which counts its own answers. */
+export function useSpriteCountQuery(
+  input: SpriteCountInput,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  return useQuery({ ...spriteCountQueryOptions(input), enabled });
 }

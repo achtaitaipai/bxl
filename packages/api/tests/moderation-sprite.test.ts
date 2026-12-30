@@ -28,7 +28,7 @@ describe('a banned sprite and the gallery', () => {
     });
 
     const feed = await caller().sprite.list({ limit: 20 });
-    const found = await caller().sprite.list({ limit: 20, q: 'chateau' });
+    const found = await caller().sprite.search({ limit: 20, q: 'chateau' });
     const total = await caller().sprite.count({});
 
     expect(ids(feed)).not.toContain(sprite.id);

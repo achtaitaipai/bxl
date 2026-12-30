@@ -2,7 +2,7 @@
 #
 #   docker compose pull && docker compose up -d
 #
-# Both images are built by CI and pulled from the registry — the droplet has
+# The images are built by CI and pulled from the registry — the droplet has
 # 1 GB of memory and compiles nothing. See deploy/README.md.
 
 # Spelled out rather than taken from the directory name, which is what
@@ -23,11 +23,36 @@ services:
     container_name: baxel-server
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Set here rather than in .env: it names a service of this very file. The
+      # server does not wait for it, and searches titles whenever it is away.
+      SEARCH_SERVICE_URL: http://search:3002
     volumes:
       # The database. The one thing here that does not rebuild from the repo.
       - data:/app/data
     networks:
       - web
+      - search
+
+  # Finds drawings by what they show. The one container here the site can do
+  # without, and arranged so that it is the one to go: see apps/search/README.md.
+  search:
+    image: ghcr.io/achtaitaipai/bxl/search:${IMAGE_TAG:-latest}
+    container_name: baxel-search
+    restart: unless-stopped
+    volumes:
+      # Copied up by hand, once. See « The search model » in deploy/README.md.
+      - ./search-model:/model:ro
+    # What it needs to answer, plus the process that reads new drawings for a
+    # few seconds an hour. Past the first figure it goes to the swap, and past
+    # both it is killed, rather than anything beside it.
+    mem_limit: 400m
+    memswap_limit: 800m
+    oom_score_adj: 500
+    # Half the priority of everything else for the one core there is.
+    cpu_shares: 512
+    networks:
+      - search
 
   web:
     image: ghcr.io/achtaitaipai/bxl/web:${IMAGE_TAG:-latest}
@@ -42,6 +67,9 @@ volumes:
   data:
 
 networks:
+  # Between the server and the search, with no way out to the Internet and none in.
+  search:
+    internal: true
   # Caddy's, created by hand with `docker network create web`. Nothing here
   # publishes a port: the server listens on every interface, so a mapping would
   # put it on the internet past ufw — Docker writes its own iptables rules,
@@ -49,6 +77,6 @@ networks:
   web:
     name: web
     external: true
-# One IMAGE_TAG for both, on purpose. The bundle knows which procedures the API
+# One IMAGE_TAG for all of them, on purpose. The bundle knows which procedures the API
 # has; rolling back one and not the other serves a browser app that calls a
 # server that has never heard of it.

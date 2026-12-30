@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  SEARCH_MAX_LENGTH,
-  SPRITE_SORTS,
-  type SpriteSort,
-} from '@repo/contract/sprite';
+import { SPRITE_SORTS, type SpriteSort } from '@repo/contract/sprite';
 import type { SpriteListItem } from '#features/sprite/service';
 import { caller, sessionFor } from '#tests/helpers/caller';
 import {
   createSpriteRow,
   createUser,
   TEST_AVATAR_SEED,
-  testPixels,
 } from '#tests/helpers/db';
 
 // Two sprites tie on `likeCount`, two of those also tie on `createdAt`:
@@ -181,7 +176,7 @@ describe('sprite.list', () => {
 // — because that is the only thing that can go wrong here: a filter reaching one
 // of the two and not the other prints a number the reader can see is false.
 describe('sprite.count', () => {
-  const both = async (input: { category?: 'tiles' | 'people'; q?: string }) => {
+  const both = async (input: { category?: 'tiles' | 'people' }) => {
     const [{ total }, { items }] = await Promise.all([
       caller().sprite.count(input),
       caller().sprite.list({ ...input, limit: 50 }),
@@ -210,27 +205,6 @@ describe('sprite.count', () => {
     expect(await both({ category: 'tiles' })).toEqual({ total: 2, listed: 2 });
   });
 
-  it('composes the search with the category, like the feed does', async () => {
-    const author = await createUser();
-    await createSpriteRow({
-      authorId: author.id,
-      category: 'tiles',
-      title: 'Château fort',
-      slug: 'chateau-fort',
-    });
-    await createSpriteRow({
-      authorId: author.id,
-      category: 'people',
-      title: 'Châtelaine',
-      slug: 'chatelaine',
-    });
-
-    expect(await both({ q: 'chat', category: 'tiles' })).toEqual({
-      total: 1,
-      listed: 1,
-    });
-  });
-
   // The one rule that is the server's rather than the reader's, and the one this
   // count could most easily have forgotten: a draft is invisible, so it is
   // uncounted — including to its own author, since this number is about what the
@@ -241,137 +215,6 @@ describe('sprite.count', () => {
     await createSpriteRow({ authorId: author.id, status: 'draft' });
 
     expect(await both({})).toEqual({ total: 1, listed: 1 });
-  });
-});
-
-describe('sprite.list search', () => {
-  /** A sprite under the two names it really has: its title, and its address. */
-  const titled = (authorId: string, title: string, slug: string) =>
-    createSpriteRow({ authorId, title, slug });
-
-  it('finds an accented title through an unaccented query', async () => {
-    const author = await createUser();
-    const castle = await titled(author.id, 'Château fort', 'chateau-fort');
-    await titled(author.id, 'Chat noir', 'chat-noir');
-
-    // Neither the accent nor the case survives on either side — which is the
-    // whole reason the match is made against a folded key rather than the title.
-    const { items } = await caller().sprite.list({
-      limit: 50,
-      q: 'CHATEAU',
-    });
-
-    expect(items.map((item) => item.id)).toEqual([castle.id]);
-  });
-
-  it('matches anywhere in the title, not only at its start', async () => {
-    const author = await createUser();
-    const castle = await titled(author.id, 'Château fort', 'chateau-fort');
-
-    const { items } = await caller().sprite.list({ limit: 50, q: 'fort' });
-
-    expect(items.map((item) => item.id)).toEqual([castle.id]);
-  });
-
-  it('follows a rename to the new title and lets go of the old one', async () => {
-    const author = await createUser();
-    const as = caller(sessionFor(author));
-    const created = await as.sprite.create({
-      title: 'Château fort',
-      pixels: testPixels(),
-      category: 'objects',
-    });
-
-    await as.sprite.update({
-      id: created.id,
-      title: 'Donjon',
-      category: 'objects',
-    });
-
-    // The slug is still `chateau-fort` — it is an address, and stays put —
-    // which is exactly why the search cannot be made against it.
-    const renamed = await caller().sprite.list({ limit: 50, q: 'donjon' });
-    const former = await caller().sprite.list({ limit: 50, q: 'chateau' });
-
-    expect(renamed.items.map((item) => item.id)).toEqual([created.id]);
-    expect(former.items).toEqual([]);
-  });
-
-  it('answers an empty feed when nothing matches', async () => {
-    const author = await createUser();
-    await titled(author.id, 'Château fort', 'chateau-fort');
-
-    await expect(
-      caller().sprite.list({ limit: 50, q: 'licorne' }),
-    ).resolves.toEqual({ items: [], nextCursor: null });
-  });
-
-  it('narrows within the category rather than replacing it', async () => {
-    const author = await createUser();
-    const tile = await createSpriteRow({
-      authorId: author.id,
-      title: 'Mur de pierre',
-      slug: 'mur-de-pierre',
-      category: 'tiles',
-    });
-    // Same word, other category: the two filters have to compose.
-    await createSpriteRow({
-      authorId: author.id,
-      title: 'Mur du son',
-      slug: 'mur-du-son',
-      category: 'objects',
-    });
-
-    const { items } = await caller().sprite.list({
-      limit: 50,
-      q: 'mur',
-      category: 'tiles',
-    });
-
-    expect(items.map((item) => item.id)).toEqual([tile.id]);
-  });
-
-  it('filters on nothing when the query folds away to nothing', async () => {
-    const author = await createUser();
-    const rows = await seedFeed(author.id);
-
-    // `slugify` would answer `sprite` here — its fallback for a title that is
-    // not an address — and every seeded slug contains that word, so a search
-    // built on it would look like it worked while matching by accident.
-    const { items } = await caller().sprite.list({ limit: 50, q: '!!!' });
-
-    expect(items.map((item) => item.id).sort()).toEqual(
-      rows.map((row) => row.id).sort(),
-    );
-  });
-
-  it('refuses a query longer than any title', async () => {
-    await expect(
-      caller().sprite.list({ limit: 10, q: 'a'.repeat(SEARCH_MAX_LENGTH + 1) }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-  });
-
-  it('walks a narrowed feed exactly once when paginated', async () => {
-    const author = await createUser();
-    const matching = [
-      await titled(author.id, 'Chat un', 'chat-un'),
-      await titled(author.id, 'Chat deux', 'chat-deux'),
-      await titled(author.id, 'Chat trois', 'chat-trois'),
-    ];
-    await titled(author.id, 'Licorne', 'licorne');
-
-    const seen: string[] = [];
-    let cursor: string | undefined;
-
-    do {
-      const page = await caller().sprite.list({ limit: 2, q: 'chat', cursor });
-      seen.push(...page.items.map((item) => item.id));
-      cursor = page.nextCursor ?? undefined;
-      expect(seen.length).toBeLessThanOrEqual(matching.length);
-    } while (cursor);
-
-    // The filter narrows the feed; the cursor still walks what is left of it.
-    expect([...seen].sort()).toEqual(matching.map((row) => row.id).sort());
   });
 });
 

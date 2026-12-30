@@ -79,6 +79,9 @@ export const stackEnv = {
   // sending its sign-ins to Google.
   GOOGLE_CLIENT_ID: 'e2e',
   GOOGLE_CLIENT_SECRET: 'e2e',
+  // Emptied rather than left out, so that a developer's own .env cannot lend the
+  // suite a search service CI does not have.
+  SEARCH_SERVICE_URL: '',
   // The whole suite is one process driving the app from one address, so all of
   // it shares a single bucket of the limiter in
   // `apps/server/src/trpc-limits.ts` — which is shaped to slow down exactly

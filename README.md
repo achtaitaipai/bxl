@@ -13,10 +13,12 @@ interface, the code and its documentation are all in English.
   `/s/<slug>`. A draft is invisible — the feed skips it, the search never matches
   it, its address answers a 404 to everyone but its author — and publishing only
   goes one way, because an address handed around is never taken back.
-- **Browse.** The feed filters by category and by search, orders by newest, by
-  likes, by dominant colour or by a shuffle you can share, and paginates on a
-  keyset. Filter, ordering and shuffle seed all live in the URL, so a view
+- **Browse.** The feed filters by category, orders by newest, by likes, by
+  dominant colour or by a shuffle you can share, and paginates on a keyset. Filter, ordering and shuffle seed all live in the URL, so a view
   survives a reload and can be sent to someone.
+- **Search.** By title, and by what the drawings show: « flag » finds the ones
+  nobody titled so, in French or in English, misspelt or not. The wall follows
+  as you type.
 - **Like.** Signed in, or as a guest — an anonymous session is enough — and a
   like clicked while signed out is replayed once the visitor signs in.
 - **Keep.** A sprite downloads as a PNG, rasterised in the browser from the
@@ -105,6 +107,7 @@ git worktree remove ../baxel-feat-sprites
 
 ```
 apps/
+  search/     Turns queries and drawings into vectors, for the search; optional
   server/     Hono HTTP transport only — CORS, /health, Better Auth, tRPC mount
   web/        React SPA (Vite, TanStack Router + Query, tRPC client)
 packages/
@@ -195,24 +198,25 @@ tier falls back to a file inside the checkout.
 
 Baxel runs at [baxel.art](https://baxel.art), with the API on `api.baxel.art`,
 on one DigitalOcean droplet behind Caddy. **The droplet compiles nothing**: it
-has 1 GB of memory, so CI builds both images, pushes them to `ghcr.io`, and the
-machine pulls. Every green commit on `main` leaves a pair of images tagged with
+has 1 GB of memory, so CI builds the images, pushes them to `ghcr.io`, and the
+machine pulls. Every green commit on `main` leaves a set of images tagged with
 its sha; putting one live is a button in the Actions tab, which is also what
 makes rolling back a matter of naming an older tag.
 
-Two images, because the server is transport for the API and does not serve the
-browser app:
+The server is transport for the API and does not serve the browser app, hence an
+image for each — and a third for the search, which the site can do without:
 
 ```sh
 docker build -f apps/server/Dockerfile -t baxel-server .
 docker build -f apps/web/Dockerfile \
   --build-arg PUBLIC_SERVER_URL=https://api.baxel.art \
   --build-arg PUBLIC_WEB_URL=https://baxel.art -t baxel-web .
+docker build -f apps/search/Dockerfile -t baxel-search .
 
 docker compose --profile app up --build   # the API, on its own sqlite-data volume
 ```
 
-Both build from the repo root: the server bundle inlines every `@repo/*`
+All build from the repo root: the server bundle inlines every `@repo/*`
 package, and the browser one imports several. Both addresses are arguments
 rather than variables because Vite substitutes them into the image — the API's
 into the bundle, the app's own into the head of `index.html`, where it is the

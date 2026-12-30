@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import {
   type AnySQLiteColumn,
+  blob,
   check,
   index,
   integer,
   primaryKey,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -349,6 +351,40 @@ export const spriteLike = sqliteTable(
       table.userId,
     ),
   ],
+);
+
+/**
+ * What a published sprite *means*, as the search compares it: its drawing and its
+ * title, read by `apps/search` and folded into one vector.
+ *
+ * Also the queue of the ones still to read, without a second table to keep in
+ * step: a sprite is waiting when it has no row here, or when the row was made
+ * from another title or by another model than the current one. Nothing has to be
+ * enqueued when a sprite is written, so nothing can be forgotten — see
+ * `@repo/api`'s `embedding.ts`.
+ *
+ * Its own table rather than columns of `sprite`: three kilobytes a row that no
+ * other read wants, and which every scan of the feed would step over.
+ */
+export const spriteEmbedding = sqliteTable(
+  'sprite_embedding',
+  {
+    spriteId: text('sprite_id')
+      .primaryKey()
+      .references(() => sprite.id, { onDelete: 'cascade' }),
+    // 768 floats, little-endian, as `apps/search` sent them.
+    vector: blob('vector', { mode: 'buffer' }).notNull(),
+    // Taken off the score of this drawing, whatever the query: some look a
+    // little like everything, and this is by how much.
+    bias: real('bias').notNull(),
+    // What the vector was made from, which is what tells a stale one.
+    title: text('title').notNull(),
+    model: text('model').notNull(),
+    embeddedAt: integer('embedded_at', FEED_TIMESTAMP).notNull(),
+  },
+  // The server keeps the vectors in memory and asks for the ones newer than the
+  // last it saw.
+  (table) => [index('sprite_embedding_embedded_at_idx').on(table.embeddedAt)],
 );
 
 export type Sprite = typeof sprite.$inferSelect;

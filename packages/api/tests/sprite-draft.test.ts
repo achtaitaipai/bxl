@@ -43,7 +43,7 @@ describe('a draft and the public feed', () => {
       status: 'draft',
     });
 
-    const found = await caller().sprite.list({ limit: 10, q: 'chateau' });
+    const found = await caller().sprite.search({ limit: 10, q: 'chateau' });
 
     expect(ids(found)).not.toContain(draft.id);
   });
