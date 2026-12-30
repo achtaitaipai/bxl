@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Declared here for the reason apps/server gives in its own turbo.json.
+    // Neither variable is an input of the bundle: both are read when it runs.
+    "build": {
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "env": ["SEARCH_PORT", "SEARCH_MODEL_DIR"]
+    }
+  }
+}

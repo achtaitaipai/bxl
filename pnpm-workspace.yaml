@@ -20,6 +20,9 @@ allowBuilds:
   better-sqlite3: false
   esbuild: true
   lightningcss: true
+  # The CPU runtime `apps/search` needs ships inside the package. All this script
+  # adds is a download of the CUDA one, for a machine with a graphics card.
+  onnxruntime-node: false
 
 # Single source of truth for versions shared by more than one workspace package.
 # Consumers declare `"catalog:"` instead of a version range.
