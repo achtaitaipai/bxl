@@ -1,19 +1,14 @@
 import { db } from '@repo/db';
 import { sprite, spriteEmbedding } from '@repo/db/schema';
 import { env } from '@repo/env/server';
-import { logger } from '@repo/logger';
 import { SPRITE_PUBLISHED } from '@repo/contract/sprite';
 import { and, desc, eq, gte, inArray, isNull, ne, or } from 'drizzle-orm';
 
+import { startPasses } from '#lib/passes';
 import { readSprites, searchModel, toFloats } from '#lib/search-client';
 
 /** What one trip to the service carries. Each one loads the image model again. */
 const BATCH_SIZE = 32;
-
-/** A drawing is found by its title at once, and by its looks within the hour. */
-const PASS_INTERVAL_MS = 60 * 60_000;
-/** After a failure, most often the service still starting beside this process. */
-const RETRY_INTERVAL_MS = 5 * 60_000;
 
 /**
  * Reads every published sprite the search does not know yet, or knows under
@@ -102,38 +97,11 @@ export async function embedPendingSprites(signal?: AbortSignal) {
   return total;
 }
 
-/**
- * Runs the passes for as long as the server is up, one at a time. Returns what
- * stops them.
- */
+/** Reads new sprites while the server is up. Returns what stops it. */
 export function startSpriteEmbedding(): () => void {
   if (!env.SEARCH_SERVICE_URL) return () => undefined;
 
-  const stopped = new AbortController();
-  let timer: NodeJS.Timeout | undefined;
-
-  const pass = async () => {
-    let next = PASS_INTERVAL_MS;
-    try {
-      const total = await embedPendingSprites(stopped.signal);
-      if (total > 0) logger.info({ total }, 'sprites read for the search');
-    } catch (error) {
-      // Nothing is lost: what was not written is still waiting.
-      logger.warn({ err: error }, 'could not read sprites for the search');
-      next = RETRY_INTERVAL_MS;
-    }
-
-    if (stopped.signal.aborted) return;
-    timer = setTimeout(() => void pass(), next);
-    timer.unref();
-  };
-
-  void pass();
-
-  return () => {
-    stopped.abort();
-    clearTimeout(timer);
-  };
+  return startPasses('sprites read', embedPendingSprites);
 }
 
 /**

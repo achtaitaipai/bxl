@@ -47,6 +47,8 @@
         "GOOGLE_CLIENT_SECRET",
         // Emptied by `tests/env.ts`: no test reaches a real search service.
         "SEARCH_SERVICE_URL",
+        // Emptied there too: no test spends anything.
+        "ANTHROPIC_API_KEY",
         "LOG_LEVEL"
       ]
     },

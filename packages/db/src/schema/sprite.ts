@@ -393,5 +393,24 @@ export const spriteEmbedding = sqliteTable(
   (table) => [index('sprite_embedding_embedded_at_idx').on(table.embeddedAt)],
 );
 
+/**
+ * Other words for a title, that the search matches as it matches the title:
+ * « Megot » is found by « cigarette » through here. Never shown to anyone.
+ *
+ * Keyed by `sprite.search_key` rather than by sprite, which makes it a cache as
+ * much as a table: every « Cat » in the gallery is one question asked once, and
+ * a title that leaves and comes back is already answered. That is also why
+ * nothing deletes from it. A title without a row, or with one from an older
+ * version of the question, is waiting to be asked about — the same queue without
+ * a queue as `sprite_embedding`.
+ */
+export const titleTag = sqliteTable('title_tag', {
+  titleKey: text('title_key').primaryKey(),
+  // Each folded by `searchKey`, a space between them. Empty when there was
+  // nothing to say, which is an answer too and not to be asked for again.
+  tags: text('tags').notNull(),
+  version: text('version').notNull(),
+});
+
 export type Sprite = typeof sprite.$inferSelect;
 export type SpriteLike = typeof spriteLike.$inferSelect;

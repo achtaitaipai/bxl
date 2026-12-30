@@ -82,6 +82,7 @@ export const stackEnv = {
   // Emptied rather than left out, so that a developer's own .env cannot lend the
   // suite a search service CI does not have.
   SEARCH_SERVICE_URL: '',
+  ANTHROPIC_API_KEY: '',
   // The whole suite is one process driving the app from one address, so all of
   // it shares a single bucket of the limiter in
   // `apps/server/src/trpc-limits.ts` — which is shaped to slow down exactly

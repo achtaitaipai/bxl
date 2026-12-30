@@ -26,6 +26,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "catalog:",
     "@hono/node-server": "^2.1.0",
     "@hono/trpc-server": "^0.4.2",
     "@libsql/client": "catalog:",

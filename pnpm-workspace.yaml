@@ -27,8 +27,9 @@ allowBuilds:
 # Single source of truth for versions shared by more than one workspace package.
 # Consumers declare `"catalog:"` instead of a version range.
 catalog:
+  '@anthropic-ai/sdk': ^1.25.0
   '@ark-ui/react': ^5.38.1
-  # `@libsql/client`, `better-auth` and `dotenv` are also declared by
+  # `@libsql/client`, `@anthropic-ai/sdk`, `better-auth` and `dotenv` are also declared by
   # `apps/server`, which bundles the `@repo/*` packages with tsdown
   # (`noExternal`) and so needs their runtime dependencies at its own root. The
   # catalog is what keeps that second declaration from drifting into a second
